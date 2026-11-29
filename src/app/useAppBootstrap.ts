@@ -150,7 +150,7 @@ export function useAppBootstrap({
       })
       .catch(() => ({ elevated: false, isSecondaryWindow: false }));
 
-    Promise.all([
+    const bootstrapPromise = Promise.all([
       sessionApi.appGetLaunchDir().catch(() => null),
       sessionApi.appGetLaunchFiles().catch(() => [] as string[]),
       statusPromise,
@@ -206,6 +206,7 @@ export function useAppBootstrap({
         saveSessionSnapshot(curState.tabs, curState.activeTabId);
       }
     });
+    sessionApi.trackBootstrap(bootstrapPromise);
 
     const onStorageSync = (e: StorageEvent) => {
       if (e.key === "coreterm_settings" && e.newValue) {

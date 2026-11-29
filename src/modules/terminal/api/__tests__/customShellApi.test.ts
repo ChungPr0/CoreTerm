@@ -125,4 +125,31 @@ describe("Custom shell sessionApi & error localization", () => {
       "ConPTY: access denied"
     );
   });
+
+  it("gates waitBootstrap until launch directory is applied and never rejects on bootstrap failure", async () => {
+    const { useTabsStore } = await import("@/modules/workspace/hooks/useTabsStore");
+    let resolveLaunch!: () => void;
+    const launchPromise = new Promise<void>((res) => {
+      resolveLaunch = res;
+    }).then(() => {
+      useTabsStore.getState().setLaunchDir("D:\\Workspace\\Project\\core_term");
+    });
+
+    sessionApi.trackBootstrap(launchPromise);
+    const initialTabId = useTabsStore.getState().tabs[0].tabId;
+    let connectedCwd: string | undefined;
+    const consumer = sessionApi.waitBootstrap().then(() => {
+      connectedCwd = useTabsStore
+        .getState()
+        .tabs.find((t) => t.tabId === initialTabId)?.initialCwd;
+    });
+
+    expect(connectedCwd).toBeUndefined();
+    resolveLaunch();
+    await consumer;
+    expect(connectedCwd).toBe("D:\\Workspace\\Project\\core_term");
+
+    sessionApi.trackBootstrap(Promise.reject(new Error("ipc failure")));
+    await expect(sessionApi.waitBootstrap()).resolves.toBeUndefined();
+  });
 });

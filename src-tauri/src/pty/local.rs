@@ -10,6 +10,8 @@ use tracing::warn;
 
 use crate::core::error::{CoreError, CoreResult};
 #[cfg(windows)]
+use crate::core::path_guard::clean_display_path_str;
+#[cfg(windows)]
 use crate::infra::os::elevated_pty;
 use crate::ipc::dto::{SessionConnectAckDto, SessionConnectRequestDto, ShellProfile};
 
@@ -41,6 +43,7 @@ impl PtySessionManager {
         {
             let tab_id = req.tab_id;
             let host_id = req.host_id;
+            let cleaned_cwd = req.initial_cwd.as_deref().map(clean_display_path_str);
             emit_status(app, &tab_id, &host_id, "CONNECTING", vec![], None);
 
             let conn = match elevated_pty::spawn_elevated_pty(
@@ -48,6 +51,7 @@ impl PtySessionManager {
                 req.rows,
                 &profile.executable,
                 &profile.args,
+                cleaned_cwd.as_deref(),
             ) {
                 Ok(c) => c,
                 Err(msg) => {

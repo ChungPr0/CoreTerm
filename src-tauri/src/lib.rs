@@ -148,9 +148,29 @@ pub fn run() {
             let keys = KeyService::new(db, vault, &app_data_dir)
                 .expect("Failed to initialize SSH key storage");
 
+            let mut launch_dir: Option<String> = None;
+            let mut launch_files: Vec<String> = Vec::new();
+            for target in std::env::args()
+                .skip(1)
+                .filter_map(|arg| parse_clean_launch_target(&arg))
+            {
+                match target {
+                    LaunchTarget::Directory(dir) => {
+                        if launch_dir.is_none() {
+                            launch_dir = Some(dir);
+                        }
+                    }
+                    LaunchTarget::File(file) => {
+                        launch_files.push(file);
+                    }
+                }
+            }
+
             let tab_secrets = TabSecretStore::new();
             let pty_manager = PtySessionManager::new(job_supervisor.clone(), tab_secrets.clone());
-            pty_manager.prewarm_local_shell(DEFAULT_TERM_COLS, DEFAULT_TERM_ROWS);
+            if launch_dir.is_none() && launch_files.is_empty() {
+                pty_manager.prewarm_local_shell(DEFAULT_TERM_COLS, DEFAULT_TERM_ROWS);
+            }
             let shell_scan_manager = pty_manager.clone();
             tauri::async_runtime::spawn(async move {
                 let _ = shell_scan_manager.detect_available_shells(false).await;
@@ -181,24 +201,6 @@ pub fn run() {
                         let _ = fallback_win.show();
                     }
                 });
-            }
-
-            let mut launch_dir: Option<String> = None;
-            let mut launch_files: Vec<String> = Vec::new();
-            for target in std::env::args()
-                .skip(1)
-                .filter_map(|arg| parse_clean_launch_target(&arg))
-            {
-                match target {
-                    LaunchTarget::Directory(dir) => {
-                        if launch_dir.is_none() {
-                            launch_dir = Some(dir);
-                        }
-                    }
-                    LaunchTarget::File(file) => {
-                        launch_files.push(file);
-                    }
-                }
             }
 
             crate::infra::os::context_menu::sync_context_menu_if_enabled(&app_data_dir);

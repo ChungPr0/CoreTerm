@@ -129,6 +129,7 @@ impl PtySessionManager {
                 .initial_cwd
                 .as_deref()
                 .map(clean_display_path_str)
+                .filter(|d| std::path::Path::new(d).is_dir())
                 .or_else(|| std::env::var("USERPROFILE").ok())
         } else {
             None

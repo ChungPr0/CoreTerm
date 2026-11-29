@@ -15,7 +15,20 @@ import type {
   SessionStatusEventDto,
 } from "../types";
 
+let bootstrapGate: Promise<void> = Promise.resolve();
+
 export const sessionApi = {
+  trackBootstrap(promise: Promise<unknown>): void {
+    bootstrapGate = promise.then(
+      () => {},
+      () => {}
+    );
+  },
+
+  waitBootstrap(): Promise<void> {
+    return bootstrapGate;
+  },
+
   detectAvailableShells(refresh = false): Promise<ShellProfile[]> {
     return invoke<ShellProfile[]>("detect_available_shells", { refresh });
   },

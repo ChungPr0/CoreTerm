@@ -98,6 +98,7 @@ pub fn spawn_elevated_pty(
     rows: u16,
     executable: &str,
     args: &[String],
+    cwd: Option<&str>,
 ) -> Result<ElevatedPtyConnection, String> {
     let resolved_exe = super::resolve_elevated_shell_executable(executable)?;
     super::validate_elevated_shell(&resolved_exe, args)?;
@@ -118,6 +119,10 @@ pub fn spawn_elevated_pty(
     let in_pending = begin_overlapped_connect(pipe_in_handle.0)?;
 
     let home_dir = std::env::var("USERPROFILE").ok();
+    let effective_cwd = cwd
+        .map(str::trim)
+        .filter(|d| !d.is_empty() && std::path::Path::new(d).is_dir())
+        .or(home_dir.as_deref());
     let params_str = build_worker_params(
         &pipe_base,
         cols,
@@ -125,7 +130,7 @@ pub fn spawn_elevated_pty(
         std::process::id(),
         &resolved_exe,
         args,
-        home_dir.as_deref(),
+        effective_cwd,
     );
 
     let verb_w = to_wide("runas");

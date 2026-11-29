@@ -15,6 +15,7 @@ import { copyText, readText } from "@/shared/utils/clipboard";
 import { extractRawErrorMessage, formatLocalizedError } from "@/shared/utils/formatError";
 import { useSettingsStore } from "@/modules/settings/useSettingsStore";
 import { windowApi } from "@/modules/workspace/api/windowApi";
+import { useTabsStore } from "@/modules/workspace/hooks/useTabsStore";
 import {
   bindScrollbackSync,
   bindTerminalShortcuts,
@@ -97,7 +98,12 @@ export function useTerminalSession({
   const readyRef = useRef<boolean>(false);
   const lastDimsRef = useRef<{ cols: number; rows: number }>({ cols: 0, rows: 0 });
   const launchDimsRef = useRef({ cols: launchCols, rows: launchRows });
-  const tabMetaRef = useRef({ isAdmin: tab.isAdmin, shellProfile: tab.shellProfile });
+  const tabMetaRef = useRef({
+    conflictStrategy: tab.conflictStrategy,
+    isAdmin: tab.isAdmin,
+    shellProfile: tab.shellProfile,
+    initialCwd: tab.initialCwd,
+  });
 
   const terminalFontSize = useSettingsStore((s) => s.settings.terminalFontSize);
   const terminalFontFamily = useSettingsStore((s) => s.settings.terminalFontFamily);
@@ -208,7 +214,12 @@ export function useTerminalSession({
   isActiveRef.current = isActive;
   suppressAutoFocusRef.current = suppressAutoFocus;
   launchDimsRef.current = { cols: launchCols, rows: launchRows };
-  tabMetaRef.current = { isAdmin: tab.isAdmin, shellProfile: tab.shellProfile };
+  tabMetaRef.current = {
+    conflictStrategy: tab.conflictStrategy,
+    isAdmin: tab.isAdmin,
+    shellProfile: tab.shellProfile,
+    initialCwd: tab.initialCwd,
+  };
 
   const syncPtySize = useCallback(
     (term: Terminal) => {
@@ -365,9 +376,16 @@ export function useTerminalSession({
     resizeObserver.observe(container);
 
     // Defer session spawn to macrotask so StrictMode double-mount cancels before triggering UAC twice.
+    const wasInStore = useTabsStore.getState().tabs.some((t) => t.tabId === tab.tabId);
     const connectTimer = setTimeout(() => {
       void (async () => {
-        if (isCancelled()) return;
+        await sessionApi.waitBootstrap();
+        if (
+          isCancelled() ||
+          (wasInStore && !useTabsStore.getState().tabs.some((t) => t.tabId === tab.tabId))
+        ) {
+          return;
+        }
         if (webglEnabledRef.current) {
           const addon = await loadWebgl(term, isCancelled, () => {
             webglAddonRef.current = null;
@@ -405,6 +423,9 @@ export function useTerminalSession({
         const initialRows = Math.max(term.rows || defRows, TERM_MIN_ROWS);
         lastDimsRef.current = { cols: initialCols, rows: initialRows };
         const outputChannel = createOutputChannel(term, isCancelled);
+        const liveTab =
+          useTabsStore.getState().tabs.find((t) => t.tabId === tab.tabId) ??
+          tabMetaRef.current;
 
         sessionApi
           .sessionConnect({
@@ -412,10 +433,10 @@ export function useTerminalSession({
             hostId: tab.hostId,
             cols: initialCols,
             rows: initialRows,
-            conflictStrategy: tab.conflictStrategy ?? DEFAULT_CONFLICT_STRATEGY,
-            asAdmin: tab.isAdmin,
-            shellProfile: tab.shellProfile,
-            initialCwd: tab.initialCwd,
+            conflictStrategy: liveTab.conflictStrategy ?? DEFAULT_CONFLICT_STRATEGY,
+            asAdmin: liveTab.isAdmin,
+            shellProfile: liveTab.shellProfile,
+            initialCwd: liveTab.initialCwd,
             onOutput: outputChannel,
           })
           .then((ack) => {

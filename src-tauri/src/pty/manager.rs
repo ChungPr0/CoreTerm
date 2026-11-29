@@ -33,6 +33,7 @@ pub struct PtySessionManager {
     tab_host_map: Arc<DashMap<String, String>>,
     tab_admin_map: Arc<DashMap<String, bool>>,
     tab_shell_map: Arc<DashMap<String, ShellProfile>>,
+    tab_cwd_map: Arc<DashMap<String, String>>,
     pub(super) tab_secrets: TabSecretStore,
     pub(super) tunnel_registry: ActiveTunnelRegistry,
     pub(super) job_supervisor: JobObjectSupervisor,
@@ -49,6 +50,7 @@ impl PtySessionManager {
             tab_host_map: Arc::new(DashMap::new()),
             tab_admin_map: Arc::new(DashMap::new()),
             tab_shell_map: Arc::new(DashMap::new()),
+            tab_cwd_map: Arc::new(DashMap::new()),
             tab_secrets,
             tunnel_registry: ActiveTunnelRegistry::new(),
             job_supervisor,
@@ -166,6 +168,21 @@ impl PtySessionManager {
         let app_elevated = is_process_elevated();
         let is_admin = is_local && (app_elevated || req.as_admin.unwrap_or(false));
         self.tab_admin_map.insert(req.tab_id.clone(), is_admin);
+        if is_local {
+            if let Some(dir) = req
+                .initial_cwd
+                .as_deref()
+                .map(str::trim)
+                .filter(|d| !d.is_empty())
+            {
+                self.tab_cwd_map
+                    .insert(req.tab_id.clone(), dir.to_string());
+            } else {
+                self.tab_cwd_map.remove(&req.tab_id);
+            }
+        } else {
+            self.tab_cwd_map.remove(&req.tab_id);
+        }
 
         let mut local_profile = if is_local {
             let profile = match req.shell_profile.clone() {
@@ -435,6 +452,8 @@ impl PtySessionManager {
             .shell_profile
             .or_else(|| self.tab_shell_map.get(&tab_id).map(|v| v.value().clone()));
 
+        let remembered_cwd = self.tab_cwd_map.get(&tab_id).map(|v| v.value().clone());
+
         let _ = self.terminate_active_session(&tab_id);
         std::thread::sleep(std::time::Duration::from_millis(50));
         self.connect(
@@ -449,7 +468,7 @@ impl PtySessionManager {
                 conflict_strategy: None,
                 as_admin: remembered_admin,
                 shell_profile: remembered_shell,
-                initial_cwd: None,
+                initial_cwd: remembered_cwd,
             },
             on_output,
         )
@@ -467,6 +486,7 @@ impl PtySessionManager {
         self.tab_host_map.remove(tab_id);
         self.tab_admin_map.remove(tab_id);
         self.tab_shell_map.remove(tab_id);
+        self.tab_cwd_map.remove(tab_id);
         self.tab_secrets.clear_tab(tab_id);
     }
 
@@ -530,6 +550,8 @@ mod tests {
         mgr.tab_admin_map.insert("tab-1".into(), true);
         mgr.tab_shell_map
             .insert("tab-1".into(), default_shell_profile());
+        mgr.tab_cwd_map
+            .insert("tab-1".into(), r"D:\Workspace".into());
         tab_secrets.set(
             "tab-1",
             "host-1",
@@ -544,6 +566,7 @@ mod tests {
         assert!(mgr.tab_host_map.is_empty());
         assert!(mgr.tab_admin_map.is_empty());
         assert!(mgr.tab_shell_map.is_empty());
+        assert!(mgr.tab_cwd_map.is_empty());
         assert!(tab_secrets
             .get("tab-1", "host-1", TabSecretKind::Password)
             .is_none());
