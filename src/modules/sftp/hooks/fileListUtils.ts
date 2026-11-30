@@ -63,6 +63,7 @@ export const toLocalItem = (e: LocalFsEntryDto): FileItem => ({
   isSymlink: e.kind === "SYMLINK",
   size: e.size,
   mtimeMs: e.mtime_ms,
+  isReadonly: e.is_readonly,
 });
 
 export function fitColumns(raw: ColWidths, total: number): ColWidths {

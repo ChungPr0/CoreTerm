@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { KeyRound, Plus, Search, Server, Settings, Tag } from "lucide-react";
+import { FolderOpen, KeyRound, Plus, Search, Server, Settings, Tag } from "lucide-react";
 import type { HostProfileSummaryDto } from "../types";
 import { useI18n } from "@/shared/i18n";
 import { IconButton, Input } from "@/shared/ui";
@@ -28,6 +28,7 @@ interface HostSidebarProps {
   onConnectHost: (host: HostProfileSummaryDto) => void;
   onOpenSftp?: (host: HostProfileSummaryDto) => void;
   onCreateNew: () => void;
+  onOpenExplorer?: () => void;
   onOpenVault: () => void;
   onOpenSettings: () => void;
   onEditHost: (hostId: string) => void;
@@ -55,6 +56,7 @@ export const HostSidebar: React.FC<HostSidebarProps> = ({
   onConnectHost,
   onOpenSftp,
   onCreateNew,
+  onOpenExplorer,
   onOpenVault,
   onOpenSettings,
   onEditHost,
@@ -230,6 +232,20 @@ export const HostSidebar: React.FC<HostSidebarProps> = ({
               bordered
               icon={<Plus className="w-3.5 h-3.5 stroke-[2.5]" />}
             />
+            {onOpenExplorer && (
+              <IconButton
+                tabIndex={0}
+                onClick={() => {
+                  onOpenExplorer();
+                  onClose();
+                }}
+                title={t("explorer.title")}
+                tone="sky"
+                size="sm"
+                bordered
+                icon={<FolderOpen className="w-3.5 h-3.5" />}
+              />
+            )}
             <IconButton
               tabIndex={0}
               onClick={onOpenVault}

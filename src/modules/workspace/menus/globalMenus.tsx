@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from "react";
 import {
   Clipboard,
   ClipboardCopy,
+  FolderOpen,
   Minimize2,
   Plus,
   Scissors,
@@ -26,6 +27,7 @@ interface UseGlobalContextMenuOpts {
   setContextMenu: React.Dispatch<React.SetStateAction<MenuState | null>>;
   onNewLocalTab: (opts?: LocalTabLaunchOpts) => void;
   onNewHost: (initialGroup?: string) => void;
+  onOpenExplorer?: () => void;
   onOpenPalette: () => void;
   onOpenSettings: () => void;
   onExitFullscreen?: () => void;
@@ -41,6 +43,7 @@ export function useGlobalContextMenu(opts: UseGlobalContextMenuOpts) {
     setContextMenu,
     onNewLocalTab,
     onNewHost,
+    onOpenExplorer,
     onOpenPalette,
     onOpenSettings,
     onExitFullscreen,
@@ -164,6 +167,16 @@ export function useGlobalContextMenu(opts: UseGlobalContextMenuOpts) {
         icon: <Plus className="h-3.5 w-3.5 text-emerald-400" />,
         onSelect: () => onNewHost("Default"),
       },
+      ...(onOpenExplorer
+        ? [
+            {
+              id: "gen-explorer",
+              label: t("ctx.explorer_open_tab"),
+              icon: <FolderOpen className="h-3.5 w-3.5 text-sky-400" />,
+              onSelect: onOpenExplorer,
+            } as ContextMenuEntry,
+          ]
+        : []),
       {
         id: "gen-palette",
         label: t("ctx.quick_jump"),

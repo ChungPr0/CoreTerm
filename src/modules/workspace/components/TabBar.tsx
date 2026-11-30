@@ -45,6 +45,7 @@ interface TabBarProps {
   onRescan?: () => Promise<void> | void;
   onConnectProfile: (host: HostProfileSummaryDto) => void;
   onCreateNewHost: () => void;
+  onOpenExplorer?: () => void;
   onOpenPalette: () => void;
   onOpenSettings: (section?: SettingsCategoryId) => void;
   onToggleMaximize?: () => void;
@@ -82,6 +83,7 @@ export const TabBar: React.FC<TabBarProps> = ({
   onRescan,
   onConnectProfile,
   onCreateNewHost,
+  onOpenExplorer,
   onOpenPalette,
   onOpenSettings,
   onToggleMaximize,
@@ -222,6 +224,7 @@ export const TabBar: React.FC<TabBarProps> = ({
           onRescan={onRescan}
           onConnectProfile={onConnectProfile}
           onCreateNewHost={onCreateNewHost}
+          onOpenExplorer={onOpenExplorer}
           onOpenPalette={onOpenPalette}
           onOpenSettings={onOpenSettings}
         />

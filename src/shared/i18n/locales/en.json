@@ -165,7 +165,8 @@
     "open": "Open",
     "local_shell": "Local",
     "ctrl_admin_hint": "Ctrl+Click / Ctrl+Enter: Administrator",
-    "settings_desc": "Open application settings tab"
+    "settings_desc": "Open application settings tab",
+    "explorer_desc": "Browse and edit local files"
   },
   "conflict": {
     "title": "Local Port Conflict",
@@ -313,7 +314,7 @@
     "action_prev_tab": "Previous Tab",
     "action_command_palette": "Quick Jump",
     "action_toggle_sidebar": "Toggle Connections Sidebar",
-    "action_toggle_sftp": "Toggle SFTP Panel",
+    "action_toggle_sftp": "Toggle Explorer / SFTP Panel",
     "action_open_settings": "Open Settings",
     "action_toggle_fullscreen": "Toggle Full Screen",
     "action_term_copy": "Copy Text",
@@ -511,9 +512,11 @@
     "settings": "Settings",
     "saved_hosts": "Saved Connections",
     "sftp_panel": "SFTP Panel",
+    "explorer_panel": "Explorer Panel",
     "state_on": "ON",
     "state_off": "OFF",
     "sftp_open_tab": "Open SFTP Tab",
+    "explorer_open_tab": "Open Explorer Tab",
     "ssh_open_tab": "Open SSH Tab",
     "sftp_open": "Open",
     "sftp_edit": "Edit",
@@ -531,6 +534,7 @@
     "sftp_delete": "Delete",
     "sftp_delete_count": "Delete ({{count}})",
     "close_sftp_panel": "Close SFTP Panel",
+    "close_explorer_panel": "Close Explorer Panel",
     "reset_split": "Reset Split Ratio",
     "reset_columns": "Reset Column Widths",
     "clear_selection": "Clear Selection",
@@ -632,6 +636,15 @@
     "confirm_download_btn": "Download",
     "open_sftp_tab": "Open SFTP Tab",
     "name_required": "Name cannot be empty."
+  },
+  "explorer": {
+    "title": "Explorer",
+    "badge": "EXPLORER",
+    "hidden_label": "Hidden",
+    "status_items": "{{dirs}} folders, {{files}} files",
+    "status_selected": "{{count}} selected ({{size}})",
+    "open_in_terminal_split": "Send 'cd' command to active terminal",
+    "open_in_terminal_tab": "Open new terminal in this folder"
   },
   "editor": {
     "title": "Editor",

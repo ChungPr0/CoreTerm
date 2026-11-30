@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef } from "react";
 import { EVENT_HOST_UPDATED } from "@/shared/api/ipcEvents";
 import { listenEvent } from "@/shared/api/tauriClient";
-import { posixCdCmd } from "@/shared/utils/path";
+import { localCdCmd, posixCdCmd } from "@/shared/utils/path";
 import { formatLocalizedError } from "@/shared/utils/formatError";
 import { useWindowMouseDrag } from "@/shared/hooks/useWindowMouseDrag";
 import type {
@@ -86,7 +86,7 @@ export function useSessionController({
   }, []);
 
   const disposeTab = useCallback((tab: TerminalTabItem, hadSftp: boolean) => {
-    if (tab.tabKind === "settings") {
+    if (tab.tabKind === "settings" || tab.tabKind === "explorer") {
       return;
     }
     if (tab.tabKind === "editor") {
@@ -188,6 +188,14 @@ export function useSessionController({
     [onDismissSidebar]
   );
 
+  const openExplorerTab = useCallback(
+    (initialCwd?: string) => {
+      useTabsStore.getState().openExplorerTab(initialCwd);
+      onDismissSidebar();
+    },
+    [onDismissSidebar]
+  );
+
   const forceCloseTabById = useCallback(
     (tabId: string) => {
       useTabsStore.getState().closeTab(tabId, disposeTab, handleEmptyTabs);
@@ -273,7 +281,7 @@ export function useSessionController({
       if (e) e.stopPropagation();
       selectTab(tabId);
       const tab = useTabsStore.getState().tabs.find((t) => t.tabId === tabId);
-      if (tab?.sftpOpen) {
+      if (tab?.sftpOpen && tab.hostId !== "local") {
         sftpApi.sftpDisconnect(tabId).catch(() => {});
       }
       useTabsStore.getState().toggleSftpSplit(tabId);
@@ -282,8 +290,14 @@ export function useSessionController({
   );
 
   const openSftpInTerminal = useCallback(
-    (tabId: string, remotePath: string) => {
-      const bytes = Array.from(new TextEncoder().encode(posixCdCmd(remotePath)));
+    (tabId: string, targetPath: string) => {
+      const tab = useTabsStore.getState().tabs.find((item) => item.tabId === tabId);
+      const cmd =
+        tab?.hostId === "local"
+          ? localCdCmd(targetPath, tab.shellProfile?.kind)
+          : posixCdCmd(targetPath);
+      if (!cmd) return;
+      const bytes = Array.from(new TextEncoder().encode(cmd));
       void sessionApi.sessionWriteStdin(tabId, bytes).catch((err) => {
         onError(formatLocalizedError(err, t));
       });
@@ -328,6 +342,10 @@ export function useSessionController({
   const duplicateTab = useCallback(
     (tab: TerminalTabItem, connectHostFn: (host: HostProfileSummaryDto) => Promise<void>) => {
       if (tab.tabKind === "editor" || tab.tabKind === "settings") return;
+      if (tab.tabKind === "explorer") {
+        openExplorerTab(tab.initialCwd);
+        return;
+      }
       if (tab.hostId === "local") {
         newLocalTab({ profile: tab.shellProfile, asAdmin: !!tab.isAdmin });
         return;
@@ -337,7 +355,7 @@ export function useSessionController({
       if (tab.tabKind === "sftp") openSftpTab(profile);
       else void connectHostFn(profile);
     },
-    [allProfiles, newLocalTab, openSftpTab]
+    [allProfiles, newLocalTab, openExplorerTab, openSftpTab]
   );
 
   return {
@@ -345,6 +363,7 @@ export function useSessionController({
     newLocalTab,
     spawnHostTab,
     openSftpTab,
+    openExplorerTab,
     openSettingsTab,
     closeTabById,
     forceCloseTabById,

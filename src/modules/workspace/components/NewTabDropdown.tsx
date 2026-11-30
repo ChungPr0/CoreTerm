@@ -27,6 +27,7 @@ interface NewTabDropdownProps {
   onRescan?: () => Promise<void> | void;
   onConnectProfile: (host: HostProfileSummaryDto) => void;
   onCreateNewHost: () => void;
+  onOpenExplorer?: () => void;
   onOpenPalette: () => void;
   onOpenSettings: (section?: SettingsCategoryId) => void;
 }
@@ -42,6 +43,7 @@ export const NewTabDropdown: React.FC<NewTabDropdownProps> = ({
   onRescan,
   onConnectProfile,
   onCreateNewHost,
+  onOpenExplorer,
   onOpenPalette,
   onOpenSettings,
 }) => {
@@ -296,6 +298,21 @@ export const NewTabDropdown: React.FC<NewTabDropdownProps> = ({
 
         <div className="my-1.5 border-t border-slate-800/90" />
         <div className="px-1.5 space-y-0.5">
+          {onOpenExplorer && (
+            <button
+              type="button"
+              tabIndex={-1}
+              onClick={() => {
+                setIsOpen(false);
+                onOpenExplorer();
+              }}
+              className="w-full px-2 py-1.5 rounded-lg flex items-center gap-2 text-left text-slate-200 hover:bg-sky-500/15 hover:text-white transition-colors"
+            >
+              <FolderOpen className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+              <span className="truncate font-medium">{t("explorer.title")}</span>
+            </button>
+          )}
+
           <button
             type="button"
             tabIndex={-1}

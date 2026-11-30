@@ -23,6 +23,7 @@ import {
   applySyncHostConfig,
   applyToggleSftpSplit,
   applyUpdateSessionAck,
+  buildExplorerTab,
   buildNewEditorTab,
   buildSettingsTab,
   findExistingEditorTab,
@@ -51,6 +52,8 @@ interface TabsStoreState {
     reconnectConfig?: EditorReconnectConfig
   ) => string;
   openSettingsTab: (section?: SettingsCategoryId) => string;
+  openExplorerTab: (initialCwd?: string) => string;
+  setExplorerCwd: (tabId: string, cwd: string) => void;
   setSettingsSection: (tabId: string, section: SettingsCategoryId) => void;
   setEditorDirty: (tabId: string, dirty: boolean) => void;
   requestEditorClose: (tabId: string) => void;
@@ -139,6 +142,7 @@ export const useTabsStore = create<TabsStoreState>((set, get) => ({
       if (
         !target ||
         target.hostId !== LOCAL_HOST_ID ||
+        target.tabKind === "explorer" ||
         target.tabKind === "editor" ||
         target.tabKind === "settings"
       ) {
@@ -156,6 +160,7 @@ export const useTabsStore = create<TabsStoreState>((set, get) => ({
       if (
         !target ||
         target.hostId !== LOCAL_HOST_ID ||
+        target.tabKind === "explorer" ||
         target.tabKind === "editor" ||
         target.tabKind === "settings" ||
         !nextTitle
@@ -233,6 +238,33 @@ export const useTabsStore = create<TabsStoreState>((set, get) => ({
     }));
     return tabId;
   },
+
+  openExplorerTab: (initialCwd) => {
+    const tabId = crypto.randomUUID();
+    const newTab = buildExplorerTab(tabId, initialCwd);
+    set((s) => ({
+      tabs: insertTabByPosition(s.tabs, s.activeTabId, newTab),
+      activeTabId: tabId,
+      renamingTabId: null,
+    }));
+    return tabId;
+  },
+
+  setExplorerCwd: (tabId, cwd) =>
+    set((s) => {
+      const target = s.tabs.find((t) => t.tabId === tabId);
+      if (!target || target.tabKind !== "explorer" || target.hostSubtitle === cwd) {
+        return s;
+      }
+      const nextTitle = pathBaseName(cwd) || cwd;
+      return {
+        tabs: s.tabs.map((t) =>
+          t.tabId === tabId
+            ? { ...t, title: nextTitle, hostSubtitle: cwd, initialCwd: cwd }
+            : t
+        ),
+      };
+    }),
 
   setSettingsSection: (tabId, section) =>
     set((s) => ({
@@ -492,7 +524,9 @@ export const useTabsStore = create<TabsStoreState>((set, get) => ({
       isAppElevated: elevated,
       tabs: elevated
         ? s.tabs.map((tab) =>
-            tab.hostId === LOCAL_HOST_ID ? { ...tab, isAdmin: true } : tab
+            tab.hostId === LOCAL_HOST_ID && (!tab.tabKind || tab.tabKind === "terminal")
+              ? { ...tab, isAdmin: true }
+              : tab
           )
         : s.tabs,
     })),
@@ -500,7 +534,7 @@ export const useTabsStore = create<TabsStoreState>((set, get) => ({
   setLaunchDir: (dir: string) =>
     set((s) => ({
       tabs: s.tabs.map((tab, idx) =>
-        idx === 0 && tab.hostId === LOCAL_HOST_ID
+        idx === 0 && tab.hostId === LOCAL_HOST_ID && (!tab.tabKind || tab.tabKind === "terminal")
           ? {
               ...tab,
               initialCwd: dir,
@@ -558,6 +592,7 @@ export const useTabsStore = create<TabsStoreState>((set, get) => ({
       Boolean(opts?.replaceInitialLocal) &&
       currentTabs.length === 1 &&
       currentTabs[0].hostId === LOCAL_HOST_ID &&
+      currentTabs[0].tabKind !== "explorer" &&
       currentTabs[0].tabKind !== "editor" &&
       currentTabs[0].tabKind !== "sftp" &&
       currentTabs[0].tabKind !== "settings";

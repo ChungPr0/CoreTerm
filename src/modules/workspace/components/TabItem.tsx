@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   FileText,
+  FolderOpen,
   FolderSync,
   RotateCw,
   Server,
@@ -65,9 +66,14 @@ export const TabItem: React.FC<TabItemProps> = ({
   const { t } = useI18n();
   const isEditor = tab.tabKind === "editor";
   const isSettings = tab.tabKind === "settings";
+  const isExplorer = tab.tabKind === "explorer";
   const isRemoteEditor = isEditor && tab.editorFile?.kind === "remote";
-  const isLocal = !isEditor && !isSettings && tab.hostId === LOCAL_HOST_ID;
-  const displayTitle = isSettings ? t("settings.title") : tab.title;
+  const isLocal = !isEditor && !isSettings && !isExplorer && tab.hostId === LOCAL_HOST_ID;
+  const displayTitle = isSettings
+    ? t("settings.title")
+    : isExplorer && (tab.title === "Explorer" || tab.title === "Files")
+      ? t("explorer.title")
+      : tab.title;
   const [renameDraft, setRenameDraft] = useState(tab.title);
   const renameInputRef = useRef<HTMLInputElement | null>(null);
   const escCancelledRef = useRef(false);
@@ -91,17 +97,19 @@ export const TabItem: React.FC<TabItemProps> = ({
   const isOffline = isTabOffline(tab);
   const titleText = formatTabTooltipTitle(tab, status.label, t);
 
-  const isRemoteHostTab = !isEditor && !isSettings && !isLocal;
+  const isRemoteHostTab = !isEditor && !isSettings && !isExplorer && !isLocal;
+  const hasRichCard = isRemoteHostTab || isExplorer;
   const disableTip = isDragged || isRenaming || suppressTooltip;
   const forwardCount = tab.activeForwards?.length ?? 0;
 
   const remoteHostCard = useMemo(() => {
-    if (!isRemoteHostTab) return null;
+    if (!hasRichCard) return null;
     return (
       <TabHostTooltipCard
         title={displayTitle}
         hostSubtitle={tab.hostSubtitle}
         isSftpTab={tab.tabKind === "sftp"}
+        isExplorerTab={isExplorer}
         sftpSplitOpen={Boolean(tab.sftpOpen)}
         forwardCount={forwardCount}
         status={status}
@@ -109,22 +117,21 @@ export const TabItem: React.FC<TabItemProps> = ({
       />
     );
   }, [
-    isRemoteHostTab,
+    hasRichCard,
+    isExplorer,
     displayTitle,
     tab.hostSubtitle,
     tab.tabKind,
     tab.sftpOpen,
     forwardCount,
-    status.dotClass,
-    status.textClass,
-    status.label,
+    status,
     t,
   ]);
 
   const cardSlotProps = useTooltipSlot(remoteHostCard, {
     placement: "bottom",
     variant: "card",
-    disabled: !isRemoteHostTab || disableTip,
+    disabled: !hasRichCard || disableTip,
   });
 
   const isIconOnly =
@@ -158,7 +165,7 @@ export const TabItem: React.FC<TabItemProps> = ({
         onContextMenu(e);
       }}
       {...cardSlotProps}
-      data-tooltip={!isRemoteHostTab && !disableTip ? titleText : undefined}
+      data-tooltip={!hasRichCard && !disableTip ? titleText : undefined}
       data-tooltip-placement="bottom"
       className={`group relative flex items-center gap-1.5 h-8 rounded-t-md text-xs font-medium cursor-pointer touch-none select-none border-t border-x ${widthClasses} ${
         isDragged
@@ -182,6 +189,8 @@ export const TabItem: React.FC<TabItemProps> = ({
       <span className="relative inline-flex h-4 w-4 items-center justify-center shrink-0">
         {isSettings ? (
           <Settings className="w-3.5 h-3.5 text-sky-400" />
+        ) : isExplorer ? (
+          <FolderOpen className="w-3.5 h-3.5 text-sky-400" />
         ) : isEditor ? (
           <FileText className="w-3.5 h-3.5 text-slate-300" />
         ) : isLocal ? (
@@ -194,7 +203,7 @@ export const TabItem: React.FC<TabItemProps> = ({
         ) : (
           <Server className="w-3.5 h-3.5 text-emerald-400" />
         )}
-        {((!isLocal && !isEditor && !isSettings) || isRemoteEditor) && (
+        {((!isLocal && !isEditor && !isSettings && !isExplorer) || isRemoteEditor) && (
           <span
             data-tooltip={isRemoteEditor ? status.label : undefined}
             data-tooltip-placement="bottom"
@@ -254,9 +263,15 @@ export const TabItem: React.FC<TabItemProps> = ({
             />
           )}
 
-          {!isEditor && !isSettings && tab.isAdmin && !isCompact && (
+          {!isEditor && !isSettings && !isExplorer && tab.isAdmin && !isCompact && (
             <span className="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-[9px] font-semibold leading-none text-amber-300 shrink-0">
               {t("app.admin_badge")}
+            </span>
+          )}
+
+          {isExplorer && !isCompact && (
+            <span className="px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-500/30 text-[9px] font-semibold leading-none text-sky-300 shrink-0">
+              {t("explorer.badge")}
             </span>
           )}
 
@@ -266,7 +281,7 @@ export const TabItem: React.FC<TabItemProps> = ({
             </span>
           )}
 
-          {!isLocal && !isEditor && !isSettings && tab.tabKind !== "sftp" && onToggleSftp && (
+          {!isEditor && !isSettings && !isExplorer && tab.tabKind !== "sftp" && onToggleSftp && (
             <IconButton
               size="xs"
               tone="sky"
@@ -275,15 +290,21 @@ export const TabItem: React.FC<TabItemProps> = ({
                 e.stopPropagation();
                 onToggleSftp(e);
               }}
-              title={`${t("ctx.sftp_panel")}: ${
+              title={`${t(isLocal ? "ctx.explorer_panel" : "ctx.sftp_panel")}: ${
                 tab.sftpOpen ? t("ctx.state_on") : t("ctx.state_off")
               } (${sftpShortcut})`}
               data-tooltip-placement="bottom"
-              icon={<FolderSync className="w-3 h-3" />}
+              icon={
+                isLocal ? (
+                  <FolderOpen className="w-3 h-3" />
+                ) : (
+                  <FolderSync className="w-3 h-3" />
+                )
+              }
             />
           )}
 
-          {((!isLocal && !isEditor && !isSettings) || isRemoteEditor) && (
+          {((!isLocal && !isEditor && !isSettings && !isExplorer) || isRemoteEditor) && (
             <IconButton
               size="xs"
               tone={isOffline ? "rose" : "default"}

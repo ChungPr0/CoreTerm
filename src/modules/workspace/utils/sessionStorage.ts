@@ -5,7 +5,7 @@ import {
   STORAGE_KEY_SESSION_SNAPSHOT,
 } from "@/shared/defaults";
 import type { EditorTabMeta, ShellProfile, TerminalTabItem } from "@/shared/types/ipc";
-import { buildNewEditorTab } from "../hooks/tabsStoreHelpers";
+import { buildExplorerTab, buildNewEditorTab } from "../hooks/tabsStoreHelpers";
 import { createLocalTab } from "./tabHelpers";
 
 const SESSION_STORAGE_KEY = STORAGE_KEY_SESSION_SNAPSHOT;
@@ -16,6 +16,13 @@ export type SavedTabEntry =
       kind: "local_term";
       title: string;
       shellProfile?: ShellProfile;
+      initialCwd?: string;
+      sftpOpen?: boolean;
+      sftpSplitRatio?: number;
+    }
+  | {
+      kind: "local_explorer";
+      title: string;
       initialCwd?: string;
     }
   | {
@@ -99,12 +106,24 @@ function toSavedEntry(tab: TerminalTabItem): SavedTabEntry | null {
     };
   }
 
+  if (tab.tabKind === "explorer") {
+    return {
+      kind: "local_explorer",
+      title: tab.title,
+      ...(tab.initialCwd ? { initialCwd: tab.initialCwd } : {}),
+    };
+  }
+
   if (tab.hostId === LOCAL_HOST_ID) {
     return {
       kind: "local_term",
       title: tab.title,
       ...(tab.shellProfile ? { shellProfile: tab.shellProfile } : {}),
       ...(tab.initialCwd ? { initialCwd: tab.initialCwd } : {}),
+      ...(tab.sftpOpen ? { sftpOpen: true } : {}),
+      ...(typeof tab.sftpSplitRatio === "number"
+        ? { sftpSplitRatio: tab.sftpSplitRatio }
+        : {}),
     };
   }
 
@@ -180,10 +199,29 @@ export function loadSessionSnapshot(): SavedSessionSnapshot | null {
           typeof obj.initialCwd === "string" && obj.initialCwd.trim()
             ? obj.initialCwd
             : undefined;
+        const sftpSplitRatio =
+          typeof obj.sftpSplitRatio === "number" &&
+          obj.sftpSplitRatio > 0.15 &&
+          obj.sftpSplitRatio < 0.85
+            ? obj.sftpSplitRatio
+            : undefined;
         entries.push({
           kind: "local_term",
           title,
           ...(shellProfile ? { shellProfile } : {}),
+          ...(initialCwd ? { initialCwd } : {}),
+          ...(obj.sftpOpen === true ? { sftpOpen: true } : {}),
+          ...(sftpSplitRatio !== undefined ? { sftpSplitRatio } : {}),
+        });
+      } else if (obj.kind === "local_explorer") {
+        const title = typeof obj.title === "string" && obj.title.trim() ? obj.title : "Explorer";
+        const initialCwd =
+          typeof obj.initialCwd === "string" && obj.initialCwd.trim()
+            ? obj.initialCwd
+            : undefined;
+        entries.push({
+          kind: "local_explorer",
+          title,
           ...(initialCwd ? { initialCwd } : {}),
         });
       } else if (obj.kind === "ssh_term") {
@@ -270,6 +308,13 @@ export function hydrateSnapshotTabs(
       tab = createLocalTab(entry.shellProfile ?? null, opts?.isAppElevated ?? false);
       if (entry.title.trim()) tab.title = entry.title.trim();
       if (entry.initialCwd) tab.initialCwd = entry.initialCwd;
+      if (entry.sftpOpen) {
+        tab.sftpOpen = true;
+        tab.sftpSplitRatio = entry.sftpSplitRatio ?? SFTP_SPLIT_RATIO_DEFAULT;
+      }
+    } else if (entry.kind === "local_explorer") {
+      tab = buildExplorerTab(crypto.randomUUID(), entry.initialCwd);
+      if (entry.title.trim()) tab.title = entry.title.trim();
     } else if (entry.kind === "ssh_term") {
       if (opts?.validHostIds && !opts.validHostIds.has(entry.hostId)) {
         return;

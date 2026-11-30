@@ -25,6 +25,7 @@ interface FileListHeaderProps {
   cwd: string;
   loading: boolean;
   filter: string;
+  filterInputRef?: React.Ref<HTMLInputElement>;
   drives?: LocalDriveDto[];
   actions?: React.ReactNode;
   canGoBack: boolean;
@@ -48,6 +49,7 @@ export const FileListHeader: React.FC<FileListHeaderProps> = ({
   cwd,
   loading,
   filter,
+  filterInputRef,
   drives,
   actions,
   canGoBack,
@@ -275,9 +277,16 @@ export const FileListHeader: React.FC<FileListHeaderProps> = ({
 
         <div className="relative flex h-7 w-28 min-w-[76px] shrink items-center sm:w-36">
           <Input
+            ref={filterInputRef}
             type="text"
             value={filter}
             onChange={(e) => onChangeFilter(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape" && filter) {
+                e.stopPropagation();
+                onChangeFilter("");
+              }
+            }}
             placeholder={t("sftp.filter_placeholder")}
             leftIcon={<Search className="h-3 w-3 text-[#6e7681]" />}
             inputSize="sm"

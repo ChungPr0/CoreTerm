@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { fmtMode, fmtSize, fmtSpeed } from "@/shared/utils/formatters";
 import {
   joinRemote,
+  localCdCmd,
   localParent,
   normalizeEditorPathKey,
   normPosix,
@@ -76,6 +77,18 @@ describe("formatters & path utils", () => {
     expect(posixCdCmd("/C:/tmp/$(id)")).toBe("cd 'C:\\tmp\\$(id)'\r");
     expect(posixCdCmd("/C:/tmp/`calc`")).toBe("cd 'C:\\tmp\\`calc`'\r");
     expect(posixCdCmd("/var/log/test\nrm -rf /")).toBe("cd -- '/var/log/testrm -rf '\r");
+  });
+
+  it("builds shell-aware localCdCmd for PowerShell, CMD, Git Bash, and WSL safely", () => {
+    expect(localCdCmd("D:\\Work\\My 'App' [v1]", "powershell")).toBe(
+      "Set-Location -LiteralPath 'D:\\Work\\My ''App'' [v1]'\r"
+    );
+    expect(localCdCmd("D:\\Work\\Project\r\nwhoami", "cmd")).toBe('cd /d "D:\\Work\\Projectwhoami"\r');
+    expect(localCdCmd("D:\\Work\\my 'repo'", "git-bash")).toBe(
+      "cd -- '/d/Work/my '\\''repo'\\'''\r"
+    );
+    expect(localCdCmd("C:\\Users\\dev", "wsl")).toBe("cd -- '/mnt/c/Users/dev'\r");
+    expect(localCdCmd("   ")).toBe("");
   });
 
   it("normalizes editor path keys and extracts path basenames", () => {

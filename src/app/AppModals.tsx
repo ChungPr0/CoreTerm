@@ -21,6 +21,7 @@ const loadCommandPalette = () => import("@/modules/workspace/components/CommandP
 const loadConfirmDeleteModal = () => import("@/shared/ui/ConfirmDeleteModal");
 const loadGroupModal = () => import("@/modules/hosts/components/GroupModal");
 const loadSftpPane = () => import("@/modules/sftp/components/SftpPane");
+const loadLocalExplorerPane = () => import("@/modules/sftp/components/LocalExplorerPane");
 
 export const APP_PRELOADERS = [
   loadHostModal,
@@ -31,6 +32,7 @@ export const APP_PRELOADERS = [
   loadConfirmDeleteModal,
   loadGroupModal,
   loadSftpPane,
+  loadLocalExplorerPane,
 ];
 
 const HostModal = lazy(() => loadHostModal().then((m) => ({ default: m.HostModal })));
@@ -77,6 +79,7 @@ interface AppModalsProps {
   onSelectHost: (host: HostProfileSummaryDto) => void;
   onSelectShell: (profile: ShellProfile, asAdmin?: boolean) => void;
   onOpenSftpTab: (host: HostProfileSummaryDto) => void;
+  onOpenExplorer?: () => void;
   onOpenSettings: () => void;
 
   authPrompt: SessionAuthPromptEventDto | SftpAuthPromptEventDto | null;
@@ -126,6 +129,7 @@ export const AppModals: React.FC<AppModalsProps> = ({
   onSelectHost,
   onSelectShell,
   onOpenSftpTab,
+  onOpenExplorer,
   onOpenSettings,
   authPrompt,
   authPromptSource,
@@ -204,6 +208,7 @@ export const AppModals: React.FC<AppModalsProps> = ({
             onSelectHost={onSelectHost}
             onSelectShell={onSelectShell}
             onOpenSftp={onOpenSftpTab}
+            onOpenExplorer={onOpenExplorer}
             onOpenSettings={onOpenSettings}
           />
         )}

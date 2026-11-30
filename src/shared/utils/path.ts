@@ -130,3 +130,22 @@ export function posixCdCmd(remotePath: string): string {
   }
   return `cd -- '${normPosix(sanitized).replace(/'/g, `'\\''`)}'\r`;
 }
+
+export function localCdCmd(localPath: string, shellKind?: string): string {
+  const clean = localPath.replace(/[\x00-\x1f\x7f]+/g, "").trim();
+  if (!clean) return "";
+  if (shellKind === "cmd") {
+    return `cd /d "${clean.replace(/"/g, "")}"\r`;
+  }
+  if (shellKind === "git-bash" || shellKind === "wsl") {
+    const win = parseWinSftpPath(clean);
+    const posixPath = win
+      ? `${shellKind === "wsl" ? "/mnt" : ""}/${win.drive[0].toLowerCase()}${win.rest.length > 0 ? `/${win.rest.join("/")}` : ""}`
+      : normPosix(clean);
+    return `cd -- '${posixPath.replace(/'/g, `'\\''`)}'\r`;
+  }
+  if (shellKind === "powershell" || shellKind === "pwsh" || !shellKind) {
+    return `Set-Location -LiteralPath '${clean.replace(/'/g, "''")}'\r`;
+  }
+  return `cd "${clean.replace(/"/g, "")}"\r`;
+}

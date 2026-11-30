@@ -130,4 +130,5 @@ export interface FileItem {
   mtimeMs?: number | null;
   mode?: number | null;
   perms?: string;
+  isReadonly?: boolean;
 }

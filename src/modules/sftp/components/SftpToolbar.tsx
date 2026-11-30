@@ -1,5 +1,5 @@
 import React from "react";
-import { Columns2, Terminal, X } from "lucide-react";
+import { Columns2, FolderSync, Server, Terminal, X } from "lucide-react";
 import { useI18n } from "@/shared/i18n";
 import { Button, IconButton } from "@/shared/ui";
 import type { SftpConnectionState } from "../types";
@@ -11,6 +11,8 @@ interface SftpToolbarProps {
   showLocal: boolean;
   onOpenInTerminal?: (remotePath: string) => void;
   onToggleLocalPane: () => void;
+  onOpenSftpTab?: () => void;
+  onOpenSshTab?: () => void;
   onCloseSplit?: () => void;
   onContextMenu?: (e: React.MouseEvent) => void;
 }
@@ -22,6 +24,8 @@ export const SftpToolbar: React.FC<SftpToolbarProps> = ({
   showLocal,
   onOpenInTerminal,
   onToggleLocalPane,
+  onOpenSftpTab,
+  onOpenSshTab,
   onCloseSplit,
   onContextMenu,
 }) => {
@@ -76,6 +80,24 @@ export const SftpToolbar: React.FC<SftpToolbarProps> = ({
         >
           {t("sftp.toggle_local_pane")}
         </Button>
+
+        {onCloseSplit && onOpenSftpTab && (
+          <IconButton
+            size="xs"
+            onClick={onOpenSftpTab}
+            title={t("ctx.sftp_open_tab")}
+            icon={<FolderSync className="h-3.5 w-3.5 text-sky-400" />}
+          />
+        )}
+
+        {!onCloseSplit && onOpenSshTab && (
+          <IconButton
+            size="xs"
+            onClick={onOpenSshTab}
+            title={t("ctx.ssh_open_tab")}
+            icon={<Server className="h-3.5 w-3.5 text-emerald-400" />}
+          />
+        )}
 
         {onCloseSplit && (
           <IconButton

@@ -78,12 +78,13 @@ describe("useTabsStore", () => {
     expect(useTabsStore.getState().tabs.map((t) => t.tabId)).toEqual(["t2", "t3", "t1"]);
   });
 
-  it("toggles sftp split only on ssh terminal tabs and resizes split", () => {
+  it("toggles file/sftp split on terminal tabs while keeping openedSftpTabs remote-only", () => {
     useTabsStore.setState({
       tabs: [
         makeTab({ tabId: "local-1", hostId: "local" }),
         makeTab({ tabId: "ssh-1", hostId: "h1" }),
         makeTab({ tabId: "sftp-1", hostId: "h1", tabKind: "sftp" }),
+        makeTab({ tabId: "exp-1", hostId: "local", tabKind: "explorer" }),
       ],
       activeTabId: "ssh-1",
       openedSftpTabs: {},
@@ -92,7 +93,10 @@ describe("useTabsStore", () => {
 
     useTabsStore.getState().toggleSftpSplit("local-1");
     useTabsStore.getState().toggleSftpSplit("sftp-1");
+    useTabsStore.getState().toggleSftpSplit("exp-1");
     expect(useTabsStore.getState().openedSftpTabs).toEqual({});
+    expect(useTabsStore.getState().tabs.find((t) => t.tabId === "local-1")?.sftpOpen).toBe(true);
+    expect(useTabsStore.getState().tabs.find((t) => t.tabId === "exp-1")?.sftpOpen).toBeUndefined();
 
     useTabsStore.getState().toggleSftpSplit("ssh-1");
     const ssh = useTabsStore.getState().tabs.find((t) => t.tabId === "ssh-1");
@@ -102,6 +106,21 @@ describe("useTabsStore", () => {
 
     useTabsStore.getState().resizeSftpSplit("ssh-1", 0.6);
     expect(useTabsStore.getState().tabs.find((t) => t.tabId === "ssh-1")?.sftpSplitRatio).toBe(0.6);
+  });
+
+  it("opens standalone explorer tabs and updates explorer cwd/title cleanly", () => {
+    const expId = useTabsStore.getState().openExplorerTab("D:\\Workspace\\core_term");
+    let expTab = useTabsStore.getState().tabs.find((t) => t.tabId === expId);
+    expect(expTab?.tabKind).toBe("explorer");
+    expect(expTab?.hostId).toBe("local");
+    expect(expTab?.title).toBe("core_term");
+    expect(expTab?.initialCwd).toBe("D:\\Workspace\\core_term");
+
+    useTabsStore.getState().setExplorerCwd(expId, "C:\\Users\\Public");
+    expTab = useTabsStore.getState().tabs.find((t) => t.tabId === expId);
+    expect(expTab?.title).toBe("Public");
+    expect(expTab?.hostSubtitle).toBe("C:\\Users\\Public");
+    expect(expTab?.initialCwd).toBe("C:\\Users\\Public");
   });
 
   it("maps pure sftp connection state into tab status", () => {

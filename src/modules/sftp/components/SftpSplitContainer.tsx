@@ -1,5 +1,5 @@
 import React, { Suspense, lazy } from "react";
-import { SFTP_SPLIT_RATIO_DEFAULT } from "@/shared/defaults";
+import { LOCAL_HOST_ID, SFTP_SPLIT_RATIO_DEFAULT } from "@/shared/defaults";
 import { useI18n } from "@/shared/i18n";
 import type {
   SftpConflictPolicy,
@@ -13,16 +13,22 @@ import { buildSplitDividerMenu } from "../menus/sftpMenus";
 const SftpPane = lazy(() =>
   import("./SftpPane").then((m) => ({ default: m.SftpPane }))
 );
+const LocalExplorerPane = lazy(() =>
+  import("./LocalExplorerPane").then((m) => ({ default: m.LocalExplorerPane }))
+);
 
 interface SftpSplitContainerProps {
   tab: TerminalTabItem;
   isActive: boolean;
+  findToken?: number;
   conflictPolicy: SftpConflictPolicy;
   pauseAutoReconnect?: boolean;
   terminal?: React.ReactNode;
   onStartSplitResize: (tabId: string, e: React.MouseEvent<HTMLDivElement>) => void;
   onToggleSftpSplit: (tabId: string) => void;
-  onOpenInTerminal: (tabId: string, remotePath: string) => void;
+  onOpenInTerminal: (tabId: string, targetPath: string) => void;
+  onOpenLocalInTerminalTab?: (localPath: string) => void;
+  onOpenExplorerTab?: (cwd?: string) => void;
   onShowMenu: (x: number, y: number, items: ContextMenuEntry[]) => void;
   onConfirmDelete: (opts: {
     title: string;
@@ -41,12 +47,15 @@ interface SftpSplitContainerProps {
 export const SftpSplitContainer: React.FC<SftpSplitContainerProps> = ({
   tab,
   isActive,
+  findToken = 0,
   conflictPolicy,
   pauseAutoReconnect = false,
   terminal,
   onStartSplitResize,
   onToggleSftpSplit,
   onOpenInTerminal,
+  onOpenLocalInTerminalTab,
+  onOpenExplorerTab,
   onShowMenu,
   onConfirmDelete,
   onModalChange,
@@ -58,6 +67,32 @@ export const SftpSplitContainer: React.FC<SftpSplitContainerProps> = ({
   onCloseTab,
 }) => {
   const { t } = useI18n();
+  const isLocal = tab.hostId === LOCAL_HOST_ID;
+
+  if (tab.tabKind === "explorer") {
+    return (
+      <div
+        style={{ display: isActive ? "flex" : "none" }}
+        className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#090d16]"
+      >
+        <Suspense fallback={null}>
+          <LocalExplorerPane
+            tab={tab}
+            isActive={isActive}
+            isVisible={isActive}
+            mode="full"
+            findToken={findToken}
+            onOpenInTerminal={onOpenLocalInTerminalTab}
+            onShowMenu={onShowMenu}
+            onConfirmDelete={onConfirmDelete}
+            onModalChange={onModalChange}
+            onOpenSettings={onOpenSettings}
+            onCloseTab={onCloseTab ? () => onCloseTab(tab.tabId) : undefined}
+          />
+        </Suspense>
+      </div>
+    );
+  }
 
   if (tab.tabKind === "sftp") {
     return (
@@ -118,7 +153,11 @@ export const SftpSplitContainer: React.FC<SftpSplitContainerProps> = ({
               buildSplitDividerMenu({
                 t,
                 onResetSplit: resetSplitRatio,
+                isLocalExplorer: isLocal,
                 onOpenSftpTab,
+                onOpenExplorerTab: onOpenExplorerTab
+                  ? () => onOpenExplorerTab(tab.initialCwd)
+                  : undefined,
                 onClosePanel: () => onToggleSftpSplit(tab.tabId),
               })
             );
@@ -137,23 +176,39 @@ export const SftpSplitContainer: React.FC<SftpSplitContainerProps> = ({
           className="flex min-h-0 flex-col overflow-hidden"
         >
           <Suspense fallback={null}>
-            <SftpPane
-              tab={tab}
-              isActive={isActive}
-              isVisible={sftpVisible}
-              mode="split"
-              conflictPolicy={conflictPolicy}
-              pauseAutoReconnect={pauseAutoReconnect}
-              onOpenInTerminal={(remotePath) => onOpenInTerminal(tab.tabId, remotePath)}
-              onShowMenu={onShowMenu}
-              onConfirmDelete={onConfirmDelete}
-              onModalChange={onModalChange}
-              onSftpState={onSftpState}
-              onToggleAutoReconnect={onToggleAutoReconnect}
-              onCloseSplit={() => onToggleSftpSplit(tab.tabId)}
-              onOpenSftpTab={onOpenSftpTab}
-              onOpenSettings={onOpenSettings}
-            />
+            {isLocal ? (
+              <LocalExplorerPane
+                tab={tab}
+                isActive={isActive}
+                isVisible={sftpVisible}
+                mode="split"
+                onOpenInTerminal={(localPath) => onOpenInTerminal(tab.tabId, localPath)}
+                onOpenExplorerTab={onOpenExplorerTab}
+                onShowMenu={onShowMenu}
+                onConfirmDelete={onConfirmDelete}
+                onModalChange={onModalChange}
+                onCloseSplit={() => onToggleSftpSplit(tab.tabId)}
+                onOpenSettings={onOpenSettings}
+              />
+            ) : (
+              <SftpPane
+                tab={tab}
+                isActive={isActive}
+                isVisible={sftpVisible}
+                mode="split"
+                conflictPolicy={conflictPolicy}
+                pauseAutoReconnect={pauseAutoReconnect}
+                onOpenInTerminal={(remotePath) => onOpenInTerminal(tab.tabId, remotePath)}
+                onShowMenu={onShowMenu}
+                onConfirmDelete={onConfirmDelete}
+                onModalChange={onModalChange}
+                onSftpState={onSftpState}
+                onToggleAutoReconnect={onToggleAutoReconnect}
+                onCloseSplit={() => onToggleSftpSplit(tab.tabId)}
+                onOpenSftpTab={onOpenSftpTab}
+                onOpenSettings={onOpenSettings}
+              />
+            )}
           </Suspense>
         </div>
       )}

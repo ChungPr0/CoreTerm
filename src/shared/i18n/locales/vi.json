@@ -165,7 +165,8 @@
     "open": "Mở",
     "local_shell": "Local",
     "ctrl_admin_hint": "Ctrl+Click / Ctrl+Enter: Quyền Administrator",
-    "settings_desc": "Mở tab cài đặt ứng dụng"
+    "settings_desc": "Mở tab cài đặt ứng dụng",
+    "explorer_desc": "Duyệt và chỉnh sửa tệp trên máy"
   },
   "conflict": {
     "title": "Xung đột cổng Local",
@@ -313,7 +314,7 @@
     "action_prev_tab": "Chuyển về tab trước",
     "action_command_palette": "Bảng tìm nhanh kết nối",
     "action_toggle_sidebar": "Đóng mở danh sách kết nối",
-    "action_toggle_sftp": "Đóng mở khung SFTP",
+    "action_toggle_sftp": "Đóng mở khung Explorer / SFTP",
     "action_open_settings": "Mở cài đặt",
     "action_toggle_fullscreen": "Bật tắt toàn màn hình",
     "action_term_copy": "Sao chép văn bản",
@@ -511,9 +512,11 @@
     "settings": "Cài đặt",
     "saved_hosts": "Kết nối đã lưu",
     "sftp_panel": "Khung SFTP",
+    "explorer_panel": "Khung Explorer",
     "state_on": "ON",
     "state_off": "OFF",
     "sftp_open_tab": "Mở tab SFTP",
+    "explorer_open_tab": "Mở tab Explorer",
     "ssh_open_tab": "Mở tab SSH",
     "sftp_open": "Mở",
     "sftp_edit": "Chỉnh sửa",
@@ -531,6 +534,7 @@
     "sftp_delete": "Xóa",
     "sftp_delete_count": "Xóa ({{count}} mục)",
     "close_sftp_panel": "Đóng khung SFTP",
+    "close_explorer_panel": "Đóng khung Explorer",
     "reset_split": "Đặt lại tỷ lệ khung",
     "reset_columns": "Đặt lại độ rộng cột",
     "clear_selection": "Bỏ chọn",
@@ -632,6 +636,15 @@
     "confirm_download_btn": "Tải về",
     "open_sftp_tab": "Mở Tab SFTP",
     "name_required": "Vui lòng nhập tên hợp lệ."
+  },
+  "explorer": {
+    "title": "Explorer",
+    "badge": "EXPLORER",
+    "hidden_label": "Tệp ẩn",
+    "status_items": "{{dirs}} thư mục, {{files}} tệp",
+    "status_selected": "Đã chọn {{count}} ({{size}})",
+    "open_in_terminal_split": "Chuyển thư mục trên Terminal hiện tại",
+    "open_in_terminal_tab": "Mở tab Terminal mới tại thư mục này"
   },
   "editor": {
     "title": "Editor",

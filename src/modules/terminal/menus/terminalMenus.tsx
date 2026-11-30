@@ -3,6 +3,7 @@ import {
   Clipboard,
   ClipboardCopy,
   Eraser,
+  FolderOpen,
   FolderSync,
   Minimize2,
   RotateCw,
@@ -18,6 +19,7 @@ import { getShortcutChord } from "@/shared/utils/shortcuts";
 import type { HostProfileSummaryDto } from "@/modules/hosts";
 import { useSettingsStore } from "@/modules/settings/useSettingsStore";
 import {
+  buildExplorerPanelItem,
   buildLaunchItems,
   buildSftpPanelItem,
   isTabConnecting,
@@ -39,6 +41,7 @@ export interface BuildTerminalContextItemsOpts {
   onReconnectTab: (tabId: string) => void;
   onToggleSftp: (tabId: string) => void;
   onOpenSftp?: (host: HostProfileSummaryDto) => void;
+  onOpenExplorer?: (initialCwd?: string) => void;
   onOpenSettings: () => void;
   onCloseTab?: (tabId: string) => void;
   isFullscreen?: boolean;
@@ -84,6 +87,7 @@ export function buildTerminalContextItems({
   onReconnectTab,
   onToggleSftp,
   onOpenSftp,
+  onOpenExplorer,
   onOpenSettings,
   onCloseTab,
   isFullscreen = false,
@@ -144,6 +148,21 @@ export function buildTerminalContextItems({
       }
     );
     appendSshSftpItems(items, t, tab, "term", allProfiles, onToggleSftp, onOpenSftp);
+  }
+
+  if (tab.hostId === "local" && tab.tabKind !== "explorer") {
+    items.push(
+      { type: "separator", id: "sep-term-explorer" },
+      buildExplorerPanelItem(t, "term-explorer-split", tab, onToggleSftp)
+    );
+    if (onOpenExplorer) {
+      items.push({
+        id: "term-explorer-open",
+        label: t("ctx.explorer_open_tab"),
+        icon: <FolderOpen className="h-3.5 w-3.5 text-sky-400" />,
+        onSelect: () => onOpenExplorer(tab.initialCwd),
+      });
+    }
   }
 
   const launchItems = buildLaunchItems({
@@ -279,6 +298,7 @@ interface UseTerminalMenusOpts {
   onReconnectTab: (tabId: string) => void;
   onToggleSftp: (tabId: string) => void;
   onOpenSftp?: (host: HostProfileSummaryDto) => void;
+  onOpenExplorer?: (initialCwd?: string) => void;
   onOpenSettings: () => void;
   onCloseTab?: (tabId: string) => void;
   isFullscreen?: boolean;
@@ -298,6 +318,7 @@ export function useTerminalMenus(opts: UseTerminalMenusOpts) {
     onReconnectTab,
     onToggleSftp,
     onOpenSftp,
+    onOpenExplorer,
     onOpenSettings,
     onCloseTab,
     isFullscreen,
@@ -322,6 +343,7 @@ export function useTerminalMenus(opts: UseTerminalMenusOpts) {
           onReconnectTab,
           onToggleSftp,
           onOpenSftp,
+          onOpenExplorer,
           onOpenSettings,
           onCloseTab,
           isFullscreen,
@@ -338,6 +360,7 @@ export function useTerminalMenus(opts: UseTerminalMenusOpts) {
       onExitFullscreen,
       onFindInTab,
       onNewLocalTab,
+      onOpenExplorer,
       onOpenSettings,
       onOpenSftp,
       onReconnectTab,

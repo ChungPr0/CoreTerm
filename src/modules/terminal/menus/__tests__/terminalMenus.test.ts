@@ -106,6 +106,7 @@ describe("buildTerminalContextItems", () => {
       "term-select-all": "Ctrl+Shift+A",
       "term-clear": "Ctrl+Shift+L",
       "term-find": "Ctrl+Shift+F",
+      "term-explorer-split": "Ctrl+Shift+E",
       "new-tab": "Ctrl+Shift+T",
       "term-settings": "Ctrl+,",
       "term-close-tab": "Ctrl+Shift+W",

@@ -24,6 +24,8 @@ interface UseAppMenusOpts {
   onReconnectTab: (tabId: string) => void;
   onToggleSftp: (tabId: string) => void;
   onOpenSftp: (host: HostProfileSummaryDto) => void;
+  onOpenExplorer?: (initialCwd?: string) => void;
+  onOpenDirectoryInTerminal?: (dir: string) => void;
   onDuplicateTab: (tab: TerminalTabItem) => void;
   onCloseTab: (tabId: string) => void;
   onCloseOtherTabs: (tabId: string) => void;
@@ -59,6 +61,7 @@ export function useAppMenus(opts: UseAppMenusOpts) {
     onReconnectTab: opts.onReconnectTab,
     onToggleSftp: opts.onToggleSftp,
     onOpenSftp: opts.onOpenSftp,
+    onOpenExplorer: opts.onOpenExplorer,
     onOpenSettings: opts.onOpenSettings,
     onCloseTab: opts.onCloseTab,
     isFullscreen: opts.isFullscreen,
@@ -79,6 +82,8 @@ export function useAppMenus(opts: UseAppMenusOpts) {
     onReconnectTab: opts.onReconnectTab,
     onToggleSftp: opts.onToggleSftp,
     onOpenSftp: opts.onOpenSftp,
+    onOpenExplorer: opts.onOpenExplorer,
+    onOpenDirectoryInTerminal: opts.onOpenDirectoryInTerminal,
     onConnectHost: opts.onConnectHost,
     onDuplicateTab: opts.onDuplicateTab,
     onOpenSettings: opts.onOpenSettings,
@@ -99,6 +104,7 @@ export function useAppMenus(opts: UseAppMenusOpts) {
     onNewHost: opts.onNewHost,
     onOpenGroupModal: opts.onOpenGroupModal,
     onDeleteGroup: opts.onDeleteGroup,
+    onOpenExplorer: opts.onOpenExplorer ? () => opts.onOpenExplorer?.() : undefined,
     onOpenVault: opts.onOpenVault,
     onOpenSettings: opts.onOpenSettings,
     onDismissSidebar: opts.onDismissSidebar,
@@ -113,6 +119,7 @@ export function useAppMenus(opts: UseAppMenusOpts) {
     setContextMenu: opts.setContextMenu,
     onNewLocalTab: opts.onNewLocalTab,
     onNewHost: opts.onNewHost,
+    onOpenExplorer: opts.onOpenExplorer ? () => opts.onOpenExplorer?.() : undefined,
     onOpenPalette: opts.onOpenPalette,
     onOpenSettings: opts.onOpenSettings,
     onExitFullscreen: opts.onExitFullscreen,

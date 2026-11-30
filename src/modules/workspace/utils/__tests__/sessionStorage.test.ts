@@ -163,6 +163,36 @@ describe("sessionStorage", () => {
       hydrated?.tabs[1].tabId,
     ]);
 
+    const explorerSnap = serializeSessionSnapshot(
+      [
+        {
+          tabId: "exp-1",
+          hostId: "local",
+          title: "core_term",
+          hostSubtitle: "D:\\Workspace\\core_term",
+          initialCwd: "D:\\Workspace\\core_term",
+          state: "ONLINE",
+          tabKind: "explorer",
+          reconnectToken: 0,
+        },
+      ],
+      "exp-1"
+    );
+    expect(explorerSnap.tabs).toEqual([
+      {
+        kind: "local_explorer",
+        title: "core_term",
+        initialCwd: "D:\\Workspace\\core_term",
+      },
+    ]);
+    const hydratedExplorer = hydrateSnapshotTabs(explorerSnap);
+    expect(hydratedExplorer?.tabs[0]).toMatchObject({
+      tabKind: "explorer",
+      hostId: "local",
+      title: "core_term",
+      initialCwd: "D:\\Workspace\\core_term",
+    });
+
     store.set("coreterm_session_snapshot", "{bad-json");
     expect(loadSessionSnapshot()).toBeNull();
   });

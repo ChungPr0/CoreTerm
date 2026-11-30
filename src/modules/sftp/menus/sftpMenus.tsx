@@ -9,6 +9,7 @@ import {
   Copy,
   Download,
   Edit3,
+  Eye,
   FileCode2,
   FilePlus,
   FolderOpen,
@@ -129,9 +130,34 @@ export interface BuildSplitDividerMenuOpts {
   t: (key: string, params?: Record<string, string | number>) => string;
   onResetSplit: () => void;
   showLocal?: boolean;
+  isLocalExplorer?: boolean;
   onToggleLocalPane?: () => void;
   onOpenSftpTab?: () => void;
+  onOpenExplorerTab?: () => void;
   onClosePanel?: () => void;
+}
+
+export interface BuildLocalExplorerMenuOpts {
+  mode: "split" | "full";
+  cwd: string;
+  item: FileItem | null;
+  selected: string[];
+  hasItems?: boolean;
+  t: (key: string, params?: Record<string, string | number>) => string;
+  onOpenDir: (path: string) => void;
+  onEditFile: (item: FileItem) => void;
+  onNewFile: () => void;
+  onNewFolder: () => void;
+  onRename: (item: FileItem) => void;
+  onCopyPath: (path: string) => void;
+  onSelectAll?: () => void;
+  onClearSelection?: () => void;
+  onOpenInTerminal?: (localPath: string) => void;
+  onOpenExplorerTab?: () => void;
+  onDelete: (paths: string[]) => void;
+  onRefresh: () => void;
+  onOpenSettings?: () => void;
+  onClose?: () => void;
 }
 
 function appendSftpFooterItems(
@@ -139,6 +165,7 @@ function appendSftpFooterItems(
   opts: {
     t: (key: string, params?: Record<string, string | number>) => string;
     mode?: "split" | "full";
+    closeSplitLabelKey?: string;
     onOpenSettings?: () => void;
     onClose?: () => void;
     sepId: string;
@@ -164,7 +191,9 @@ function appendSftpFooterItems(
     const isSplit = opts.mode === "split";
     entries.push({
       id: `${opts.idPrefix}-close`,
-      label: isSplit ? opts.t("ctx.close_sftp_panel") : opts.t("ctx.close_tab"),
+      label: isSplit
+        ? opts.t(opts.closeSplitLabelKey ?? "ctx.close_sftp_panel")
+        : opts.t("ctx.close_tab"),
       icon: <X className="h-3.5 w-3.5" />,
       shortcut: isSplit
         ? getShortcutChord("toggleSftpPanel", kb)
@@ -806,10 +835,13 @@ export function buildSplitDividerMenu({
   t,
   onResetSplit,
   showLocal,
+  isLocalExplorer = false,
   onToggleLocalPane,
   onOpenSftpTab,
+  onOpenExplorerTab,
   onClosePanel,
 }: BuildSplitDividerMenuOpts): ContextMenuEntry[] {
+  const kb = useSettingsStore.getState().settings.keybindings;
   const entries: ContextMenuEntry[] = [
     {
       id: "sftp-split-reset",
@@ -832,7 +864,14 @@ export function buildSplitDividerMenu({
     });
   }
 
-  if (onOpenSftpTab) {
+  if (isLocalExplorer && onOpenExplorerTab) {
+    entries.push({
+      id: "explorer-split-open-tab",
+      label: t("ctx.explorer_open_tab"),
+      icon: <FolderOpen className="h-3.5 w-3.5 text-sky-400" />,
+      onSelect: onOpenExplorerTab,
+    });
+  } else if (onOpenSftpTab) {
     entries.push({
       id: "sftp-split-open-tab",
       label: t("ctx.sftp_open_tab"),
@@ -846,13 +885,329 @@ export function buildSplitDividerMenu({
       { type: "separator", id: "sep-split-close" },
       {
         id: "sftp-split-close",
-        label: t("ctx.close_sftp_panel"),
+        label: t(isLocalExplorer ? "ctx.close_explorer_panel" : "ctx.close_sftp_panel"),
         icon: <X className="h-3.5 w-3.5" />,
-        shortcut: "Ctrl+Shift+E",
+        shortcut: getShortcutChord("toggleSftpPanel", kb),
         onSelect: onClosePanel,
       }
     );
   }
+
+  return entries;
+}
+
+export interface BuildExplorerToolbarMenuOpts {
+  t: (key: string, params?: Record<string, string | number>) => string;
+  mode: "split" | "full";
+  cwd: string;
+  showHiddenFiles: boolean;
+  onRefresh: () => void;
+  onToggleHiddenFiles: () => void;
+  onFocusFilter?: () => void;
+  onCopyPath: (path: string) => void;
+  onOpenInTerminal?: (localPath: string) => void;
+  onOpenExplorerTab?: () => void;
+  onOpenSettings?: () => void;
+  onClose?: () => void;
+}
+
+export function buildExplorerToolbarMenu({
+  t,
+  mode,
+  cwd,
+  showHiddenFiles,
+  onRefresh,
+  onToggleHiddenFiles,
+  onFocusFilter,
+  onCopyPath,
+  onOpenInTerminal,
+  onOpenExplorerTab,
+  onOpenSettings,
+  onClose,
+}: BuildExplorerToolbarMenuOpts): ContextMenuEntry[] {
+  const entries: ContextMenuEntry[] = [
+    {
+      id: "explorer-toolbar-refresh",
+      label: t("sftp.refresh"),
+      icon: <RefreshCw className="h-3.5 w-3.5" />,
+      onSelect: onRefresh,
+    },
+    {
+      id: "explorer-toolbar-hidden",
+      label: t("settings.sftp_show_hidden"),
+      icon: <Eye className="h-3.5 w-3.5" />,
+      badge: {
+        text: showHiddenFiles ? t("ctx.state_on") : t("ctx.state_off"),
+        active: showHiddenFiles,
+      },
+      onSelect: onToggleHiddenFiles,
+    },
+  ];
+
+  if (onFocusFilter) {
+    entries.push({
+      id: "explorer-toolbar-find",
+      label: t("ctx.find"),
+      icon: <TextSelect className="h-3.5 w-3.5 text-sky-400" />,
+      shortcut: "Ctrl+F",
+      onSelect: onFocusFilter,
+    });
+  }
+
+  entries.push({
+    id: "explorer-toolbar-copy-cwd",
+    label: t("ctx.sftp_copy_path"),
+    icon: <Copy className="h-3.5 w-3.5" />,
+    disabled: !cwd,
+    onSelect: () => {
+      if (cwd) onCopyPath(cwd);
+    },
+  });
+
+  if (onOpenInTerminal) {
+    entries.push({
+      id: "explorer-toolbar-open-term",
+      label: t("sftp.open_in_terminal"),
+      icon: <Terminal className="h-3.5 w-3.5 text-emerald-400" />,
+      disabled: !cwd,
+      onSelect: () => {
+        if (cwd) onOpenInTerminal(cwd);
+      },
+    });
+  }
+
+  if (mode === "split" && onOpenExplorerTab) {
+    entries.push({
+      id: "explorer-toolbar-open-tab",
+      label: t("ctx.explorer_open_tab"),
+      icon: <FolderOpen className="h-3.5 w-3.5 text-sky-400" />,
+      onSelect: onOpenExplorerTab,
+    });
+  }
+
+  appendSftpFooterItems(entries, {
+    t,
+    mode,
+    closeSplitLabelKey: "ctx.close_explorer_panel",
+    onOpenSettings,
+    onClose,
+    sepId: "sep-explorer-toolbar-common",
+    idPrefix: "explorer-toolbar",
+  });
+
+  return entries;
+}
+
+export function buildLocalExplorerMenu({
+  mode,
+  cwd,
+  item,
+  selected,
+  hasItems = true,
+  t,
+  onOpenDir,
+  onEditFile,
+  onNewFile,
+  onNewFolder,
+  onRename,
+  onCopyPath,
+  onSelectAll,
+  onClearSelection,
+  onOpenInTerminal,
+  onOpenExplorerTab,
+  onDelete,
+  onRefresh,
+  onOpenSettings,
+  onClose,
+}: BuildLocalExplorerMenuOpts): ContextMenuEntry[] {
+  if (!item) {
+    const entries: ContextMenuEntry[] = [
+      {
+        id: "explorer-new-file",
+        label: t("ctx.sftp_new_file"),
+        icon: <FilePlus className="h-3.5 w-3.5" />,
+        onSelect: onNewFile,
+      },
+      {
+        id: "explorer-mkdir",
+        label: t("ctx.sftp_new_folder"),
+        icon: <FolderPlus className="h-3.5 w-3.5" />,
+        onSelect: onNewFolder,
+      },
+    ];
+
+    if (onSelectAll) {
+      entries.push({
+        id: "explorer-select-all",
+        label: t("ctx.select_all"),
+        icon: <TextSelect className="h-3.5 w-3.5" />,
+        shortcut: "Ctrl+A",
+        disabled: !hasItems,
+        onSelect: onSelectAll,
+      });
+    }
+
+    if (onClearSelection && selected.length > 0) {
+      entries.push({
+        id: "explorer-clear-selection",
+        label: t("ctx.clear_selection"),
+        icon: <XCircle className="h-3.5 w-3.5" />,
+        onSelect: onClearSelection,
+      });
+    }
+
+    entries.push(
+      {
+        id: "explorer-refresh",
+        label: t("sftp.refresh"),
+        icon: <RefreshCw className="h-3.5 w-3.5" />,
+        onSelect: onRefresh,
+      },
+      {
+        id: "explorer-copy-cwd",
+        label: t("ctx.sftp_copy_path"),
+        icon: <Copy className="h-3.5 w-3.5" />,
+        disabled: !cwd,
+        onSelect: () => onCopyPath(cwd),
+      }
+    );
+
+    if (onOpenInTerminal) {
+      entries.push({
+        id: "explorer-cwd-open-terminal",
+        label: t("sftp.open_in_terminal"),
+        icon: <Terminal className="h-3.5 w-3.5 text-emerald-400" />,
+        disabled: !cwd,
+        onSelect: () => onOpenInTerminal(cwd),
+      });
+    }
+
+    if (mode === "split" && onOpenExplorerTab) {
+      entries.push({
+        id: "explorer-open-tab",
+        label: t("ctx.explorer_open_tab"),
+        icon: <FolderOpen className="h-3.5 w-3.5 text-sky-400" />,
+        onSelect: onOpenExplorerTab,
+      });
+    }
+
+    appendSftpFooterItems(entries, {
+      t,
+      mode,
+      closeSplitLabelKey: "ctx.close_explorer_panel",
+      onOpenSettings,
+      onClose,
+      sepId: "explorer-empty-common-sep",
+      idPrefix: "explorer",
+    });
+
+    return entries;
+  }
+
+  const targets = selected.includes(item.path) ? selected : [item.path];
+
+  if (targets.length > 1) {
+    const count = targets.length;
+    const entries: ContextMenuEntry[] = [
+      {
+        id: "explorer-copy-paths",
+        label: t("ctx.sftp_copy_path"),
+        icon: <Copy className="h-3.5 w-3.5" />,
+        onSelect: () => onCopyPath(targets.join("\n")),
+      },
+    ];
+
+    if (onSelectAll) {
+      entries.push({
+        id: "explorer-select-all",
+        label: t("ctx.select_all"),
+        icon: <TextSelect className="h-3.5 w-3.5" />,
+        shortcut: "Ctrl+A",
+        onSelect: onSelectAll,
+      });
+    }
+
+    entries.push(
+      {
+        id: "explorer-refresh",
+        label: t("sftp.refresh"),
+        icon: <RefreshCw className="h-3.5 w-3.5" />,
+        onSelect: onRefresh,
+      },
+      { type: "separator", id: "explorer-multi-sep" },
+      {
+        id: "explorer-delete-multi",
+        label: t("ctx.sftp_delete_count", { count }),
+        icon: <Trash2 className="h-3.5 w-3.5" />,
+        shortcut: "Del",
+        danger: true,
+        onSelect: () => onDelete(targets),
+      }
+    );
+
+    return entries;
+  }
+
+  const entries: ContextMenuEntry[] = [];
+  if (item.isDir) {
+    entries.push({
+      id: "explorer-open",
+      label: t("ctx.sftp_open"),
+      icon: <FolderOpen className="h-3.5 w-3.5" />,
+      shortcut: "Enter",
+      onSelect: () => onOpenDir(item.path),
+    });
+    if (onOpenInTerminal) {
+      entries.push({
+        id: "explorer-open-terminal",
+        label: t("sftp.open_in_terminal"),
+        icon: <Terminal className="h-3.5 w-3.5 text-emerald-400" />,
+        onSelect: () => onOpenInTerminal(item.path),
+      });
+    }
+  } else {
+    entries.push({
+      id: "explorer-edit",
+      label: t("ctx.sftp_edit"),
+      icon: <FileCode2 className="h-3.5 w-3.5 text-[#58a6ff]" />,
+      shortcut: "Enter",
+      onSelect: () => onEditFile(item),
+    });
+    if (onOpenInTerminal && cwd) {
+      entries.push({
+        id: "explorer-open-terminal",
+        label: t("sftp.open_in_terminal"),
+        icon: <Terminal className="h-3.5 w-3.5 text-emerald-400" />,
+        onSelect: () => onOpenInTerminal(cwd),
+      });
+    }
+  }
+
+  entries.push(
+    { type: "separator", id: "explorer-sep-1" },
+    {
+      id: "explorer-rename",
+      label: t("ctx.sftp_rename"),
+      icon: <Edit3 className="h-3.5 w-3.5" />,
+      shortcut: "F2",
+      onSelect: () => onRename(item),
+    },
+    {
+      id: "explorer-copy-path",
+      label: t("ctx.sftp_copy_path"),
+      icon: <Copy className="h-3.5 w-3.5" />,
+      onSelect: () => onCopyPath(item.path),
+    },
+    { type: "separator", id: "explorer-sep-del" },
+    {
+      id: "explorer-delete",
+      label: t("ctx.sftp_delete"),
+      icon: <Trash2 className="h-3.5 w-3.5" />,
+      shortcut: "Del",
+      danger: true,
+      onSelect: () => onDelete(targets),
+    }
+  );
 
   return entries;
 }

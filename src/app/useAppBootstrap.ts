@@ -98,6 +98,7 @@ export function useAppBootstrap({
         if (
           activeTab?.tabKind !== "editor" &&
           activeTab?.tabKind !== "sftp" &&
+          activeTab?.tabKind !== "explorer" &&
           activeTab?.tabKind !== "settings"
         ) {
           onFocusTerminal();
@@ -191,7 +192,8 @@ export function useAppBootstrap({
             const active = tabs.find((item) => item.tabId === activeTabId);
             if (
               active?.tabKind === "editor" ||
-              active?.tabKind === "sftp"
+              active?.tabKind === "sftp" ||
+              active?.tabKind === "explorer"
             ) {
               void presentWindow();
             }

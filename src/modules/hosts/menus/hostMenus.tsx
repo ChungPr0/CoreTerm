@@ -3,6 +3,7 @@ import {
   Copy,
   CopyPlus,
   Edit2,
+  FolderOpen,
   FolderPlus,
   FolderSync,
   KeyRound,
@@ -92,6 +93,7 @@ export interface BuildSidebarMenuItemsOpts {
   t: (key: string, params?: Record<string, string | number>) => string;
   onNewHost: (initialGroup?: string) => void;
   onOpenGroupModal: () => void;
+  onOpenExplorer?: () => void;
   onOpenVault: () => void;
   onOpenSettings: () => void;
 }
@@ -100,6 +102,7 @@ export function buildSidebarMenuItems({
   t,
   onNewHost,
   onOpenGroupModal,
+  onOpenExplorer,
   onOpenVault,
   onOpenSettings,
 }: BuildSidebarMenuItemsOpts): ContextMenuEntry[] {
@@ -117,6 +120,16 @@ export function buildSidebarMenuItems({
       icon: <FolderPlus className="h-3.5 w-3.5 text-sky-400" />,
       onSelect: onOpenGroupModal,
     },
+    ...(onOpenExplorer
+      ? [
+          {
+            id: "sidebar-explorer",
+            label: t("ctx.explorer_open_tab"),
+            icon: <FolderOpen className="h-3.5 w-3.5 text-sky-400" />,
+            onSelect: onOpenExplorer,
+          } as ContextMenuEntry,
+        ]
+      : []),
     {
       id: "sidebar-key-vault",
       label: t("vault.title"),
@@ -202,6 +215,7 @@ interface UseHostMenusOpts {
   onNewHost: (initialGroup?: string) => void;
   onOpenGroupModal: () => void;
   onDeleteGroup: (groupName: string) => void;
+  onOpenExplorer?: () => void;
   onOpenVault: () => void;
   onOpenSettings: () => void;
   onDismissSidebar: () => void;
@@ -219,6 +233,7 @@ export function useHostMenus(opts: UseHostMenusOpts) {
     onNewHost,
     onOpenGroupModal,
     onDeleteGroup,
+    onOpenExplorer,
     onOpenVault,
     onOpenSettings,
     onDismissSidebar,
@@ -262,12 +277,13 @@ export function useHostMenus(opts: UseHostMenusOpts) {
           t,
           onNewHost,
           onOpenGroupModal,
+          onOpenExplorer,
           onOpenVault,
           onOpenSettings,
         }),
       });
     },
-    [onNewHost, onOpenGroupModal, onOpenSettings, onOpenVault, setContextMenu, t]
+    [onNewHost, onOpenExplorer, onOpenGroupModal, onOpenSettings, onOpenVault, setContextMenu, t]
   );
 
   const openGroupMenu = useCallback(

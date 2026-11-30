@@ -1,5 +1,5 @@
 import React from "react";
-import { FolderSync, Server } from "lucide-react";
+import { FolderOpen, FolderSync, Server } from "lucide-react";
 import { LOCAL_HOST_ID } from "@/shared/defaults";
 import type { SessionState, TerminalTabItem } from "@/shared/types/ipc";
 
@@ -66,10 +66,14 @@ export function formatTabTooltipTitle(
 ): string {
   const isEditor = tab.tabKind === "editor";
   const isSettings = tab.tabKind === "settings";
+  const isExplorer = tab.tabKind === "explorer";
   const isRemoteEditor = isEditor && tab.editorFile?.kind === "remote";
-  const isLocal = !isEditor && !isSettings && tab.hostId === LOCAL_HOST_ID;
+  const isLocal = !isEditor && !isSettings && !isExplorer && tab.hostId === LOCAL_HOST_ID;
 
   if (isSettings) return t("settings.title");
+  if (isExplorer) {
+    return `${t("explorer.title")} — ${tab.hostSubtitle || tab.title}`;
+  }
   if (isEditor) {
     const base = `${tab.editorFile?.hostLabel ?? ""} — ${tab.editorFile?.path ?? tab.title}`;
     return isRemoteEditor ? `${base} — ${statusLabel}` : base;
@@ -87,6 +91,7 @@ interface TabHostTooltipCardProps {
   title: string;
   hostSubtitle: string;
   isSftpTab: boolean;
+  isExplorerTab?: boolean;
   sftpSplitOpen: boolean;
   forwardCount: number;
   status: TabStatusIndicator;
@@ -97,12 +102,14 @@ export const TabHostTooltipCard: React.FC<TabHostTooltipCardProps> = ({
   title,
   hostSubtitle,
   isSftpTab,
+  isExplorerTab = false,
   sftpSplitOpen,
   forwardCount,
   status,
   t,
 }) => {
-  const showBadges = forwardCount > 0 || (!isSftpTab && sftpSplitOpen);
+  const isSkyTool = isSftpTab || isExplorerTab;
+  const showBadges = forwardCount > 0 || (!isSkyTool && sftpSplitOpen);
 
   return (
     <div className="min-w-[196px] max-w-[280px] space-y-2">
@@ -110,12 +117,14 @@ export const TabHostTooltipCard: React.FC<TabHostTooltipCardProps> = ({
         <div className="flex min-w-0 items-center gap-2">
           <span
             className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border ${
-              isSftpTab
+              isSkyTool
                 ? "border-sky-500/30 bg-sky-500/15 text-sky-400"
                 : "border-emerald-500/30 bg-emerald-500/15 text-emerald-400"
             }`}
           >
-            {isSftpTab ? (
+            {isExplorerTab ? (
+              <FolderOpen className="h-3.5 w-3.5" />
+            ) : isSftpTab ? (
               <FolderSync className="h-3.5 w-3.5" />
             ) : (
               <Server className="h-3.5 w-3.5" />
@@ -134,23 +143,30 @@ export const TabHostTooltipCard: React.FC<TabHostTooltipCardProps> = ({
         </div>
         <span
           className={`shrink-0 rounded border px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide leading-none ${
-            isSftpTab
+            isSkyTool
               ? "border-sky-500/30 bg-sky-500/15 text-sky-300"
-              : "border-emerald-500/30 bg-emerald-500/15 text-emerald-300"
+              : "border-emerald-500/30 bg-emerald-500/30 text-emerald-300"
           }`}
         >
-          {isSftpTab ? t("sftp.title") : t("ssh.badge")}
+          {isExplorerTab ? t("explorer.badge") : isSftpTab ? t("sftp.title") : t("ssh.badge")}
         </span>
       </div>
 
       <div className="flex items-center justify-between gap-2 border-t border-slate-800/90 pt-1.5">
-        <span className="inline-flex items-center gap-1.5 text-[11px] font-medium">
-          <span className={`h-2 w-2 shrink-0 rounded-full ${status.dotClass}`} />
-          <span className={status.textClass}>{status.label}</span>
-        </span>
+        {isExplorerTab ? (
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-medium">
+            <span className="h-2 w-2 shrink-0 rounded-full bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.65)]" />
+            <span className="text-sky-300">{t("sftp.local_pane")}</span>
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-medium">
+            <span className={`h-2 w-2 shrink-0 rounded-full ${status.dotClass}`} />
+            <span className={status.textClass}>{status.label}</span>
+          </span>
+        )}
         {showBadges && (
           <div className="flex shrink-0 items-center gap-1">
-            {!isSftpTab && sftpSplitOpen && (
+            {!isSkyTool && sftpSplitOpen && (
               <span className="rounded border border-sky-500/30 bg-sky-500/15 px-1.5 py-0.5 text-[9px] font-semibold leading-none text-sky-300">
                 {t("sftp.title")}
               </span>

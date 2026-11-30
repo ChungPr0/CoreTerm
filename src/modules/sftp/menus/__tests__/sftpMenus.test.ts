@@ -3,6 +3,8 @@ import { useSettingsStore } from "@/modules/settings/useSettingsStore";
 import type { SftpTransferJobDto } from "../../types";
 import {
   buildColumnHeaderMenu,
+  buildExplorerToolbarMenu,
+  buildLocalExplorerMenu,
   buildPaneMenu,
   buildQueueMenu,
   buildSftpBannerMenu,
@@ -339,6 +341,57 @@ describe("sftpMenus", () => {
       "sftp-split-open-tab",
       "sep-split-close",
       "sftp-split-close",
+    ]);
+
+    const onOpenInTerminal = vi.fn();
+    const explorerEmpty = buildLocalExplorerMenu({
+      mode: "split",
+      cwd: "D:\\Projects",
+      item: null,
+      selected: [],
+      hasItems: true,
+      t,
+      onOpenDir: vi.fn(),
+      onEditFile: vi.fn(),
+      onNewFile: vi.fn(),
+      onNewFolder: vi.fn(),
+      onRename: vi.fn(),
+      onCopyPath: vi.fn(),
+      onSelectAll: vi.fn(),
+      onOpenInTerminal,
+      onOpenExplorerTab: vi.fn(),
+      onDelete: vi.fn(),
+      onRefresh: vi.fn(),
+      onOpenSettings: vi.fn(),
+      onClose: vi.fn(),
+    });
+    expect(explorerEmpty.map((i) => i.id)).toContain("explorer-cwd-open-terminal");
+    expect(explorerEmpty.map((i) => i.id)).toContain("explorer-open-tab");
+
+    const explorerToolbar = buildExplorerToolbarMenu({
+      t,
+      mode: "split",
+      cwd: "D:\\Projects",
+      showHiddenFiles: false,
+      onRefresh: vi.fn(),
+      onToggleHiddenFiles: vi.fn(),
+      onFocusFilter: vi.fn(),
+      onCopyPath: vi.fn(),
+      onOpenInTerminal,
+      onOpenExplorerTab: vi.fn(),
+      onOpenSettings: vi.fn(),
+      onClose: vi.fn(),
+    });
+    expect(explorerToolbar.map((i) => i.id)).toEqual([
+      "explorer-toolbar-refresh",
+      "explorer-toolbar-hidden",
+      "explorer-toolbar-find",
+      "explorer-toolbar-copy-cwd",
+      "explorer-toolbar-open-term",
+      "explorer-toolbar-open-tab",
+      "sep-explorer-toolbar-common",
+      "explorer-toolbar-settings",
+      "explorer-toolbar-close",
     ]);
   });
 

@@ -403,9 +403,11 @@ export const App: React.FC = () => {
     const label =
       activeTab.tabKind === "settings"
         ? t("settings.title")
-        : activeTab.tabKind === "sftp"
-          ? `SFTP: ${activeTab.title}`
-          : activeTab.title;
+        : activeTab.tabKind === "explorer"
+          ? `${t("explorer.title")}: ${activeTab.title}`
+          : activeTab.tabKind === "sftp"
+            ? `SFTP: ${activeTab.title}`
+            : activeTab.title;
     return label ? `${label} — CoreTerm` : "CoreTerm";
   }, [sessions.activeTabId, sessions.tabs, settings.useActiveTabTitle, t]);
 
@@ -420,8 +422,8 @@ export const App: React.FC = () => {
     const activeTab = sessions.tabs.find((item) => item.tabId === activeId);
     if (
       !activeTab ||
-      activeTab.hostId === "local" ||
       activeTab.tabKind === "sftp" ||
+      activeTab.tabKind === "explorer" ||
       activeTab.tabKind === "editor" ||
       activeTab.tabKind === "settings"
     ) {
@@ -479,6 +481,11 @@ export const App: React.FC = () => {
     onReconnectTab: (id) => sessions.reconnectTab(id),
     onToggleSftp: (id) => sessions.toggleSftpSplit(id),
     onOpenSftp: sessions.openSftpTab,
+    onOpenExplorer: sessions.openExplorerTab,
+    onOpenDirectoryInTerminal: (dir) => {
+      useTabsStore.getState().openDirectoryInTab(dir);
+      focusTerminal();
+    },
     onDuplicateTab: sessions.duplicateTab,
     onCloseTab: sessions.closeTabById,
     onCloseOtherTabs: requestCloseOtherTabs,
@@ -544,6 +551,7 @@ export const App: React.FC = () => {
       onRescan={() => rescanShells()}
       onConnectProfile={sessions.connectHost}
       onCreateNewHost={() => hosts.openNewHost("Default")}
+      onOpenExplorer={() => sessions.openExplorerTab()}
       onOpenPalette={() => setIsPaletteOpen(true)}
       onOpenSettings={openSettings}
       onToggleMaximize={toggleMaximize}
@@ -658,7 +666,7 @@ export const App: React.FC = () => {
           }
 
           const terminalNode =
-            tab.tabKind === "sftp" ? undefined : (
+            tab.tabKind === "sftp" || tab.tabKind === "explorer" ? undefined : (
               <TerminalViewport
                 key={tab.tabId}
                 tab={tab}
@@ -686,21 +694,23 @@ export const App: React.FC = () => {
               />
             );
 
-          if (tab.hostId === "local" && tab.tabKind !== "sftp") {
-            return terminalNode;
-          }
-
           return (
             <SftpSplitContainer
               key={tab.tabId}
               tab={tab}
               isActive={isTabActive}
+              findToken={findSignal?.tabId === tab.tabId ? findSignal.seq : 0}
               conflictPolicy={settings.sftpConflictPolicy}
               pauseAutoReconnect={pauseAutoReconnect}
               terminal={terminalNode}
               onStartSplitResize={sessions.startSplitResize}
               onToggleSftpSplit={sessions.toggleSftpSplit}
               onOpenInTerminal={sessions.openSftpInTerminal}
+              onOpenLocalInTerminalTab={(dir) => {
+                useTabsStore.getState().openDirectoryInTab(dir);
+                focusTerminal();
+              }}
+              onOpenExplorerTab={sessions.openExplorerTab}
               onShowMenu={openMenu}
               onConfirmDelete={requestSftpDelete}
               onModalChange={sessions.handleSftpModalChange}
@@ -734,6 +744,7 @@ export const App: React.FC = () => {
           onConnectHost={sessions.connectHost}
           onOpenSftp={sessions.openSftpTab}
           onCreateNew={() => hosts.openNewHost("Default")}
+          onOpenExplorer={() => sessions.openExplorerTab()}
           onOpenVault={() => setIsVaultOpen(true)}
           onOpenSettings={() => openSettings()}
           onEditHost={hosts.editHost}
@@ -779,6 +790,7 @@ export const App: React.FC = () => {
             })
           }
           onOpenSftpTab={sessions.openSftpTab}
+          onOpenExplorer={() => sessions.openExplorerTab()}
           onOpenSettings={() => openSettings()}
           authPrompt={sessions.authPrompt}
           authPromptSource={sessions.authPromptSource}

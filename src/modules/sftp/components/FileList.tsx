@@ -29,7 +29,9 @@ interface FileListProps {
   selected: string[];
   showPerms?: boolean;
   showHiddenFiles?: boolean;
+  hideFooter?: boolean;
   filter: string;
+  filterInputRef?: React.Ref<HTMLInputElement>;
   drives?: LocalDriveDto[];
   actions?: React.ReactNode;
   dropActive?: boolean;
@@ -73,7 +75,9 @@ export const FileList: React.FC<FileListProps> = ({
   selected,
   showPerms = false,
   showHiddenFiles = true,
+  hideFooter = false,
   filter,
+  filterInputRef,
   drives,
   actions,
   dropActive = false,
@@ -189,6 +193,7 @@ export const FileList: React.FC<FileListProps> = ({
         cwd={cwd}
         loading={loading}
         filter={filter}
+        filterInputRef={filterInputRef}
         drives={drives}
         actions={actions}
         canGoBack={canGoBack}
@@ -339,15 +344,17 @@ export const FileList: React.FC<FileListProps> = ({
         )}
       </div>
 
-      <div
-        onContextMenu={(e) => handleEmptyContextMenu(e, false)}
-        className="flex h-6 shrink-0 items-center justify-between border-t border-[#21262d] bg-[#0b1016] px-3 text-[11px] text-[#8b949e]"
-      >
-        <span>{t("sftp.items_count", { count: visibleItems.length })}</span>
-        {selected.length > 0 && (
-          <span className="text-[#58a6ff]">{t("sftp.selected_count", { count: selected.length })}</span>
-        )}
-      </div>
+      {!hideFooter && (
+        <div
+          onContextMenu={(e) => handleEmptyContextMenu(e, false)}
+          className="flex h-6 shrink-0 items-center justify-between border-t border-[#21262d] bg-[#0b1016] px-3 text-[11px] text-[#8b949e]"
+        >
+          <span>{t("sftp.items_count", { count: visibleItems.length })}</span>
+          {selected.length > 0 && (
+            <span className="text-[#58a6ff]">{t("sftp.selected_count", { count: selected.length })}</span>
+          )}
+        </div>
+      )}
 
       {dropActive && (
         <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center border-2 border-dashed border-[#388bfd] bg-[#1f6feb]/15">

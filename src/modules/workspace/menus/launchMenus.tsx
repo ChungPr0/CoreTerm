@@ -1,4 +1,5 @@
 import {
+  FolderOpen,
   FolderSync,
   Maximize2,
   Minimize2,
@@ -130,6 +131,29 @@ export function buildSftpPanelItem(
     },
     shortcut: getShortcutChord("toggleSftpPanel", useSettingsStore.getState().settings.keybindings),
     onSelect: () => onToggleSftp(tab.tabId),
+  };
+}
+
+export function buildExplorerPanelItem(
+  t: (key: string, params?: Record<string, string | number>) => string,
+  id: string,
+  tab: TerminalTabItem,
+  onToggleExplorer: (tabId: string) => void
+): ContextMenuEntry {
+  return {
+    id,
+    label: t("ctx.explorer_panel"),
+    icon: (
+      <FolderOpen
+        className={`h-3.5 w-3.5 ${tab.sftpOpen ? "text-emerald-400" : "text-sky-400"}`}
+      />
+    ),
+    badge: {
+      text: tab.sftpOpen ? t("ctx.state_on") : t("ctx.state_off"),
+      active: Boolean(tab.sftpOpen),
+    },
+    shortcut: getShortcutChord("toggleSftpPanel", useSettingsStore.getState().settings.keybindings),
+    onSelect: () => onToggleExplorer(tab.tabId),
   };
 }
 

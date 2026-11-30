@@ -3,11 +3,13 @@ import {
   Copy,
   CopyPlus,
   Edit3,
+  FolderOpen,
   FolderSync,
   RotateCw,
   Search,
   Server,
   Settings as SettingsIcon,
+  Terminal,
   X,
   XCircle,
 } from "lucide-react";
@@ -21,6 +23,7 @@ import { startInteractiveWindowMove } from "../utils/interactiveWindowActions";
 import type { ShellProfile, TerminalTabItem } from "../types";
 import { isTabConnecting, isTabOffline } from "../utils/tabHelpers";
 import {
+  buildExplorerPanelItem,
   buildLaunchItems,
   buildSftpPanelItem,
   buildTabBarWindowMenu,
@@ -29,6 +32,7 @@ import {
 } from "./launchMenus";
 
 export {
+  buildExplorerPanelItem,
   buildLaunchItems,
   buildSftpPanelItem,
   buildTabBarWindowMenu,
@@ -50,6 +54,8 @@ interface BuildTabContextItemsOpts {
   onReconnectTab: (tabId: string) => void;
   onToggleSftp: (tabId: string) => void;
   onOpenSftp: (host: HostProfileSummaryDto) => void;
+  onOpenExplorer?: (initialCwd?: string) => void;
+  onOpenDirectoryInTerminal?: (dir: string) => void;
   onConnectHost: (host: HostProfileSummaryDto) => void;
   onDuplicateTab: (tab: TerminalTabItem) => void;
   onOpenSettings?: () => void;
@@ -97,6 +103,8 @@ export function buildTabContextItems({
   onReconnectTab,
   onToggleSftp,
   onOpenSftp,
+  onOpenExplorer,
+  onOpenDirectoryInTerminal,
   onConnectHost,
   onDuplicateTab,
   onOpenSettings,
@@ -105,9 +113,10 @@ export function buildTabContextItems({
 }: BuildTabContextItemsOpts): ContextMenuEntry[] {
   const isEditor = tab.tabKind === "editor";
   const isSettings = tab.tabKind === "settings";
+  const isExplorer = tab.tabKind === "explorer";
   const isRemoteEditor = isEditor && tab.editorFile?.kind === "remote";
-  const isLocal = !isEditor && !isSettings && tab.hostId === "local";
-  const isRemoteSession = !isEditor && !isSettings && tab.hostId !== "local";
+  const isLocal = !isEditor && !isSettings && !isExplorer && tab.hostId === "local";
+  const isRemoteSession = !isEditor && !isSettings && !isExplorer && tab.hostId !== "local";
   const connecting = isTabConnecting(tab);
   const kb = useSettingsStore.getState().settings.keybindings;
   const hostProfile =
@@ -125,6 +134,40 @@ export function buildTabContextItems({
       shortcut: "Ctrl+F",
       onSelect: () => onFindInTab(tab.tabId),
     });
+  } else if (isExplorer) {
+    items.push(
+      {
+        id: "tab-duplicate",
+        label: t("ctx.duplicate_tab"),
+        icon: <CopyPlus className="h-3.5 w-3.5" />,
+        shortcut: getShortcutChord("duplicateTab", kb),
+        onSelect: () => onDuplicateTab(tab),
+      },
+      {
+        id: "tab-find",
+        label: t("ctx.find"),
+        icon: <Search className="h-3.5 w-3.5 text-sky-400" />,
+        shortcut: "Ctrl+F",
+        onSelect: () => onFindInTab(tab.tabId),
+      }
+    );
+    if (tab.initialCwd) {
+      const cwdToUse = tab.initialCwd;
+      items.push({
+        id: "tab-copy-path",
+        label: t("ctx.sftp_copy_path"),
+        icon: <Copy className="h-3.5 w-3.5" />,
+        onSelect: () => void copyText(cwdToUse),
+      });
+      if (onOpenDirectoryInTerminal) {
+        items.push({
+          id: "tab-explorer-open-term",
+          label: t("sftp.open_in_terminal"),
+          icon: <Terminal className="h-3.5 w-3.5 text-emerald-400" />,
+          onSelect: () => onOpenDirectoryInTerminal(cwdToUse),
+        });
+      }
+    }
   } else if (isEditor) {
     items.push({
       id: "tab-find",
@@ -196,7 +239,17 @@ export function buildTabContextItems({
       });
     }
 
-    if (isRemoteSession && tab.tabKind !== "sftp") {
+    if (isLocal) {
+      items.push(buildExplorerPanelItem(t, "tab-explorer-split", tab, onToggleSftp));
+      if (onOpenExplorer) {
+        items.push({
+          id: "tab-explorer-separate",
+          label: t("ctx.explorer_open_tab"),
+          icon: <FolderOpen className="h-3.5 w-3.5 text-sky-400" />,
+          onSelect: () => onOpenExplorer(tab.initialCwd),
+        });
+      }
+    } else if (isRemoteSession && tab.tabKind !== "sftp") {
       items.push(buildSftpPanelItem(t, "tab-sftp-split", tab, onToggleSftp));
       if (hostProfile) {
         items.push(buildOpenSftpEntry(t, hostProfile, onOpenSftp));
@@ -259,6 +312,7 @@ export interface BuildTabBarContextItemsOpts {
   shellProfiles: ShellProfile[];
   defaultShellProfile: ShellProfile | null;
   onNewLocalTab: (opts?: LocalTabLaunchOpts) => void;
+  onOpenExplorer?: () => void;
   onOpenSettings?: () => void;
   onWindowAction: (action: WindowSysAction) => void;
 }
@@ -271,6 +325,7 @@ export function buildTabBarContextItems({
   shellProfiles,
   defaultShellProfile,
   onNewLocalTab,
+  onOpenExplorer,
   onOpenSettings,
   onWindowAction,
 }: BuildTabBarContextItemsOpts): ContextMenuEntry[] {
@@ -284,6 +339,14 @@ export function buildTabBarContextItems({
   });
   if (launchItems.length > 0) {
     items.push(...launchItems);
+  }
+  if (onOpenExplorer) {
+    items.push({
+      id: "tabbar-explorer",
+      label: t("ctx.explorer_open_tab"),
+      icon: <FolderOpen className="h-3.5 w-3.5 text-amber-400" />,
+      onSelect: onOpenExplorer,
+    });
   }
   if (onOpenSettings) {
     const kb = useSettingsStore.getState().settings.keybindings;
@@ -316,6 +379,8 @@ interface UseTabMenusOpts {
   onReconnectTab: (tabId: string) => void;
   onToggleSftp: (tabId: string) => void;
   onOpenSftp: (host: HostProfileSummaryDto) => void;
+  onOpenExplorer?: (initialCwd?: string) => void;
+  onOpenDirectoryInTerminal?: (dir: string) => void;
   onConnectHost: (host: HostProfileSummaryDto) => void;
   onDuplicateTab: (tab: TerminalTabItem) => void;
   onOpenSettings?: () => void;
@@ -340,6 +405,8 @@ export function useTabMenus(opts: UseTabMenusOpts) {
     onReconnectTab,
     onToggleSftp,
     onOpenSftp,
+    onOpenExplorer,
+    onOpenDirectoryInTerminal,
     onConnectHost,
     onDuplicateTab,
     onOpenSettings,
@@ -368,6 +435,8 @@ export function useTabMenus(opts: UseTabMenusOpts) {
           onReconnectTab,
           onToggleSftp,
           onOpenSftp,
+          onOpenExplorer,
+          onOpenDirectoryInTerminal,
           onConnectHost,
           onDuplicateTab,
           onOpenSettings,
@@ -386,6 +455,8 @@ export function useTabMenus(opts: UseTabMenusOpts) {
       onDuplicateTab,
       onFindInTab,
       onNewLocalTab,
+      onOpenDirectoryInTerminal,
+      onOpenExplorer,
       onOpenSettings,
       onOpenSftp,
       onReconnectTab,
@@ -417,6 +488,7 @@ export function useTabMenus(opts: UseTabMenusOpts) {
             shellProfiles,
             defaultShellProfile,
             onNewLocalTab,
+            onOpenExplorer: onOpenExplorer ? () => onOpenExplorer() : undefined,
             onOpenSettings,
             onWindowAction: (action) => {
               if (action === "move") {
@@ -440,6 +512,7 @@ export function useTabMenus(opts: UseTabMenusOpts) {
       defaultShellProfile,
       isAppElevated,
       onNewLocalTab,
+      onOpenExplorer,
       onOpenSettings,
       onRequestCloseWindow,
       onWindowStateChange,

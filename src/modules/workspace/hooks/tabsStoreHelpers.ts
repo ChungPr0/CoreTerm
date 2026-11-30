@@ -5,7 +5,7 @@ import type {
   ShellProfile,
   TerminalTabItem,
 } from "@/shared/types/ipc";
-import { normalizeEditorPathKey } from "@/shared/utils/path";
+import { normalizeEditorPathKey, pathBaseName } from "@/shared/utils/path";
 import { isAutoReconnectAllowed, type HostFullConfigDto } from "@/modules/hosts";
 
 export function findExistingEditorTab(
@@ -76,6 +76,27 @@ export function buildSettingsTab(
   };
 }
 
+export function buildExplorerTab(
+  tabId: string,
+  initialCwd?: string
+): TerminalTabItem {
+  const trimmed = initialCwd?.trim();
+  return {
+    tabId,
+    hostId: LOCAL_HOST_ID,
+    title: trimmed ? pathBaseName(trimmed) || trimmed : "Explorer",
+    hostSubtitle: trimmed || "Local",
+    ...(trimmed ? { initialCwd: trimmed } : {}),
+    state: "ONLINE",
+    errorMessage: null,
+    reconnectToken: 0,
+    canAutoReconnect: false,
+    autoReconnect: false,
+    reconnectIntervalSec: 2,
+    tabKind: "explorer",
+  };
+}
+
 export function applyToggleSftpSplit(
   tabs: TerminalTabItem[],
   openedSftpTabs: Record<string, boolean>,
@@ -84,17 +105,18 @@ export function applyToggleSftpSplit(
   const target = tabs.find((t) => t.tabId === tabId);
   if (
     !target ||
-    target.hostId === LOCAL_HOST_ID ||
     target.tabKind === "sftp" ||
+    target.tabKind === "explorer" ||
     target.tabKind === "editor" ||
     target.tabKind === "settings"
   ) {
     return null;
   }
   const willOpen = !target.sftpOpen;
+  const isLocal = target.hostId === LOCAL_HOST_ID;
   return {
     openedSftpTabs:
-      willOpen && !openedSftpTabs[tabId]
+      !isLocal && willOpen && !openedSftpTabs[tabId]
         ? { ...openedSftpTabs, [tabId]: true }
         : openedSftpTabs,
     tabs: tabs.map((tab) =>
@@ -102,7 +124,9 @@ export function applyToggleSftpSplit(
         ? {
             ...tab,
             sftpOpen: willOpen,
-            sftpState: willOpen ? tab.sftpState : "DISCONNECTED",
+            ...(!isLocal
+              ? { sftpState: willOpen ? tab.sftpState : ("DISCONNECTED" as const) }
+              : {}),
             sftpSplitRatio: tab.sftpSplitRatio ?? SFTP_SPLIT_RATIO_DEFAULT,
           }
         : tab
@@ -117,7 +141,12 @@ export function applyUpdateSessionAck(
   shellProfile?: ShellProfile | null
 ): TerminalTabItem[] {
   return tabs.map((tab) => {
-    if (tab.tabId !== tabId) return tab;
+    if (
+      tab.tabId !== tabId ||
+      (tab.tabKind && tab.tabKind !== "terminal")
+    ) {
+      return tab;
+    }
     const shouldSyncTitle =
       shellProfile &&
       tab.hostId === LOCAL_HOST_ID &&
@@ -138,7 +167,13 @@ export function applySetTabShell(
   reconnect: boolean
 ): TerminalTabItem[] {
   return tabs.map((tab) => {
-    if (tab.tabId !== tabId || tab.hostId !== LOCAL_HOST_ID) return tab;
+    if (
+      tab.tabId !== tabId ||
+      tab.hostId !== LOCAL_HOST_ID ||
+      (tab.tabKind && tab.tabKind !== "terminal")
+    ) {
+      return tab;
+    }
     const shouldSyncTitle =
       !tab.shellProfile || tab.title === "Terminal" || tab.title === tab.shellProfile.name;
     return {

@@ -12,6 +12,7 @@ export {
 } from "./hooks/tabsStoreHelpers";
 export {
   useTabMenus,
+  buildExplorerPanelItem,
   buildLaunchItems,
   buildSftpPanelItem,
   buildTabBarContextItems,

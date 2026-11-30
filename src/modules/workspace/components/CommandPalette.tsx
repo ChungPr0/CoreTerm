@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
   CornerDownLeft,
+  FolderOpen,
   FolderSync,
   KeyRound,
   Lock,
@@ -26,12 +27,14 @@ interface CommandPaletteProps {
   onSelectHost: (host: HostProfileSummaryDto) => void;
   onSelectShell?: (profile: ShellProfile, asAdmin?: boolean) => void;
   onOpenSftp?: (host: HostProfileSummaryDto) => void;
+  onOpenExplorer?: () => void;
   onOpenSettings?: () => void;
 }
 
 type PaletteItem =
   | { kind: "shell"; key: string; shell: ShellProfile }
   | { kind: "host"; key: string; host: HostProfileSummaryDto }
+  | { kind: "explorer"; key: string }
   | { kind: "settings"; key: string };
 
 export const CommandPalette: React.FC<CommandPaletteProps> = ({
@@ -43,6 +46,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   onSelectHost,
   onSelectShell,
   onOpenSftp,
+  onOpenExplorer,
   onOpenSettings,
 }) => {
   const { t } = useI18n();
@@ -79,6 +83,20 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       })
       .map((host) => ({ kind: "host", key: `host:${host.id}`, host }));
 
+    const explorerTitle = t("explorer.title").toLowerCase();
+    const matchExplorer =
+      Boolean(onOpenExplorer) &&
+      (!q ||
+        explorerTitle.includes(q) ||
+        "files".includes(q) ||
+        "explorer".includes(q) ||
+        "folder".includes(q) ||
+        "quản lý tệp".includes(q) ||
+        "thư mục".includes(q));
+    const matchedExplorer: PaletteItem[] = matchExplorer
+      ? [{ kind: "explorer", key: "app:explorer" }]
+      : [];
+
     const settingsTitle = t("settings.title").toLowerCase();
     const matchSettings =
       Boolean(onOpenSettings) &&
@@ -92,8 +110,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       ? [{ kind: "settings", key: "app:settings" }]
       : [];
 
-    return [...matchedShells, ...matchedHosts, ...matchedSettings];
-  }, [profiles, shellProfiles, onSelectShell, onOpenSettings, query, t]);
+    return [...matchedShells, ...matchedHosts, ...matchedExplorer, ...matchedSettings];
+  }, [profiles, shellProfiles, onSelectShell, onOpenExplorer, onOpenSettings, query, t]);
 
   useEffect(() => {
     if (isOpen) {
@@ -109,6 +127,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const activateItem = (item: PaletteItem, forceAdmin = false) => {
     if (item.kind === "shell") {
       onSelectShell?.(item.shell, isAppElevated || forceAdmin);
+    } else if (item.kind === "explorer") {
+      onOpenExplorer?.();
     } else if (item.kind === "settings") {
       onOpenSettings?.();
     } else {
@@ -204,6 +224,39 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                         <div className="text-[11px] text-slate-500 font-mono truncate">
                           {shell.executable}
                           {shell.args.length > 0 ? ` ${shell.args.join(" ")}` : ""}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1 text-[10px] text-sky-400 shrink-0">
+                      <span>{t("palette.open")}</span>
+                      <CornerDownLeft className="w-3 h-3" />
+                    </div>
+                  </div>
+                );
+              }
+
+              if (item.kind === "explorer") {
+                return (
+                  <div
+                    key={item.key}
+                    onMouseEnter={() => setSelectedIndex(idx)}
+                    onClick={() => activateItem(item)}
+                    className={rowClass}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="inline-flex items-center justify-center w-5 h-5 rounded bg-sky-500/15 text-sky-400 shrink-0">
+                        <FolderOpen className="w-3 h-3" />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-semibold truncate">{t("explorer.title")}</span>
+                          <span className="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] text-slate-400">
+                            {t("palette.local_shell")}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-slate-500 truncate">
+                          {t("palette.explorer_desc")}
                         </div>
                       </div>
                     </div>

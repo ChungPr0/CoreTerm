@@ -322,6 +322,8 @@ export const SftpPane: React.FC<SftpPaneProps> = ({
         showLocal={showLocal}
         onOpenInTerminal={onOpenInTerminal}
         onToggleLocalPane={() => setShowLocal((v) => !v)}
+        onOpenSftpTab={mode === "split" ? onOpenSftpTab : undefined}
+        onOpenSshTab={mode === "full" ? onOpenSshTab : undefined}
         onCloseSplit={onCloseSplit}
         onContextMenu={(e) => {
           if (getEditableInput(e.target)) return;
