@@ -66,7 +66,7 @@ export const SftpToolbar: React.FC<SftpToolbarProps> = ({
             title={t("sftp.open_in_terminal_tooltip")}
             leftIcon={<Terminal className="h-3.5 w-3.5 text-emerald-400" />}
           >
-            {t("sftp.open_in_terminal")}
+            {t("files.open_in_terminal")}
           </Button>
         )}
 

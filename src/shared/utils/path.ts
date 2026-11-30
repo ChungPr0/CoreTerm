@@ -117,14 +117,15 @@ export function splitLocalCrumbs(raw: string): PathCrumb[] {
 }
 
 export function posixCdCmd(remotePath: string): string {
-  // Strip ASCII control characters (including CR/LF/NUL) to prevent multi-line command injection.
-  const sanitized = remotePath.replace(/[\x00-\x1f\x7f]+/g, "");
+  // Strip ASCII control characters and Unicode line separators to prevent multi-line command injection.
+  const sanitized = remotePath.replace(/[\x00-\x1f\x7f\u0085\u2028\u2029]+/g, "");
   const win = parseWinSftpPath(sanitized);
   if (win) {
-    const winPath = `${win.drive}\\${win.rest.join("\\")}`.replace(/"/g, "");
+    const winPath = `${win.drive}\\${win.rest.join("\\")}`.replace(/["\u201c-\u201e%]/g, "");
     // If shell expansion characters ($ or `) appear, single-quote to prevent command substitution.
     if (/[$`]/.test(winPath)) {
-      return `cd '${winPath.replace(/'/g, "''")}'\r`;
+      if (/[&|<>^]/.test(winPath)) return "";
+      return `cd '${winPath.replace(/['\u2018-\u201b]/g, "$&$&")}'\r`;
     }
     return `cd "${winPath}"\r`;
   }
@@ -132,10 +133,10 @@ export function posixCdCmd(remotePath: string): string {
 }
 
 export function localCdCmd(localPath: string, shellKind?: string): string {
-  const clean = localPath.replace(/[\x00-\x1f\x7f]+/g, "").trim();
+  const clean = localPath.replace(/[\x00-\x1f\x7f\u0085\u2028\u2029]+/g, "").trim();
   if (!clean) return "";
   if (shellKind === "cmd") {
-    return `cd /d "${clean.replace(/"/g, "")}"\r`;
+    return `cd /d "${clean.replace(/["\u201c-\u201e%]/g, "")}"\r`;
   }
   if (shellKind === "git-bash" || shellKind === "wsl") {
     const win = parseWinSftpPath(clean);
@@ -145,7 +146,7 @@ export function localCdCmd(localPath: string, shellKind?: string): string {
     return `cd -- '${posixPath.replace(/'/g, `'\\''`)}'\r`;
   }
   if (shellKind === "powershell" || shellKind === "pwsh" || !shellKind) {
-    return `Set-Location -LiteralPath '${clean.replace(/'/g, "''")}'\r`;
+    return `Set-Location -LiteralPath '${clean.replace(/['\u2018-\u201b]/g, "$&$&")}'\r`;
   }
-  return `cd "${clean.replace(/"/g, "")}"\r`;
+  return `cd -- '${clean.replace(/'/g, `'\\''`)}'\r`;
 }

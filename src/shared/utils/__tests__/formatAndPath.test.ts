@@ -89,6 +89,14 @@ describe("formatters & path utils", () => {
     );
     expect(localCdCmd("C:\\Users\\dev", "wsl")).toBe("cd -- '/mnt/c/Users/dev'\r");
     expect(localCdCmd("   ")).toBe("");
+    // Regression: Unicode quotes, Unicode line separators, cmd %VAR%, and custom shell fallback
+    expect(localCdCmd("D:\\Work\\My \u2018App\u2019\u2028whoami", "powershell")).toBe(
+      "Set-Location -LiteralPath 'D:\\Work\\My \u2018\u2018App\u2019\u2019whoami'\r"
+    );
+    expect(localCdCmd("D:\\Work\\%COMSPEC%\\app", "cmd")).toBe('cd /d "D:\\Work\\COMSPEC\\app"\r');
+    expect(localCdCmd("/tmp/$(id)", "zsh")).toBe("cd -- '/tmp/$(id)'\r");
+    expect(posixCdCmd("/C:/tmp/$(id)&calc")).toBe("");
+    expect(posixCdCmd("/C:/tmp/$(id)\u2018x\u2019")).toBe("cd 'C:\\tmp\\$(id)\u2018\u2018x\u2019\u2019'\r");
   });
 
   it("normalizes editor path keys and extracts path basenames", () => {

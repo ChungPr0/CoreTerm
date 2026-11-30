@@ -1,9 +1,9 @@
 import React, { useMemo } from "react";
 import { FolderOpen, Terminal, X } from "lucide-react";
+import { isItemHidden, type FileItem } from "@/modules/files";
 import { useI18n } from "@/shared/i18n";
 import { Button, IconButton } from "@/shared/ui";
 import { fmtSize } from "@/shared/utils/formatters";
-import type { FileItem } from "../types";
 
 interface ExplorerToolbarProps {
   mode: "split" | "full";
@@ -23,7 +23,7 @@ export const ExplorerToolbar: React.FC<ExplorerToolbarProps> = ({
   onContextMenu,
 }) => {
   const { t } = useI18n();
-  const headerTitle = `${t("explorer.title")} — ${t("sftp.local_pane")}`;
+  const headerTitle = `${t("explorer.title")} — ${t("files.local_pane")}`;
 
   return (
     <div
@@ -37,7 +37,7 @@ export const ExplorerToolbar: React.FC<ExplorerToolbarProps> = ({
       >
         <span
           className="h-2 w-2 shrink-0 rounded-full bg-sky-400"
-          data-tooltip={t("sftp.local_pane")}
+          data-tooltip={t("files.local_pane")}
           data-tooltip-placement="bottom"
         />
         <span className="truncate font-semibold text-[#e6edf3]">{headerTitle}</span>
@@ -58,7 +58,7 @@ export const ExplorerToolbar: React.FC<ExplorerToolbarProps> = ({
             }
             leftIcon={<Terminal className="h-3.5 w-3.5 text-emerald-400" />}
           >
-            {t("sftp.open_in_terminal")}
+            {t("files.open_in_terminal")}
           </Button>
         )}
 
@@ -89,7 +89,6 @@ interface ExplorerStatusBarProps {
   items: FileItem[];
   selected: string[];
   showHiddenFiles: boolean;
-  onToggleHiddenFiles: () => void;
   onContextMenu?: (e: React.MouseEvent) => void;
 }
 
@@ -98,13 +97,12 @@ export const ExplorerStatusBar: React.FC<ExplorerStatusBarProps> = ({
   items,
   selected,
   showHiddenFiles,
-  onToggleHiddenFiles,
   onContextMenu,
 }) => {
   const { t } = useI18n();
 
   const stats = useMemo(() => {
-    const visible = showHiddenFiles ? items : items.filter((it) => !it.name.startsWith("."));
+    const visible = showHiddenFiles ? items : items.filter((it) => !isItemHidden(it));
     let dirCount = 0;
     let fileCount = 0;
     let totalBytes = 0;
@@ -169,24 +167,9 @@ export const ExplorerStatusBar: React.FC<ExplorerStatusBarProps> = ({
         )}
       </div>
 
-      <div className="flex shrink-0 items-center gap-1.5">
-        <Button
-          variant="ghost"
-          size="xs"
-          tabIndex={-1}
-          onClick={onToggleHiddenFiles}
-          title={t("settings.sftp_show_hidden_desc")}
-          className="h-5 shrink-0 px-1.5 font-normal text-slate-400 hover:text-slate-100"
-        >
-          {`${t("explorer.hidden_label")}: ${showHiddenFiles ? t("ctx.state_on") : t("ctx.state_off")}`}
-        </Button>
-
-        <div className="h-3 w-px shrink-0 bg-slate-800" />
-
-        <span className="min-w-[44px] shrink-0 text-center font-mono">
-          {stats.driveLabel || t("sftp.local_pane")}
-        </span>
-      </div>
+      <span className="min-w-[44px] shrink-0 text-center font-mono">
+        {stats.driveLabel || t("files.local_pane")}
+      </span>
     </div>
   );
 };

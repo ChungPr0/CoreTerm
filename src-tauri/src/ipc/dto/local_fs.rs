@@ -14,6 +14,7 @@ pub struct LocalFsEntryDto {
     pub size: u64,
     pub mtime_ms: Option<u64>,
     pub is_readonly: bool,
+    pub is_hidden: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

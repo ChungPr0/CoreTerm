@@ -4,7 +4,7 @@ import {
   SFTP_COL_NAME_MIN_RATIO,
   SFTP_HISTORY_MAX_ENTRIES,
 } from "@/shared/defaults";
-import type { FileItem, LocalFsEntryDto, SftpEntryDto } from "../types";
+import type { FileItem, LocalFsEntryDto, RemoteFsEntryLike } from "../types";
 
 export type SortKey = "name" | "size" | "mtime";
 export type SortDir = "asc" | "desc";
@@ -45,7 +45,19 @@ export function pushDirHistory(prev: DirHistory, path: string): DirHistory {
     : { entries: next, index: next.length - 1 };
 }
 
-export const toRemoteItem = (e: SftpEntryDto): FileItem => ({
+export const isItemHidden = (item: Pick<FileItem, "name" | "isHidden">): boolean =>
+  item.isHidden ?? item.name.startsWith(".");
+
+export function toggleUnixHiddenName(name: string, hidden: boolean): string | null {
+  if (hidden) {
+    return name.startsWith(".") ? null : `.${name}`;
+  }
+  if (!name.startsWith(".")) return null;
+  const stripped = name.replace(/^\.+/, "");
+  return stripped.length > 0 ? stripped : null;
+}
+
+export const toRemoteItem = (e: RemoteFsEntryLike): FileItem => ({
   name: e.name,
   path: e.path,
   isDir: e.kind === "DIR" || (e.kind === "SYMLINK" && e.symlink_target_is_dir),
@@ -54,6 +66,7 @@ export const toRemoteItem = (e: SftpEntryDto): FileItem => ({
   mtimeMs: e.mtime_ms,
   mode: e.permissions,
   perms: e.permissions_display,
+  isHidden: e.name.startsWith("."),
 });
 
 export const toLocalItem = (e: LocalFsEntryDto): FileItem => ({
@@ -64,6 +77,7 @@ export const toLocalItem = (e: LocalFsEntryDto): FileItem => ({
   size: e.size,
   mtimeMs: e.mtime_ms,
   isReadonly: e.is_readonly,
+  isHidden: e.is_hidden,
 });
 
 export function fitColumns(raw: ColWidths, total: number): ColWidths {
@@ -134,14 +148,6 @@ export function normalizePath(p: string): string {
   return norm === "/" ? "/" : norm.replace(/\/+$/, "");
 }
 
-/**
- * Given the current directory displayed in a pane (`cwd`) and the destination path
- * of a transfer (`destPath`), returns the exact item path inside `cwd` that corresponds
- * to this transfer.
- * - If `destPath` is inside a subfolder of `cwd`, returns the path to that direct subfolder.
- * - If `destPath` is directly in `cwd`, returns `destPath` itself (with cwd separator style).
- * - If `destPath` is outside `cwd`, returns null.
- */
 export function resolveItemInCwd(cwd: string, destPath: string): string | null {
   if (!cwd || !destPath) return null;
   const normCwd = normalizePath(cwd);
@@ -171,7 +177,7 @@ export function sortAndFilterItems(
   showHiddenFiles = true
 ): FileItem[] {
   const q = filter.trim().toLowerCase();
-  const base = showHiddenFiles ? items : items.filter((i) => !i.name.startsWith("."));
+  const base = showHiddenFiles ? items : items.filter((i) => !isItemHidden(i));
   const list = q ? base.filter((i) => i.name.toLowerCase().includes(q)) : [...base];
   const dir = sortDir === "asc" ? 1 : -1;
   list.sort((a, b) => {

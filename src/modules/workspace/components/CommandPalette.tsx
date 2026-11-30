@@ -83,7 +83,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       })
       .map((host) => ({ kind: "host", key: `host:${host.id}`, host }));
 
-    const explorerTitle = t("explorer.title").toLowerCase();
+    const explorerTitle = t("explorer.nav_label").toLowerCase();
     const matchExplorer =
       Boolean(onOpenExplorer) &&
       (!q ||
@@ -250,7 +250,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                       </span>
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <span className="font-semibold truncate">{t("explorer.title")}</span>
+                          <span className="font-semibold truncate">{t("explorer.nav_label")}</span>
                           <span className="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] text-slate-400">
                             {t("palette.local_shell")}
                           </span>

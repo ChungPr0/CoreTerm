@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef } from "react";
-import type { FileItem } from "../types";
 import { getEditableInput } from "@/shared/utils/editableTarget";
+import type { FileItem } from "../types";
 
 interface UseFileSelectionOptions {
   visibleItems: FileItem[];

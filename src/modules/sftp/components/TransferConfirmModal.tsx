@@ -2,7 +2,7 @@ import React from "react";
 import { ArrowRight, Download, Folder, Upload } from "lucide-react";
 import { SFTP_TRANSFER_PREVIEW_LIMIT } from "@/shared/defaults";
 import { useI18n } from "@/shared/i18n";
-import { ActionModal } from "@/shared/ui";
+import { ActionModal, sanitizeTooltipText } from "@/shared/ui";
 
 export interface PendingTransfer {
   direction: "upload" | "download";
@@ -58,7 +58,6 @@ export const TransferConfirmModal: React.FC<TransferConfirmModalProps> = ({
           <Download className="h-3.5 w-3.5" />
         )
       }
-      cancelLabel={t("sftp.modal_cancel")}
       confirmAutoFocus
       onConfirm={onConfirm}
     >
@@ -67,7 +66,7 @@ export const TransferConfirmModal: React.FC<TransferConfirmModalProps> = ({
           <div className="space-y-1 rounded border border-[#21262d] bg-[#161b22] px-3 py-2 font-mono text-[11px]">
             {previewNames.map((name, idx) => (
               <div key={`${name}-${idx}`} className="truncate text-[#e6edf3]">
-                • {name}
+                • {sanitizeTooltipText(name)}
               </div>
             ))}
             {remaining > 0 && (
@@ -84,7 +83,7 @@ export const TransferConfirmModal: React.FC<TransferConfirmModalProps> = ({
               <ArrowRight className="h-3 w-3 text-[#484f58]" />
             </div>
             <div className="break-all font-mono text-[11px] text-[#e6edf3]">
-              {transfer.destDir}
+              {sanitizeTooltipText(transfer.destDir)}
             </div>
           </div>
         </>

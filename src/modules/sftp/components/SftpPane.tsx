@@ -8,17 +8,20 @@ import { copyText } from "@/shared/utils/clipboard";
 import { getEditableInput } from "@/shared/utils/editableTarget";
 import { extractRawErrorMessage, formatLocalizedError } from "@/shared/utils/formatError";
 import { localParent, posixParent } from "@/shared/utils/path";
+import {
+  localFsApi,
+  toLocalItem,
+  toRemoteItem,
+  useDirectoryBrowser,
+  usePaneMouseNav,
+} from "@/modules/files";
 import { useSettingsStore } from "@/modules/settings/useSettingsStore";
 import { useTabsStore } from "@/modules/workspace";
-import { localFsApi } from "../api/localFsApi";
 import { sftpApi } from "../api/sftpApi";
-import { toLocalItem, toRemoteItem } from "../hooks/fileListUtils";
-import { useDirectoryBrowser } from "../hooks/useDirectoryBrowser";
 import { useSftpConnection } from "../hooks/useSftpConnection";
 import { useSftpEntryActions } from "../hooks/useSftpEntryActions";
 import { useSftpEvents } from "../hooks/useSftpEvents";
 import { useSftpFileDrag } from "../hooks/useSftpFileDrag";
-import { useSftpMouseNav } from "../hooks/useSftpMouseNav";
 import { useSftpTransfers } from "../hooks/useSftpTransfers";
 import {
   buildQueueMenu,
@@ -77,6 +80,7 @@ export const SftpPane: React.FC<SftpPaneProps> = ({
   const alert = useAlert();
 
   const sftpShowHiddenFiles = useSettingsStore((s) => s.settings.sftpShowHiddenFiles);
+  const patchSettings = useSettingsStore((s) => s.patchSettings);
   const sftpShowLocalInSplit = useSettingsStore((s) => s.settings.sftpShowLocalInSplit);
   const sftpConfirmBeforeTransfer = useSettingsStore(
     (s) => s.settings.sftpConfirmBeforeTransfer
@@ -203,7 +207,7 @@ export const SftpPane: React.FC<SftpPaneProps> = ({
     onModalChange?.(tab.tabId, hasSftpModal);
   }, [tab.tabId, hasSftpModal, onModalChange]);
 
-  useSftpMouseNav({
+  usePaneMouseNav({
     isVisible,
     modalOpenRef,
     showLocalRef,
@@ -281,6 +285,10 @@ export const SftpPane: React.FC<SftpPaneProps> = ({
     }
   }, [conn, remote]);
 
+  const toggleHiddenFiles = useCallback(() => {
+    patchSettings({ sftpShowHiddenFiles: !sftpShowHiddenFiles });
+  }, [patchSettings, sftpShowHiddenFiles]);
+
   const buildCurrentToolbarMenu = () =>
     buildToolbarMenu({
       t,
@@ -288,10 +296,12 @@ export const SftpPane: React.FC<SftpPaneProps> = ({
       connState: conn.connState,
       canConnect,
       showLocal,
+      showHiddenFiles: sftpShowHiddenFiles,
       remoteCwd: remote.cwd,
       onReconnect: reconnectSftp,
       onRefresh: refreshAllPanes,
       onToggleLocalPane: () => setShowLocal((v) => !v),
+      onToggleHiddenFiles: toggleHiddenFiles,
       onCopyRemotePath: entryActions.handleCopyPath,
       onOpenInTerminal,
       onOpenSftpTab,
@@ -353,11 +363,15 @@ export const SftpPane: React.FC<SftpPaneProps> = ({
         onResetSplit={() => setSplitRatio(SFTP_PANE_SPLIT_DEFAULT)}
         onStartSplitDrag={startSplitDrag}
         onToggleLocalPane={() => setShowLocal((v) => !v)}
+        onToggleHiddenFiles={toggleHiddenFiles}
         onOpenInTerminal={onOpenInTerminal}
         onShowMenu={onShowMenu}
         onNamePrompt={entryActions.setNameModal}
         onOpenFile={entryActions.handleOpenFile}
         onChmod={entryActions.setChmodItem}
+        onSetHidden={(kind, targets, hidden) =>
+          void entryActions.handleSetHidden(kind, targets, hidden, sftpShowHiddenFiles)
+        }
         onCopyPath={entryActions.handleCopyPath}
         onRequestDelete={entryActions.requestDelete}
         onRequestUpload={requestUpload}

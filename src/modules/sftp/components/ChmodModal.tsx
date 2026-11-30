@@ -86,11 +86,9 @@ export const ChmodModal: React.FC<ChmodModalProps> = ({
       icon={<Shield className="h-4 w-4" />}
       iconTone="primary"
       size="sm"
-      confirmLabel={t("sftp.modal_confirm")}
       confirmVariant="primary"
       confirmIcon={<Shield className="h-3.5 w-3.5" />}
       confirmDisabled={submitting || busy || octalText.length === 0}
-      cancelLabel={t("sftp.modal_cancel")}
       onConfirm={handleSubmit}
     >
       <div className="border border-[#21262d] rounded-lg overflow-hidden bg-[#161b22]">

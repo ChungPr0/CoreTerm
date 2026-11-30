@@ -102,6 +102,15 @@ pub fn list_dir(raw_path: &str) -> CoreResult<(String, Vec<LocalFsEntryDto>)> {
             Err(_) => continue,
         };
 
+        #[cfg(windows)]
+        let is_hidden = {
+            use std::os::windows::fs::MetadataExt;
+            use windows_sys::Win32::Storage::FileSystem::FILE_ATTRIBUTE_HIDDEN;
+            (sym_meta.file_attributes() & FILE_ATTRIBUTE_HIDDEN) != 0
+        };
+        #[cfg(not(windows))]
+        let is_hidden = name.starts_with('.');
+
         let file_type = sym_meta.file_type();
         let kind = if file_type.is_symlink() {
             "SYMLINK"
@@ -127,6 +136,7 @@ pub fn list_dir(raw_path: &str) -> CoreResult<(String, Vec<LocalFsEntryDto>)> {
             size: if eff_meta.is_dir() { 0 } else { eff_meta.len() },
             mtime_ms: system_time_to_ms(eff_meta.modified()),
             is_readonly: eff_meta.permissions().readonly(),
+            is_hidden,
         });
     }
 
@@ -371,6 +381,104 @@ pub fn delete_entries(paths: &[String]) -> CoreResult<()> {
     Ok(())
 }
 
+#[cfg(not(windows))]
+fn toggle_dot_prefix_name(name: &str, hidden: bool) -> CoreResult<String> {
+    if hidden {
+        Ok(if name.starts_with('.') {
+            name.to_string()
+        } else {
+            format!(".{name}")
+        })
+    } else if !name.starts_with('.') {
+        Ok(name.to_string())
+    } else {
+        let stripped = name.trim_start_matches('.');
+        if stripped.is_empty() {
+            return Err(CoreError::Validation(format!(
+                "Invalid entry name: '{name}'"
+            )));
+        }
+        Ok(stripped.to_string())
+    }
+}
+
+pub fn set_hidden(paths: &[String], hidden: bool) -> CoreResult<Vec<String>> {
+    let mut updated = Vec::with_capacity(paths.len());
+    for raw in paths {
+        let trimmed = raw.trim();
+        if trimmed.is_empty() {
+            return Err(CoreError::Validation(
+                "File path cannot be empty".to_string(),
+            ));
+        }
+        let p = Path::new(trimmed);
+        validate_local_write_path(p)?;
+
+        #[cfg(windows)]
+        {
+            use std::os::windows::ffi::OsStrExt;
+            use windows_sys::Win32::Storage::FileSystem::{
+                GetFileAttributesW, SetFileAttributesW, FILE_ATTRIBUTE_HIDDEN,
+                FILE_ATTRIBUTE_NORMAL, INVALID_FILE_ATTRIBUTES,
+            };
+
+            let wide: Vec<u16> = p
+                .as_os_str()
+                .encode_wide()
+                .chain(std::iter::once(0))
+                .collect();
+            if wide[..wide.len() - 1].contains(&0) {
+                return Err(CoreError::Validation(
+                    "Path cannot contain NUL bytes".to_string(),
+                ));
+            }
+            let attrs = unsafe { GetFileAttributesW(wide.as_ptr()) };
+            if attrs == INVALID_FILE_ATTRIBUTES {
+                let err = std::io::Error::last_os_error();
+                if err.kind() == std::io::ErrorKind::NotFound {
+                    return Err(CoreError::NotFound(format!(
+                        "Local path not found: {}",
+                        clean_display_path(p)
+                    )));
+                }
+                return Err(CoreError::Io(err));
+            }
+            let next_attrs = if hidden {
+                attrs | FILE_ATTRIBUTE_HIDDEN
+            } else {
+                let cleared = attrs & !FILE_ATTRIBUTE_HIDDEN;
+                if cleared == 0 {
+                    FILE_ATTRIBUTE_NORMAL
+                } else {
+                    cleared
+                }
+            };
+            if next_attrs != attrs {
+                let ok = unsafe { SetFileAttributesW(wide.as_ptr(), next_attrs) };
+                if ok == 0 {
+                    return Err(CoreError::Io(std::io::Error::last_os_error()));
+                }
+            }
+            updated.push(clean_display_path(p));
+        }
+
+        #[cfg(not(windows))]
+        {
+            let leaf = p
+                .file_name()
+                .and_then(|s| s.to_str())
+                .ok_or_else(|| CoreError::Validation("File path cannot be empty".to_string()))?;
+            let next_name = toggle_dot_prefix_name(leaf, hidden)?;
+            if next_name == leaf {
+                updated.push(clean_display_path(p));
+            } else {
+                updated.push(rename_entry(trimmed, &next_name)?);
+            }
+        }
+    }
+    Ok(updated)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -443,5 +551,42 @@ mod tests {
         assert!(read_text_file(&bin.to_string_lossy()).is_err());
 
         assert!(read_text_file(&dir.path().to_string_lossy()).is_err());
+    }
+
+    #[test]
+    fn test_set_hidden_toggles_file_and_dir_and_blocks_protected() {
+        let dir = tempdir().expect("tempdir");
+        let file = dir.path().join("secret.txt");
+        let sub = dir.path().join("secret_dir");
+        fs::write(&file, b"shh").unwrap();
+        fs::create_dir(&sub).unwrap();
+
+        let (_, initial) = list_dir(&dir.path().to_string_lossy()).unwrap();
+        assert!(initial.iter().all(|e| !e.is_hidden));
+
+        let hidden_paths = set_hidden(
+            &[
+                file.to_string_lossy().into_owned(),
+                sub.to_string_lossy().into_owned(),
+            ],
+            true,
+        )
+        .expect("hide");
+        assert_eq!(hidden_paths.len(), 2);
+
+        let (_, after_hide) = list_dir(&dir.path().to_string_lossy()).unwrap();
+        assert_eq!(after_hide.len(), 2);
+        assert!(after_hide.iter().all(|e| e.is_hidden));
+
+        let shown_paths = set_hidden(&hidden_paths, false).expect("unhide");
+        assert_eq!(shown_paths.len(), 2);
+
+        let (_, after_unhide) = list_dir(&dir.path().to_string_lossy()).unwrap();
+        assert_eq!(after_unhide.len(), 2);
+        assert!(after_unhide.iter().all(|e| !e.is_hidden));
+
+        assert!(set_hidden(&["".to_string()], true).is_err());
+        #[cfg(windows)]
+        assert!(set_hidden(&["C:\\".to_string()], true).is_err());
     }
 }

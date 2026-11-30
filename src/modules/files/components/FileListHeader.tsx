@@ -6,6 +6,8 @@ import {
   ChevronDown,
   ChevronRight,
   CornerLeftUp,
+  Eye,
+  EyeOff,
   FilePlus,
   FolderPlus,
   HardDrive,
@@ -21,7 +23,7 @@ import type { LocalDriveDto } from "../types";
 
 interface FileListHeaderProps {
   kind: "local" | "remote";
-  title: string;
+  title?: string;
   cwd: string;
   loading: boolean;
   filter: string;
@@ -40,6 +42,8 @@ interface FileListHeaderProps {
   onRefreshDrives?: () => void;
   onNewFile?: () => void;
   onNewFolder: () => void;
+  showHiddenFiles?: boolean;
+  onToggleHiddenFiles?: () => void;
   onContextMenu?: (e: React.MouseEvent) => void;
 }
 
@@ -64,6 +68,8 @@ export const FileListHeader: React.FC<FileListHeaderProps> = ({
   onRefreshDrives,
   onNewFile,
   onNewFolder,
+  showHiddenFiles = true,
+  onToggleHiddenFiles,
   onContextMenu,
 }) => {
   const { t } = useI18n();
@@ -120,11 +126,13 @@ export const FileListHeader: React.FC<FileListHeaderProps> = ({
         className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b border-[#21262d] bg-[#11161d] px-2.5 py-1.5"
       >
         <div className="flex min-w-0 flex-wrap items-center gap-1">
-          <span
-            className={`inline-flex h-6 items-center rounded border px-2 text-[11px] font-medium whitespace-nowrap shrink-0 ${badgeCls}`}
-          >
-            {title}
-          </span>
+          {title && (
+            <span
+              className={`inline-flex h-6 items-center rounded border px-2 text-[11px] font-medium whitespace-nowrap shrink-0 ${badgeCls}`}
+            >
+              {title}
+            </span>
+          )}
 
           {drives && drives.length > 0 && (
             <div className="relative shrink-0">
@@ -179,7 +187,7 @@ export const FileListHeader: React.FC<FileListHeaderProps> = ({
             <IconButton
               disabled={!canGoBack}
               onClick={onBack}
-              title={t("sftp.go_back")}
+              title={t("files.go_back")}
               size="sm"
               icon={<ArrowLeft className="h-3.5 w-3.5" />}
             />
@@ -188,43 +196,63 @@ export const FileListHeader: React.FC<FileListHeaderProps> = ({
             <IconButton
               disabled={!canGoForward}
               onClick={onForward}
-              title={t("sftp.go_forward")}
+              title={t("files.go_forward")}
               size="sm"
               icon={<ArrowRight className="h-3.5 w-3.5" />}
             />
           )}
           <IconButton
             onClick={onUp}
-            title={t("sftp.go_up")}
+            title={t("files.go_up")}
             size="sm"
             icon={<CornerLeftUp className="h-3.5 w-3.5" />}
           />
           <IconButton
             onClick={onHome}
-            title={t("sftp.home")}
+            title={t("files.home")}
             size="sm"
             icon={<Home className="h-3.5 w-3.5" />}
           />
           <IconButton
             onClick={onRefresh}
-            title={t("sftp.refresh")}
+            title={t("files.refresh")}
             size="sm"
             icon={<RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin text-[#58a6ff]" : ""}`} />}
           />
           {onNewFile && (
             <IconButton
               onClick={onNewFile}
-              title={t("sftp.new_file")}
+              title={t("files.new_file")}
               size="sm"
               icon={<FilePlus className="h-3.5 w-3.5" />}
             />
           )}
           <IconButton
             onClick={onNewFolder}
-            title={t("sftp.new_folder")}
+            title={t("files.new_folder")}
             size="sm"
             icon={<FolderPlus className="h-3.5 w-3.5" />}
           />
+          {onToggleHiddenFiles && (
+            <IconButton
+              active={showHiddenFiles}
+              tone={showHiddenFiles ? "sky" : "default"}
+              onClick={onToggleHiddenFiles}
+              title={
+                showHiddenFiles
+                  ? t("files.hide_hidden_items")
+                  : t("files.show_hidden_items")
+              }
+              size="sm"
+              icon={
+                showHiddenFiles ? (
+                  <Eye className="h-3.5 w-3.5" />
+                ) : (
+                  <EyeOff className="h-3.5 w-3.5" />
+                )
+              }
+            />
+          )}
         </div>
 
         {actions && <div className="flex items-center gap-1.5">{actions}</div>}
@@ -287,7 +315,7 @@ export const FileListHeader: React.FC<FileListHeaderProps> = ({
                 onChangeFilter("");
               }
             }}
-            placeholder={t("sftp.filter_placeholder")}
+            placeholder={t("files.filter_placeholder")}
             leftIcon={<Search className="h-3 w-3 text-[#6e7681]" />}
             inputSize="sm"
           />

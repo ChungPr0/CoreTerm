@@ -4,12 +4,15 @@ import { useI18n } from "@/shared/i18n";
 import type { TerminalTabItem } from "@/shared/types/ipc";
 import { useAlert } from "@/shared/ui";
 import { copyText } from "@/shared/utils/clipboard";
+import {
+  localFsApi,
+  toggleUnixHiddenName,
+  type DirectoryBrowser,
+} from "@/modules/files";
 import { useTabsStore } from "@/modules/workspace";
-import { localFsApi } from "../api/localFsApi";
 import { sftpApi } from "../api/sftpApi";
 import type { NamePromptState } from "../components/SftpOverlays";
 import type { FileItem, SftpConnectionState } from "../types";
-import type { DirectoryBrowser } from "./useDirectoryBrowser";
 
 interface UseSftpEntryActionsOpts {
   tab: TerminalTabItem;
@@ -62,7 +65,7 @@ export function useSftpEntryActions({
   }, [local, localRefreshSeq, showLocalRef]);
 
   const handleCopyPath = useCallback(
-    (path: string) => void copyText(path).then(() => alert.info(t("sftp.copied"), TOAST_COPY_MS)),
+    (path: string) => void copyText(path).then(() => alert.info(t("files.copied"), TOAST_COPY_MS)),
     [alert, t]
   );
 
@@ -75,8 +78,8 @@ export function useSftpEntryActions({
         return;
       }
       onConfirmDelete({
-        title: t("sftp.delete_confirm_title"),
-        message: t("sftp.delete_confirm_message", { count: paths.length }),
+        title: t("files.delete_confirm_title"),
+        message: t("files.delete_confirm_message", { count: paths.length }),
         onConfirm: async () => {
           if (targetKind === "remote") {
             await sftpApi.sftpDelete(tab.tabId, paths);
@@ -99,7 +102,7 @@ export function useSftpEntryActions({
           kind,
           path,
           name,
-          hostLabel: kind === "remote" ? hostLabel : t("sftp.local_pane"),
+          hostLabel: kind === "remote" ? hostLabel : t("files.local_pane"),
         },
         tab.hostId,
         kind === "remote"
@@ -180,6 +183,53 @@ export function useSftpEntryActions({
     [chmodItem, notifyError, remote, tab.tabId]
   );
 
+  const handleSetHidden = useCallback(
+    async (
+      targetKind: "local" | "remote",
+      targetItems: FileItem[],
+      hidden: boolean,
+      showHiddenFiles: boolean
+    ) => {
+      if (
+        targetItems.length === 0 ||
+        (targetKind === "remote" && connStateRef.current !== "CONNECTED")
+      ) {
+        return;
+      }
+      const keepSelection = !hidden || showHiddenFiles;
+      if (targetKind === "local") {
+        try {
+          const updatedPaths = await localFsApi.localSetHidden(
+            targetItems.map((it) => it.path),
+            hidden
+          );
+          local.refresh(keepSelection ? updatedPaths : undefined);
+        } catch (err) {
+          notifyError(err);
+        }
+        return;
+      }
+
+      const renamedPaths: string[] = [];
+      try {
+        for (const item of targetItems) {
+          const nextName = toggleUnixHiddenName(item.name, hidden);
+          if (!nextName) {
+            renamedPaths.push(item.path);
+            continue;
+          }
+          const nextPath = await sftpApi.sftpRename(tab.tabId, item.path, nextName);
+          renamedPaths.push(nextPath);
+        }
+      } catch (err) {
+        notifyError(err);
+      } finally {
+        remote.refresh(keepSelection && renamedPaths.length > 0 ? renamedPaths : undefined);
+      }
+    },
+    [connStateRef, local, notifyError, remote, tab.tabId]
+  );
+
   return {
     nameModal,
     setNameModal,
@@ -190,5 +240,6 @@ export function useSftpEntryActions({
     handleOpenFile,
     handleNameSubmit,
     handleConfirmChmod,
+    handleSetHidden,
   };
 }

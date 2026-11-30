@@ -235,7 +235,7 @@ export const FileEditorPane: React.FC<FileEditorPaneProps> = ({
   }, []);
 
   const handleCopyPath = useCallback(() => {
-    void copyText(file.path).then(() => alert.info(t("sftp.copied"), TOAST_COPY_MS));
+    void copyText(file.path).then(() => alert.info(t("files.copied"), TOAST_COPY_MS));
   }, [alert, file.path, t]);
 
   const requestCloseTab = useCallback(() => {

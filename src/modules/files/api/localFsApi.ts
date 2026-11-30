@@ -51,4 +51,8 @@ export const localFsApi = {
   localDelete(paths: string[]): Promise<void> {
     return invoke<void>("local_delete", { paths });
   },
+
+  localSetHidden(paths: string[], hidden: boolean): Promise<string[]> {
+    return invoke<string[]>("local_set_hidden", { paths, hidden });
+  },
 };

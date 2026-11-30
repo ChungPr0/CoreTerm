@@ -106,7 +106,7 @@ export const App: React.FC = () => {
     presentWindow,
   } = useAppBootstrap({
     preloaders: PRELOADERS,
-    localHostLabel: t("sftp.local_pane"),
+    localHostLabel: t("files.local_pane"),
     onFocusTerminal: focusTerminal,
     onOpenDirectory: handleOpenDirectoryFromExternal,
     onOpenFile: handleOpenFileFromExternal,
@@ -404,7 +404,9 @@ export const App: React.FC = () => {
       activeTab.tabKind === "settings"
         ? t("settings.title")
         : activeTab.tabKind === "explorer"
-          ? `${t("explorer.title")}: ${activeTab.title}`
+          ? activeTab.title === "Explorer" || activeTab.title === "Files"
+            ? t("explorer.title")
+            : `${t("explorer.title")}: ${activeTab.title}`
           : activeTab.tabKind === "sftp"
             ? `SFTP: ${activeTab.title}`
             : activeTab.title;

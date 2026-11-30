@@ -1,17 +1,17 @@
 import React from "react";
 import { Download, FolderPlus, Upload } from "lucide-react";
 import type { SftpDoubleClickAction } from "@/modules/settings";
-import { useI18n } from "@/shared/i18n";
-import { Button, type ContextMenuEntry } from "@/shared/ui";
-import type { DirectoryBrowser } from "../hooks/useDirectoryBrowser";
-import type { useSftpFileDrag } from "../hooks/useSftpFileDrag";
 import {
   buildColumnHeaderMenu,
-  buildPaneMenu,
-  buildSplitDividerMenu,
-} from "../menus/sftpMenus";
+  FileList,
+  type DirectoryBrowser,
+  type FilePaneContextMeta,
+} from "@/modules/files";
+import { useI18n } from "@/shared/i18n";
+import { Button, type ContextMenuEntry } from "@/shared/ui";
+import type { useSftpFileDrag } from "../hooks/useSftpFileDrag";
+import { buildPaneMenu, buildSplitDividerMenu } from "../menus/sftpMenus";
 import type { FileItem, LocalDriveDto, SftpConnectionState } from "../types";
-import { FileList, type FilePaneContextMeta } from "./FileList";
 import type { NamePromptState } from "./SftpOverlays";
 
 interface SftpBrowserPanelsProps {
@@ -34,11 +34,13 @@ interface SftpBrowserPanelsProps {
   onResetSplit: () => void;
   onStartSplitDrag: (e: React.MouseEvent) => void;
   onToggleLocalPane: () => void;
+  onToggleHiddenFiles?: () => void;
   onOpenInTerminal?: (remotePath: string) => void;
   onShowMenu: (x: number, y: number, items: ContextMenuEntry[]) => void;
   onNamePrompt: (prompt: NamePromptState) => void;
   onOpenFile: (kind: "local" | "remote", item: FileItem) => void;
   onChmod: (item: FileItem) => void;
+  onSetHidden?: (kind: "local" | "remote", targets: FileItem[], hidden: boolean) => void;
   onCopyPath: (path: string) => void;
   onRequestDelete: (kind: "local" | "remote", paths: string[]) => void;
   onRequestUpload: (paths: string[]) => void;
@@ -70,11 +72,13 @@ export const SftpBrowserPanels: React.FC<SftpBrowserPanelsProps> = ({
   onResetSplit,
   onStartSplitDrag,
   onToggleLocalPane,
+  onToggleHiddenFiles,
   onOpenInTerminal,
   onShowMenu,
   onNamePrompt,
   onOpenFile,
   onChmod,
+  onSetHidden,
   onCopyPath,
   onRequestDelete,
   onRequestUpload,
@@ -136,6 +140,7 @@ export const SftpBrowserPanels: React.FC<SftpBrowserPanelsProps> = ({
     onRefresh: browser.refresh,
     onNewFile: () => onNamePrompt({ kind: "newfile", targetKind: kind }),
     onNewFolder: () => onNamePrompt({ kind: "mkdir", targetKind: kind }),
+    onToggleHiddenFiles,
     onRenameItem: (item: FileItem) => onNamePrompt({ kind: "rename", targetKind: kind, item }),
     onDeletePaths: (paths: string[]) => onRequestDelete(kind, paths),
     onStartRowDrag: (
@@ -162,10 +167,12 @@ export const SftpBrowserPanels: React.FC<SftpBrowserPanelsProps> = ({
           mode,
           cwd: browser.cwd,
           item,
+          items: browser.items,
           selected: browser.selected,
           hasItems: meta.hasItems,
           connected,
           showLocal,
+          showHiddenFiles,
           t,
           onOpenDir: (p) => void browser.loadDir(p),
           onEditFile: (it) => onOpenFile(kind, it),
@@ -181,6 +188,10 @@ export const SftpBrowserPanels: React.FC<SftpBrowserPanelsProps> = ({
           onNewFile: () => onNamePrompt({ kind: "newfile", targetKind: kind }),
           onNewFolder: () => onNamePrompt({ kind: "mkdir", targetKind: kind }),
           onRename: (it) => onNamePrompt({ kind: "rename", targetKind: kind, item: it }),
+          onSetHidden: onSetHidden
+            ? (targets, hidden) => onSetHidden(kind, targets, hidden)
+            : undefined,
+          onToggleHiddenFiles,
           onCopyPath,
           onSelectAll: meta.onSelectAll,
           onClearSelection: meta.onClearSelection,
@@ -223,7 +234,7 @@ export const SftpBrowserPanels: React.FC<SftpBrowserPanelsProps> = ({
               {...sharedProps("local", local)}
               onRefresh={refreshLocal}
               onRefreshDrives={onRefreshLocalDrives}
-              title={t("sftp.local_pane")}
+              title={t("files.local_pane")}
               drives={localDrives}
               dropActive={fileDrag.dragPreview?.targetKind === "local"}
               dropTargetDir={fileDrag.dragPreview?.targetKind === "local" ? fileDrag.dragPreview.targetDir : null}

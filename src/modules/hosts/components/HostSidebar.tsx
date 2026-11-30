@@ -239,7 +239,7 @@ export const HostSidebar: React.FC<HostSidebarProps> = ({
                   onOpenExplorer();
                   onClose();
                 }}
-                title={t("explorer.title")}
+                title={t("explorer.nav_label")}
                 tone="sky"
                 size="sm"
                 bordered

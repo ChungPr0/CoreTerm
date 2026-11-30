@@ -176,11 +176,11 @@ export const FileTableHeader: React.FC<FileTableHeaderProps> = ({
   const { t } = useI18n();
 
   const cols = [
-    { key: "name" as const, label: t("sftp.col_name"), align: "left", edge: "name-size" as const, pad: "px-3" },
-    { key: "size" as const, label: t("sftp.col_size"), align: "right", edge: "size-mtime" as const, pad: "px-2.5" },
+    { key: "name" as const, label: t("files.col_name"), align: "left", edge: "name-size" as const, pad: "px-3" },
+    { key: "size" as const, label: t("files.col_size"), align: "right", edge: "size-mtime" as const, pad: "px-2.5" },
     {
       key: "mtime" as const,
-      label: t("sftp.col_modified"),
+      label: t("files.col_modified"),
       align: "left",
       edge: showPerms ? ("mtime-perms" as const) : null,
       pad: "px-2.5",
@@ -223,7 +223,7 @@ export const FileTableHeader: React.FC<FileTableHeaderProps> = ({
         ))}
         {showPerms && (
           <th className="border-b border-[#21262d] p-0 select-none">
-            <div className="truncate whitespace-nowrap px-2.5 py-1.5">{t("sftp.col_perms")}</div>
+            <div className="truncate whitespace-nowrap px-2.5 py-1.5">{t("files.col_perms")}</div>
           </th>
         )}
       </tr>

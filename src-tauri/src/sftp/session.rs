@@ -233,7 +233,9 @@ impl RemoteSftpClient {
             if name == "." || name == ".." {
                 continue;
             }
-            let entry_path = join_remote_path(&normalized, &name)?;
+            let Ok(entry_path) = join_remote_path(&normalized, &name) else {
+                continue;
+            };
             let attrs = item.metadata();
             let ftype = attrs.file_type();
             let (kind, symlink_target_is_dir) = if ftype.is_symlink() {

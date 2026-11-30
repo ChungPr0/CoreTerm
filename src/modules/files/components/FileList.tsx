@@ -1,9 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { File, FileSymlink, Folder, RefreshCw } from "lucide-react";
 import { useI18n } from "@/shared/i18n";
+import { sanitizeTooltipText } from "@/shared/ui";
 import { fmtMode, fmtSize, fmtTime } from "@/shared/utils/formatters";
 import type { FileItem, LocalDriveDto } from "../types";
-import { sortAndFilterItems, type SortDir, type SortKey } from "../hooks/fileListUtils";
+import {
+  isItemHidden,
+  sortAndFilterItems,
+  type SortDir,
+  type SortKey,
+} from "../hooks/fileListUtils";
 import { useFileSelection } from "../hooks/useFileSelection";
 import { FileListHeader } from "./FileListHeader";
 import { FileColGroup, FileTableHeader, useTableColumns } from "./FileTableHeader";
@@ -22,7 +28,7 @@ export interface FilePaneContextMeta {
 
 interface FileListProps {
   kind: "local" | "remote";
-  title: string;
+  title?: string;
   cwd: string;
   items: FileItem[];
   loading: boolean;
@@ -54,6 +60,7 @@ interface FileListProps {
   onRefreshDrives?: () => void;
   onNewFile?: () => void;
   onNewFolder: () => void;
+  onToggleHiddenFiles?: () => void;
   onRenameItem: (item: FileItem) => void;
   onDeletePaths: (paths: string[]) => void;
   onContextMenuItem: (item: FileItem | null, e: React.MouseEvent, meta: FilePaneContextMeta) => void;
@@ -100,6 +107,7 @@ export const FileList: React.FC<FileListProps> = ({
   onRefreshDrives,
   onNewFile,
   onNewFolder,
+  onToggleHiddenFiles,
   onRenameItem,
   onDeletePaths,
   onContextMenuItem,
@@ -121,6 +129,14 @@ export const FileList: React.FC<FileListProps> = ({
     () => sortAndFilterItems(items, filter, sortKey, sortDir, showHiddenFiles),
     [items, filter, sortKey, sortDir, showHiddenFiles]
   );
+
+  useEffect(() => {
+    if (showHiddenFiles || selected.length === 0) return;
+    const hiddenPaths = new Set(items.filter(isItemHidden).map((i) => i.path));
+    if (selected.some((p) => hiddenPaths.has(p))) {
+      onSelect(selected.filter((p) => !hiddenPaths.has(p)));
+    }
+  }, [items, onSelect, selected, showHiddenFiles]);
 
   const { selectedSet, handleRowClick, handleContainerKeyDown } = useFileSelection({
     visibleItems,
@@ -208,6 +224,8 @@ export const FileList: React.FC<FileListProps> = ({
         onRefreshDrives={onRefreshDrives}
         onNewFile={onNewFile}
         onNewFolder={onNewFolder}
+        showHiddenFiles={showHiddenFiles}
+        onToggleHiddenFiles={onToggleHiddenFiles}
         onContextMenu={(e) => onContextMenuItem(null, e, paneMeta)}
       />
 
@@ -244,10 +262,14 @@ export const FileList: React.FC<FileListProps> = ({
             {visibleItems.map((item, idx) => {
               const isSelected = selectedSet.has(item.path);
               const isDropTarget = !!(item.isDir && dropTargetDir && dropTargetDir === item.path);
+              const isHidden = isItemHidden(item);
+              const dimTextCls = isHidden ? (isSelected ? "opacity-75" : "opacity-50") : "";
+              const dimMetaCls = isHidden ? "opacity-50" : "";
               return (
                 <tr
                   key={item.path}
                   data-path={item.path}
+                  data-hidden={isHidden ? "true" : undefined}
                   {...(item.isDir
                     ? {
                         "data-sftp-dir-row": "true",
@@ -291,7 +313,7 @@ export const FileList: React.FC<FileListProps> = ({
                   }`}
                 >
                   <td className="border-b border-[#161b22]/70 px-3 py-1.5">
-                    <div className="flex min-w-0 items-center gap-2">
+                    <div className={`flex min-w-0 items-center gap-2 ${dimTextCls}`}>
                       {item.isDir ? (
                         <Folder className="h-3.5 w-3.5 shrink-0 text-amber-400" />
                       ) : item.isSymlink ? (
@@ -299,18 +321,18 @@ export const FileList: React.FC<FileListProps> = ({
                       ) : (
                         <File className="h-3.5 w-3.5 shrink-0 text-[#8b949e]" />
                       )}
-                      <span className="truncate">{item.name}</span>
+                      <span className="truncate">{sanitizeTooltipText(item.name)}</span>
                     </div>
                   </td>
                   <td className="border-b border-[#161b22]/70 px-2.5 py-1.5 text-right font-mono text-[11px] text-[#8b949e]">
-                    <div className="truncate">{item.isDir ? "-" : fmtSize(item.size)}</div>
+                    <div className={`truncate ${dimMetaCls}`}>{item.isDir ? "-" : fmtSize(item.size)}</div>
                   </td>
                   <td className="border-b border-[#161b22]/70 px-2.5 py-1.5 font-mono text-[11px] text-[#8b949e]">
-                    <div className="truncate">{fmtTime(item.mtimeMs)}</div>
+                    <div className={`truncate ${dimMetaCls}`}>{fmtTime(item.mtimeMs)}</div>
                   </td>
                   {showPerms && (
                     <td className="border-b border-[#161b22]/70 px-2.5 py-1.5 font-mono text-[11px] text-[#8b949e]">
-                      <div className="truncate">
+                      <div className={`truncate ${dimMetaCls}`}>
                         {item.perms || "-"}
                         {item.mode != null && (
                           <span className="ml-1 text-[#6e7681]">({fmtMode(item.mode)})</span>
@@ -339,7 +361,7 @@ export const FileList: React.FC<FileListProps> = ({
             onContextMenu={(e) => handleEmptyContextMenu(e, true)}
             className="flex h-32 items-center justify-center text-xs text-[#6e7681]"
           >
-            {emptyMessage || t("sftp.empty_dir")}
+            {emptyMessage || t("files.empty_dir")}
           </div>
         )}
       </div>
@@ -349,9 +371,9 @@ export const FileList: React.FC<FileListProps> = ({
           onContextMenu={(e) => handleEmptyContextMenu(e, false)}
           className="flex h-6 shrink-0 items-center justify-between border-t border-[#21262d] bg-[#0b1016] px-3 text-[11px] text-[#8b949e]"
         >
-          <span>{t("sftp.items_count", { count: visibleItems.length })}</span>
+          <span>{t("files.items_count", { count: visibleItems.length })}</span>
           {selected.length > 0 && (
-            <span className="text-[#58a6ff]">{t("sftp.selected_count", { count: selected.length })}</span>
+            <span className="text-[#58a6ff]">{t("files.selected_count", { count: selected.length })}</span>
           )}
         </div>
       )}
@@ -359,7 +381,7 @@ export const FileList: React.FC<FileListProps> = ({
       {dropActive && (
         <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center border-2 border-dashed border-[#388bfd] bg-[#1f6feb]/15">
           <div className="rounded-md border border-[#388bfd] bg-[#0d1117]/95 px-4 py-2 text-xs font-medium text-[#e6edf3] shadow-lg">
-            {dropLabel || t("sftp.drop_hint")}
+            {dropLabel}
           </div>
         </div>
       )}

@@ -1,4 +1,19 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import {
+  buildColumnHeaderMenu,
+  FileList,
+  localFsApi,
+  NameModal,
+  toLocalItem,
+  useDirectoryBrowser,
+  usePaneMouseNav,
+  type FileItem,
+  type FilePaneContextMeta,
+  type LocalDriveDto,
+  type NameModalPrompt,
+} from "@/modules/files";
+import { useSettingsStore } from "@/modules/settings/useSettingsStore";
+import { useTabsStore } from "@/modules/workspace";
 import { LOCAL_HOST_ID, TOAST_COPY_MS } from "@/shared/defaults";
 import { useI18n } from "@/shared/i18n";
 import type { TerminalTabItem } from "@/shared/types/ipc";
@@ -7,26 +22,8 @@ import { copyText } from "@/shared/utils/clipboard";
 import { getEditableInput } from "@/shared/utils/editableTarget";
 import { formatLocalizedError } from "@/shared/utils/formatError";
 import { localParent } from "@/shared/utils/path";
-import { useSettingsStore } from "@/modules/settings/useSettingsStore";
-import { useTabsStore } from "@/modules/workspace";
-import { localFsApi } from "../api/localFsApi";
-import { toLocalItem } from "../hooks/fileListUtils";
-import { useDirectoryBrowser } from "../hooks/useDirectoryBrowser";
-import { useSftpMouseNav } from "../hooks/useSftpMouseNav";
-import {
-  buildColumnHeaderMenu,
-  buildExplorerToolbarMenu,
-  buildLocalExplorerMenu,
-} from "../menus/sftpMenus";
-import type { FileItem, LocalDriveDto } from "../types";
+import { buildExplorerToolbarMenu, buildLocalExplorerMenu } from "../menus/explorerMenus";
 import { ExplorerStatusBar, ExplorerToolbar } from "./ExplorerChrome";
-import { FileList, type FilePaneContextMeta } from "./FileList";
-import { NameModal } from "./NameModal";
-
-type LocalNamePrompt =
-  | { kind: "mkdir" }
-  | { kind: "newfile" }
-  | { kind: "rename"; item: FileItem };
 
 export interface LocalExplorerPaneProps {
   tab: TerminalTabItem;
@@ -69,7 +66,7 @@ export const LocalExplorerPane: React.FC<LocalExplorerPaneProps> = ({
   const patchSettings = useSettingsStore((s) => s.patchSettings);
 
   const [drives, setDrives] = useState<LocalDriveDto[]>([]);
-  const [nameModal, setNameModal] = useState<LocalNamePrompt | null>(null);
+  const [nameModal, setNameModal] = useState<NameModalPrompt | null>(null);
 
   const filterInputRef = useRef<HTMLInputElement>(null);
   const mountedRef = useRef(true);
@@ -169,7 +166,7 @@ export const LocalExplorerPane: React.FC<LocalExplorerPaneProps> = ({
     return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [focusFilter, isActive, mode]);
 
-  useSftpMouseNav({
+  usePaneMouseNav({
     isVisible,
     modalOpenRef,
     showLocalRef,
@@ -213,7 +210,7 @@ export const LocalExplorerPane: React.FC<LocalExplorerPaneProps> = ({
           kind: "local",
           path,
           name,
-          hostLabel: t("sftp.local_pane"),
+          hostLabel: t("files.local_pane"),
         },
         LOCAL_HOST_ID
       );
@@ -229,7 +226,7 @@ export const LocalExplorerPane: React.FC<LocalExplorerPaneProps> = ({
   );
 
   const handleCopyPath = useCallback(
-    (path: string) => void copyText(path).then(() => alert.info(t("sftp.copied"), TOAST_COPY_MS)),
+    (path: string) => void copyText(path).then(() => alert.info(t("files.copied"), TOAST_COPY_MS)),
     [alert, t]
   );
 
@@ -237,8 +234,8 @@ export const LocalExplorerPane: React.FC<LocalExplorerPaneProps> = ({
     (paths: string[]) => {
       if (paths.length === 0) return;
       onConfirmDelete({
-        title: t("sftp.delete_confirm_title"),
-        message: t("sftp.delete_confirm_message", { count: paths.length }),
+        title: t("files.delete_confirm_title"),
+        message: t("files.delete_confirm_message", { count: paths.length }),
         onConfirm: async () => {
           await localFsApi.localDelete(paths);
           local.refresh();
@@ -246,6 +243,22 @@ export const LocalExplorerPane: React.FC<LocalExplorerPaneProps> = ({
       });
     },
     [local, onConfirmDelete, t]
+  );
+
+  const handleSetHidden = useCallback(
+    async (targetItems: FileItem[], hidden: boolean) => {
+      if (targetItems.length === 0) return;
+      try {
+        const updatedPaths = await localFsApi.localSetHidden(
+          targetItems.map((it) => it.path),
+          hidden
+        );
+        local.refresh(!hidden || sftpShowHiddenFiles ? updatedPaths : undefined);
+      } catch (err) {
+        notifyError(err);
+      }
+    },
+    [local, notifyError, sftpShowHiddenFiles]
   );
 
   const handleNameSubmit = useCallback(
@@ -317,7 +330,6 @@ export const LocalExplorerPane: React.FC<LocalExplorerPaneProps> = ({
 
       <FileList
         kind="local"
-        title={t("sftp.local_pane")}
         cwd={local.cwd}
         items={local.items}
         loading={local.loading}
@@ -342,6 +354,7 @@ export const LocalExplorerPane: React.FC<LocalExplorerPaneProps> = ({
         onRefreshDrives={() => void refreshDrives()}
         onNewFile={() => setNameModal({ kind: "newfile" })}
         onNewFolder={() => setNameModal({ kind: "mkdir" })}
+        onToggleHiddenFiles={toggleHiddenFiles}
         onRenameItem={(it) => setNameModal({ kind: "rename", item: it })}
         onDeletePaths={requestDelete}
         onContextMenuItem={(item, e, meta: FilePaneContextMeta) => {
@@ -352,14 +365,18 @@ export const LocalExplorerPane: React.FC<LocalExplorerPaneProps> = ({
               mode,
               cwd: local.cwd,
               item,
+              items: local.items,
               selected: local.selected,
               hasItems: meta.hasItems,
+              showHiddenFiles: sftpShowHiddenFiles,
               t,
               onOpenDir: (p) => void local.loadDir(p),
               onEditFile: handleOpenFile,
               onNewFile: () => setNameModal({ kind: "newfile" }),
               onNewFolder: () => setNameModal({ kind: "mkdir" }),
               onRename: (it) => setNameModal({ kind: "rename", item: it }),
+              onSetHidden: (targets, hidden) => void handleSetHidden(targets, hidden),
+              onToggleHiddenFiles: toggleHiddenFiles,
               onCopyPath: handleCopyPath,
               onSelectAll: meta.onSelectAll,
               onClearSelection: meta.onClearSelection,
@@ -397,36 +414,11 @@ export const LocalExplorerPane: React.FC<LocalExplorerPaneProps> = ({
         items={local.items}
         selected={local.selected}
         showHiddenFiles={sftpShowHiddenFiles}
-        onToggleHiddenFiles={toggleHiddenFiles}
         onContextMenu={openChromeMenu}
       />
 
       <NameModal
-        isOpen={nameModal !== null}
-        kind={nameModal?.kind ?? "mkdir"}
-        title={
-          nameModal?.kind === "rename"
-            ? t("sftp.modal_rename_title")
-            : nameModal?.kind === "newfile"
-              ? t("sftp.modal_new_file_title")
-              : t("sftp.modal_new_folder_title")
-        }
-        subTitle={
-          nameModal?.kind === "rename"
-            ? t("sftp.modal_rename_sub", { name: nameModal.item.name })
-            : nameModal?.kind === "newfile"
-              ? t("sftp.modal_new_file_sub")
-              : t("sftp.modal_new_folder_sub")
-        }
-        label={
-          nameModal?.kind === "rename"
-            ? t("sftp.modal_rename_label")
-            : nameModal?.kind === "newfile"
-              ? t("sftp.modal_new_file_label")
-              : t("sftp.modal_new_folder_label")
-        }
-        initialValue={nameModal?.kind === "rename" ? nameModal.item.name : ""}
-        confirmLabel={t("sftp.modal_confirm")}
+        prompt={nameModal}
         onCancel={() => setNameModal(null)}
         onSubmit={handleNameSubmit}
       />

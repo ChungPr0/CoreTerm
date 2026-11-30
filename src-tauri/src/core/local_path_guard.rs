@@ -74,6 +74,10 @@ fn lexically_normalize(path: &Path) -> PathBuf {
 }
 
 fn canonicalize_deepest_existing(abs_input: &Path) -> PathBuf {
+    canonicalize_deepest_existing_inner(abs_input, 0)
+}
+
+fn canonicalize_deepest_existing_inner(abs_input: &Path, depth: u8) -> PathBuf {
     let comps: Vec<Component<'_>> = abs_input.components().collect();
     for i in (1..=comps.len()).rev() {
         let mut prefix = PathBuf::new();
@@ -93,6 +97,33 @@ fn canonicalize_deepest_existing(abs_input: &Path) -> PathBuf {
                 }
             }
             return resolved;
+        }
+        // Follow dangling symlinks so protected-dir checks see the link target, not just the link name.
+        if depth < 8
+            && fs::symlink_metadata(&prefix)
+                .map(|m| m.file_type().is_symlink())
+                .unwrap_or(false)
+        {
+            if let Ok(link_target) = fs::read_link(&prefix) {
+                let mut redirected = if link_target.is_absolute() {
+                    strip_extended_prefix(&link_target)
+                } else if let Some(parent) = prefix.parent() {
+                    strip_extended_prefix(parent).join(link_target)
+                } else {
+                    strip_extended_prefix(&link_target)
+                };
+                for rem in &comps[i..] {
+                    match rem {
+                        Component::CurDir => {}
+                        Component::ParentDir => {
+                            redirected.pop();
+                        }
+                        Component::Normal(seg) => redirected.push(seg),
+                        Component::Prefix(_) | Component::RootDir => {}
+                    }
+                }
+                return canonicalize_deepest_existing_inner(&redirected, depth + 1);
+            }
         }
     }
 
@@ -219,6 +250,16 @@ fn check_protected_system_and_app_dirs(
                         )));
                     }
                 }
+                let ssh_dir = canon_prof.join(".ssh");
+                let canon_ssh = fs::canonicalize(&ssh_dir)
+                    .map(|p| strip_extended_prefix(&p))
+                    .unwrap_or(ssh_dir);
+                if path_components_match_or_sub(target, &canon_ssh) {
+                    return Err(CoreError::Validation(format!(
+                        "{action_verb} protected SSH directory is prohibited: '{}'",
+                        clean_display_path(path)
+                    )));
+                }
             }
         }
 
@@ -226,15 +267,29 @@ fn check_protected_system_and_app_dirs(
             if let Ok(val) = std::env::var(env_var) {
                 let trimmed = val.trim();
                 if !trimmed.is_empty() {
-                    let app_dir = PathBuf::from(trimmed).join(APP_NAME);
-                    let canon_app = fs::canonicalize(&app_dir)
-                        .map(|p| strip_extended_prefix(&p))
-                        .unwrap_or_else(|_| strip_extended_prefix(&app_dir));
-                    if path_components_match_or_sub(target, &canon_app) {
-                        return Err(CoreError::Validation(format!(
-                            "{action_verb} application data directory is prohibited: '{}'",
-                            clean_display_path(path)
-                        )));
+                    let base = PathBuf::from(trimmed);
+                    let mut protected = vec![base.join(APP_NAME)];
+                    if *env_var == "APPDATA" {
+                        protected.push(
+                            base.join("Microsoft")
+                                .join("Windows")
+                                .join("Start Menu")
+                                .join("Programs")
+                                .join("Startup"),
+                        );
+                    } else {
+                        protected.push(base.join("Programs").join(APP_NAME));
+                    }
+                    for dir in protected {
+                        let canon_dir = fs::canonicalize(&dir)
+                            .map(|p| strip_extended_prefix(&p))
+                            .unwrap_or_else(|_| strip_extended_prefix(&dir));
+                        if path_components_match_or_sub(target, &canon_dir) {
+                            return Err(CoreError::Validation(format!(
+                                "{action_verb} application data directory is prohibited: '{}'",
+                                clean_display_path(path)
+                            )));
+                        }
                     }
                 }
             }
@@ -265,9 +320,33 @@ fn check_protected_system_and_app_dirs(
                 "{action_verb} the user profile root directory is strictly prohibited"
             )));
         }
+        if let Ok(home) = std::env::var("HOME") {
+            let trimmed = home.trim();
+            if !trimmed.is_empty() {
+                let ssh_dir = PathBuf::from(trimmed).join(".ssh");
+                let canon_ssh = fs::canonicalize(&ssh_dir)
+                    .map(|p| strip_extended_prefix(&p))
+                    .unwrap_or_else(|_| strip_extended_prefix(&ssh_dir));
+                if path_components_match_or_sub(target, &canon_ssh) {
+                    return Err(CoreError::Validation(format!(
+                        "{action_verb} protected SSH directory is prohibited: '{}'",
+                        clean_display_path(path)
+                    )));
+                }
+            }
+        }
     }
 
     let _ = allow_user_profile_root;
+    Ok(())
+}
+
+fn reject_embedded_nul(path: &Path) -> CoreResult<()> {
+    if path.as_os_str().to_string_lossy().contains('\0') {
+        return Err(CoreError::Validation(
+            "Path cannot contain NUL bytes".to_string(),
+        ));
+    }
     Ok(())
 }
 
@@ -277,6 +356,7 @@ pub fn validate_delete_path(path: &Path) -> CoreResult<()> {
             "Path to delete cannot be empty".to_string(),
         ));
     }
+    reject_embedded_nul(path)?;
 
     if is_root_or_drive_root(path) {
         return Err(CoreError::Validation(format!(
@@ -304,6 +384,7 @@ pub fn validate_local_write_path(path: &Path) -> CoreResult<()> {
             "File path cannot be empty".to_string(),
         ));
     }
+    reject_embedded_nul(path)?;
     if is_root_or_drive_root(path) {
         return Err(CoreError::Validation(format!(
             "Writing protected system path is prohibited: '{}'",
@@ -337,6 +418,7 @@ pub fn validate_local_download_root(path: &Path) -> CoreResult<()> {
             "File path cannot be empty".to_string(),
         ));
     }
+    reject_embedded_nul(path)?;
     if is_root_or_drive_root(path) {
         return Err(CoreError::Validation(format!(
             "Writing protected system path is prohibited: '{}'",
@@ -431,6 +513,29 @@ mod tests {
         if let Ok(profile) = std::env::var("USERPROFILE") {
             assert!(validate_local_download_root(Path::new(&profile)).is_ok());
             assert!(validate_local_write_path(Path::new(&profile)).is_err());
+            assert!(
+                validate_local_write_path(&Path::new(&profile).join(".ssh").join("authorized_keys"))
+                    .is_err()
+            );
         }
+        if let Ok(appdata) = std::env::var("APPDATA") {
+            let startup = Path::new(&appdata)
+                .join("Microsoft")
+                .join("Windows")
+                .join("Start Menu")
+                .join("Programs")
+                .join("Startup")
+                .join("evil.cmd");
+            assert!(validate_local_write_path(&startup).is_err());
+        }
+        if let Ok(localappdata) = std::env::var("LOCALAPPDATA") {
+            let programs_app = Path::new(&localappdata)
+                .join("Programs")
+                .join(APP_NAME)
+                .join("payload.dll");
+            assert!(validate_local_write_path(&programs_app).is_err());
+        }
+        assert!(validate_local_write_path(Path::new("C:\\Users\\a\0b\\file.txt")).is_err());
+        assert!(validate_delete_path(Path::new("C:\\Users\\a\0b\\file.txt")).is_err());
     }
 }

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 
-interface UseSftpMouseNavOpts {
+interface UsePaneMouseNavOpts {
   isVisible: boolean;
   modalOpenRef: React.MutableRefObject<boolean>;
   showLocalRef: React.MutableRefObject<boolean>;
@@ -8,14 +8,14 @@ interface UseSftpMouseNavOpts {
   onNavigate: (kind: "local" | "remote", delta: -1 | 1) => void;
 }
 
-/** Intercepts mouse side buttons (XButton1/XButton2) to step folder history in the active SFTP pane. */
-export function useSftpMouseNav({
+/** Intercepts mouse side buttons (XButton1/XButton2) to step folder history in the active file pane. */
+export function usePaneMouseNav({
   isVisible,
   modalOpenRef,
   showLocalRef,
   activePaneRef,
   onNavigate,
-}: UseSftpMouseNavOpts): void {
+}: UsePaneMouseNavOpts): void {
   const onNavigateRef = useRef(onNavigate);
   onNavigateRef.current = onNavigate;
 

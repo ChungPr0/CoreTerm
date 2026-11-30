@@ -3,32 +3,32 @@ import { Edit3, FilePlus, FolderPlus } from "lucide-react";
 import { useI18n } from "@/shared/i18n";
 import { ActionModal, Input, useAlert } from "@/shared/ui";
 import { formatLocalizedError } from "@/shared/utils/formatError";
+import type { FileItem } from "../types";
 
-interface NameModalProps {
-  isOpen: boolean;
-  kind?: "mkdir" | "rename" | "newfile";
-  title: string;
-  subTitle?: string;
-  label: string;
-  initialValue: string;
-  confirmLabel: string;
+export type NameModalPrompt =
+  | { kind: "mkdir" }
+  | { kind: "newfile" }
+  | { kind: "rename"; item: FileItem };
+
+export interface NameModalProps {
+  prompt: NameModalPrompt | null;
+  confirmLabel?: string;
   onCancel: () => void;
   onSubmit: (value: string) => Promise<void>;
 }
 
 export const NameModal: React.FC<NameModalProps> = ({
-  isOpen,
-  kind = "mkdir",
-  title,
-  subTitle,
-  label,
-  initialValue,
+  prompt,
   confirmLabel,
   onCancel,
   onSubmit,
 }) => {
   const { t } = useI18n();
   const alert = useAlert();
+  const isOpen = prompt !== null;
+  const kind = prompt?.kind ?? "mkdir";
+  const initialValue = prompt?.kind === "rename" ? prompt.item.name : "";
+
   const [value, setValue] = useState(initialValue);
   const [saving, setSaving] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -47,6 +47,26 @@ export const NameModal: React.FC<NameModalProps> = ({
   const trimmed = value.trim();
   const isRename = kind === "rename";
   const isNewFile = kind === "newfile";
+
+  const title = isRename
+    ? t("files.modal_rename_title")
+    : isNewFile
+      ? t("files.modal_new_file_title")
+      : t("files.modal_new_folder_title");
+
+  const subTitle =
+    prompt?.kind === "rename"
+      ? t("files.modal_rename_sub", { name: prompt.item.name })
+      : isNewFile
+        ? t("files.modal_new_file_sub")
+        : t("files.modal_new_folder_sub");
+
+  const label = isRename
+    ? t("files.modal_rename_label")
+    : isNewFile
+      ? t("files.modal_new_file_label")
+      : t("files.modal_new_folder_label");
+
   const modalIcon = isNewFile ? (
     <FilePlus className="h-4 w-4" />
   ) : isRename ? (
@@ -64,7 +84,7 @@ export const NameModal: React.FC<NameModalProps> = ({
 
   const handleSubmit = async () => {
     if (saving) return;
-    if (!trimmed) return void alert.error(t("sftp.name_required"));
+    if (!trimmed) return void alert.error(t("files.name_required"));
     if (trimmed === "." || trimmed === "..") {
       return void alert.error(t("errors.sftp_entry_name_invalid", { name: trimmed }));
     }
@@ -95,7 +115,6 @@ export const NameModal: React.FC<NameModalProps> = ({
       confirmVariant="primary"
       confirmIcon={confirmBtnIcon}
       confirmDisabled={saving || !trimmed}
-      cancelLabel={t("sftp.modal_cancel")}
       onConfirm={handleSubmit}
     >
       <div className="rounded border border-[#21262d] bg-[#161b22] px-3.5 py-3">

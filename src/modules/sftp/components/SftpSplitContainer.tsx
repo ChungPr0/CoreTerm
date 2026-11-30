@@ -14,7 +14,9 @@ const SftpPane = lazy(() =>
   import("./SftpPane").then((m) => ({ default: m.SftpPane }))
 );
 const LocalExplorerPane = lazy(() =>
-  import("./LocalExplorerPane").then((m) => ({ default: m.LocalExplorerPane }))
+  import("@/modules/explorer/components/LocalExplorerPane").then((m) => ({
+    default: m.LocalExplorerPane,
+  }))
 );
 
 interface SftpSplitContainerProps {

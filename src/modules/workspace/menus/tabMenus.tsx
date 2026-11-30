@@ -162,7 +162,7 @@ export function buildTabContextItems({
       if (onOpenDirectoryInTerminal) {
         items.push({
           id: "tab-explorer-open-term",
-          label: t("sftp.open_in_terminal"),
+          label: t("files.open_in_terminal"),
           icon: <Terminal className="h-3.5 w-3.5 text-emerald-400" />,
           onSelect: () => onOpenDirectoryInTerminal(cwdToUse),
         });
@@ -344,7 +344,7 @@ export function buildTabBarContextItems({
     items.push({
       id: "tabbar-explorer",
       label: t("ctx.explorer_open_tab"),
-      icon: <FolderOpen className="h-3.5 w-3.5 text-amber-400" />,
+      icon: <FolderOpen className="h-3.5 w-3.5 text-sky-400" />,
       onSelect: onOpenExplorer,
     });
   }

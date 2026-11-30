@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { DEFAULT_LOCALE_PREFERENCE, resolveSystemLocale } from "../index";
 import en from "../locales/en.json";
 import vi from "../locales/vi.json";
 
@@ -39,5 +40,13 @@ describe("bilingual locales parity", () => {
         extractPlaceholders(flatEn[k])
       );
     }
+  });
+
+  it("defaults locale preference to system and resolves vi/en system languages", () => {
+    expect(DEFAULT_LOCALE_PREFERENCE).toBe("system");
+    expect(resolveSystemLocale("vi-VN")).toBe("vi");
+    expect(resolveSystemLocale("vi")).toBe("vi");
+    expect(resolveSystemLocale("en-US")).toBe("en");
+    expect(resolveSystemLocale("ja-JP")).toBe("en");
   });
 });

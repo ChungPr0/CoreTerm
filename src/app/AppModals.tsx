@@ -21,7 +21,7 @@ const loadCommandPalette = () => import("@/modules/workspace/components/CommandP
 const loadConfirmDeleteModal = () => import("@/shared/ui/ConfirmDeleteModal");
 const loadGroupModal = () => import("@/modules/hosts/components/GroupModal");
 const loadSftpPane = () => import("@/modules/sftp/components/SftpPane");
-const loadLocalExplorerPane = () => import("@/modules/sftp/components/LocalExplorerPane");
+const loadLocalExplorerPane = () => import("@/modules/explorer/components/LocalExplorerPane");
 
 export const APP_PRELOADERS = [
   loadHostModal,

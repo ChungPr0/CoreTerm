@@ -71,8 +71,6 @@ export function useDirectoryBrowser({
           const selectSet = new Set(
             selectPaths.map((p) => p.replace(/[\\/]+$/, "").toLowerCase())
           );
-          // Only match by basename if the caller passed a plain name without path separators
-          // (such as from a modal prompt like mkdir or rename)
           const plainNames = new Set(
             selectPaths
               .filter((p) => !p.includes("/") && !p.includes("\\"))

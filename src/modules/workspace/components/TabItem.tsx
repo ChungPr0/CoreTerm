@@ -20,6 +20,7 @@ import {
   TabHostTooltipCard,
   formatTabTooltipTitle,
   getTabStatusIndicator,
+  type TabTooltipCardKind,
 } from "./TabHostTooltipCard";
 
 interface TabItemProps {
@@ -72,7 +73,7 @@ export const TabItem: React.FC<TabItemProps> = ({
   const displayTitle = isSettings
     ? t("settings.title")
     : isExplorer && (tab.title === "Explorer" || tab.title === "Files")
-      ? t("explorer.title")
+      ? t("explorer.nav_label")
       : tab.title;
   const [renameDraft, setRenameDraft] = useState(tab.title);
   const renameInputRef = useRef<HTMLInputElement | null>(null);
@@ -98,18 +99,35 @@ export const TabItem: React.FC<TabItemProps> = ({
   const titleText = formatTabTooltipTitle(tab, status.label, t);
 
   const isRemoteHostTab = !isEditor && !isSettings && !isExplorer && !isLocal;
-  const hasRichCard = isRemoteHostTab || isExplorer;
+  const cardKind: TabTooltipCardKind | null = isEditor
+    ? "editor"
+    : isExplorer
+      ? "explorer"
+      : isRemoteHostTab
+        ? tab.tabKind === "sftp"
+          ? "sftp"
+          : "ssh"
+        : null;
   const disableTip = isDragged || isRenaming || suppressTooltip;
   const forwardCount = tab.activeForwards?.length ?? 0;
 
-  const remoteHostCard = useMemo(() => {
-    if (!hasRichCard) return null;
+  const cardSubtitle =
+    cardKind === "editor"
+      ? tab.editorFile?.path || tab.hostSubtitle
+      : cardKind === "explorer"
+        ? tab.initialCwd || (tab.hostSubtitle !== "Local" ? tab.hostSubtitle : "")
+        : tab.hostSubtitle;
+
+  const tabTooltipCard = useMemo(() => {
+    if (!cardKind) return null;
     return (
       <TabHostTooltipCard
-        title={displayTitle}
-        hostSubtitle={tab.hostSubtitle}
-        isSftpTab={tab.tabKind === "sftp"}
-        isExplorerTab={isExplorer}
+        kind={cardKind}
+        title={tab.editorFile?.name && isEditor ? tab.editorFile.name : displayTitle}
+        subtitle={cardSubtitle}
+        isRemoteEditor={isRemoteEditor}
+        hostLabel={tab.editorFile?.hostLabel}
+        isDirty={Boolean(tab.editorFile?.dirty)}
         sftpSplitOpen={Boolean(tab.sftpOpen)}
         forwardCount={forwardCount}
         status={status}
@@ -117,21 +135,24 @@ export const TabItem: React.FC<TabItemProps> = ({
       />
     );
   }, [
-    hasRichCard,
-    isExplorer,
+    cardKind,
+    isEditor,
+    isRemoteEditor,
+    tab.editorFile?.name,
+    tab.editorFile?.hostLabel,
+    tab.editorFile?.dirty,
     displayTitle,
-    tab.hostSubtitle,
-    tab.tabKind,
+    cardSubtitle,
     tab.sftpOpen,
     forwardCount,
     status,
     t,
   ]);
 
-  const cardSlotProps = useTooltipSlot(remoteHostCard, {
+  const cardSlotProps = useTooltipSlot(tabTooltipCard, {
     placement: "bottom",
     variant: "card",
-    disabled: !hasRichCard || disableTip,
+    disabled: !cardKind || disableTip,
   });
 
   const isIconOnly =
@@ -165,7 +186,7 @@ export const TabItem: React.FC<TabItemProps> = ({
         onContextMenu(e);
       }}
       {...cardSlotProps}
-      data-tooltip={!hasRichCard && !disableTip ? titleText : undefined}
+      data-tooltip={!cardKind && !disableTip ? titleText : undefined}
       data-tooltip-placement="bottom"
       className={`group relative flex items-center gap-1.5 h-8 rounded-t-md text-xs font-medium cursor-pointer touch-none select-none border-t border-x ${widthClasses} ${
         isDragged
@@ -266,18 +287,6 @@ export const TabItem: React.FC<TabItemProps> = ({
           {!isEditor && !isSettings && !isExplorer && tab.isAdmin && !isCompact && (
             <span className="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-[9px] font-semibold leading-none text-amber-300 shrink-0">
               {t("app.admin_badge")}
-            </span>
-          )}
-
-          {isExplorer && !isCompact && (
-            <span className="px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-500/30 text-[9px] font-semibold leading-none text-sky-300 shrink-0">
-              {t("explorer.badge")}
-            </span>
-          )}
-
-          {tab.tabKind === "sftp" && !isCompact && (
-            <span className="px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-500/30 text-[9px] font-semibold leading-none text-sky-300 shrink-0">
-              {t("sftp.title")}
             </span>
           )}
 

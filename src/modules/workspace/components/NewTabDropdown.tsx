@@ -309,7 +309,7 @@ export const NewTabDropdown: React.FC<NewTabDropdownProps> = ({
               className="w-full px-2 py-1.5 rounded-lg flex items-center gap-2 text-left text-slate-200 hover:bg-sky-500/15 hover:text-white transition-colors"
             >
               <FolderOpen className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-              <span className="truncate font-medium">{t("explorer.title")}</span>
+              <span className="truncate font-medium">{t("explorer.nav_label")}</span>
             </button>
           )}
 

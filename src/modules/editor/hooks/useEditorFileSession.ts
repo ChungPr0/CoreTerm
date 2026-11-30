@@ -6,7 +6,8 @@ import { useI18n } from "@/shared/i18n";
 import type { EditorTabMeta, FileWriteResultDto, TerminalTabItem } from "@/shared/types/ipc";
 import { useAlert } from "@/shared/ui";
 import { extractRawErrorMessage, formatLocalizedError } from "@/shared/utils/formatError";
-import { localFsApi, sftpApi } from "@/modules/sftp";
+import { localFsApi } from "@/modules/files";
+import { sftpApi } from "@/modules/sftp";
 import { useTabsStore } from "@/modules/workspace";
 import type { EditorCursorPos, EditorDiscardAction, EditorLineEnding } from "../types";
 import {

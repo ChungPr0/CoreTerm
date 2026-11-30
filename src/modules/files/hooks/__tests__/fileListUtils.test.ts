@@ -4,11 +4,15 @@ import {
   computeDefaultCols,
   EMPTY_HISTORY,
   fitColumns,
+  isItemHidden,
   MIN_COLS,
   normalizePath,
   pushDirHistory,
   resolveItemInCwd,
   sortAndFilterItems,
+  toggleUnixHiddenName,
+  toLocalItem,
+  toRemoteItem,
 } from "../fileListUtils";
 
 const item = (overrides: Partial<FileItem>): FileItem => ({
@@ -28,7 +32,6 @@ describe("fileListUtils", () => {
     h = pushDirHistory(h, "/b");
     expect(h).toEqual({ entries: ["/a", "/b"], index: 1 });
 
-    // Simulate navigating back then opening a new branch
     h = pushDirHistory({ ...h, index: 0 }, "/c");
     expect(h).toEqual({ entries: ["/a", "/c"], index: 1 });
 
@@ -63,21 +66,58 @@ describe("fileListUtils", () => {
     ]);
   });
 
-  it("hides dotfiles when showHiddenFiles is false", () => {
+  it("hides dotfiles and Windows-hidden items when showHiddenFiles is false", () => {
     const list = [
       item({ name: ".env", path: "/.env" }),
       item({ name: ".ssh", path: "/.ssh", isDir: true }),
+      item({ name: "AppData", path: "C:\\Users\\me\\AppData", isDir: true, isHidden: true }),
+      item({ name: ".gitignore", path: "D:\\repo\\.gitignore", isHidden: false }),
       item({ name: "notes.md", path: "/notes.md" }),
     ];
 
     expect(sortAndFilterItems(list, "", "name", "asc", true).map((i) => i.name)).toEqual([
       ".ssh",
+      "AppData",
       ".env",
+      ".gitignore",
       "notes.md",
     ]);
     expect(sortAndFilterItems(list, "", "name", "asc", false).map((i) => i.name)).toEqual([
+      ".gitignore",
       "notes.md",
     ]);
+
+    expect(
+      isItemHidden(
+        toLocalItem({
+          name: "AppData",
+          path: "C:\\Users\\me\\AppData",
+          kind: "DIR",
+          size: 0,
+          is_readonly: false,
+          is_hidden: true,
+        })
+      )
+    ).toBe(true);
+    expect(
+      isItemHidden(
+        toRemoteItem({
+          name: ".bashrc",
+          path: "/home/me/.bashrc",
+          kind: "FILE",
+          symlink_target_is_dir: false,
+          size: 12,
+          permissions_display: "-rw-r--r--",
+        })
+      )
+    ).toBe(true);
+
+    expect(toggleUnixHiddenName("notes.txt", true)).toBe(".notes.txt");
+    expect(toggleUnixHiddenName(".notes.txt", true)).toBeNull();
+    expect(toggleUnixHiddenName(".notes.txt", false)).toBe("notes.txt");
+    expect(toggleUnixHiddenName("..notes.txt", false)).toBe("notes.txt");
+    expect(toggleUnixHiddenName("...", false)).toBeNull();
+    expect(toggleUnixHiddenName("notes.txt", false)).toBeNull();
   });
 
   it("fits column widths cleanly to container total", () => {
@@ -102,14 +142,12 @@ describe("fileListUtils", () => {
     expect(remoteCols.mtime).toBeGreaterThanOrEqual(MIN_COLS.mtime);
     expect(remoteCols.perms).toBeGreaterThanOrEqual(MIN_COLS.perms);
 
-    // Guards against NaN / Infinity container widths
     const raw = { name: 200, size: 116, mtime: 132, perms: 0 };
     expect(fitColumns(raw, Number.NaN)).toEqual(raw);
     expect(fitColumns(raw, Number.POSITIVE_INFINITY)).toEqual(raw);
   });
 
   it("handles empty lists, special query characters and mtime sorting", () => {
-    // Empty list
     expect(sortAndFilterItems([], "test", "name", "asc")).toEqual([]);
 
     const items = [
@@ -130,7 +168,6 @@ describe("fileListUtils", () => {
       "old.log",
     ]);
 
-    // Query containing regex special characters like brackets and question marks
     const specialList = [
       item({ name: "app[1].log" }),
       item({ name: "app(prod).log" }),

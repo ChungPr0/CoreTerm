@@ -342,7 +342,8 @@ export const SettingsTabPane: React.FC<SettingsTabPaneProps> = ({
         t("settings.sftp_show_hidden"),
         t("settings.sftp_show_local_split"),
         t("settings.sftp_confirm_transfer"),
-        t("settings.sftp_double_click")
+        t("settings.sftp_double_click"),
+        "explorer"
       )
     ) {
       matched.add("sftp");

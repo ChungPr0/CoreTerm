@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import { useI18n } from "@/shared/i18n";
-import { ActionModal, Button, Checkbox } from "@/shared/ui";
+import { ActionModal, Button, Checkbox, sanitizeTooltipText } from "@/shared/ui";
 import { fmtSize, fmtTime } from "@/shared/utils/formatters";
 import type { SftpTransferConflictEventDto } from "../types";
 
@@ -28,7 +28,9 @@ export const ConflictModal: React.FC<ConflictModalProps> = ({ conflict, onResolv
       closeOnEscape={false}
       showCloseButton={false}
       title={t("sftp.conflict_title")}
-      subtitle={conflict ? t("sftp.conflict_subtitle", { name: conflict.file_name }) : undefined}
+      subtitle={
+        conflict ? t("sftp.conflict_subtitle", { name: sanitizeTooltipText(conflict.file_name) }) : undefined
+      }
       icon={<AlertTriangle className="h-4 w-4" />}
       iconTone="warning"
       size="md"
@@ -76,7 +78,7 @@ export const ConflictModal: React.FC<ConflictModalProps> = ({ conflict, onResolv
                 className="mt-1 truncate font-mono text-[11px] text-[#8b949e]"
                 data-tooltip={conflict.source_path}
               >
-                {conflict.source_path}
+                {sanitizeTooltipText(conflict.source_path)}
               </div>
               <div className="mt-1.5 text-[#c9d1d9]">{fmtSize(conflict.source_size)}</div>
               <div className="text-[11px] text-[#8b949e]">
@@ -90,7 +92,7 @@ export const ConflictModal: React.FC<ConflictModalProps> = ({ conflict, onResolv
                 className="mt-1 truncate font-mono text-[11px] text-[#8b949e]"
                 data-tooltip={conflict.dest_path}
               >
-                {conflict.dest_path}
+                {sanitizeTooltipText(conflict.dest_path)}
               </div>
               <div className="mt-1.5 text-[#c9d1d9]">{fmtSize(conflict.dest_size)}</div>
               <div className="text-[11px] text-[#8b949e]">{fmtTime(conflict.dest_mtime_ms)}</div>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { open as openNativeDialog } from "@tauri-apps/plugin-dialog";
+import { resolveItemInCwd, type DirectoryBrowser } from "@/modules/files";
 import type { SftpConflictPolicy } from "@/shared/types/ipc";
 import { extractRawErrorMessage } from "@/shared/utils/formatError";
 import { sftpApi } from "../api/sftpApi";
@@ -10,8 +11,6 @@ import type {
 } from "../types";
 import type { ConflictAction } from "../components/ConflictModal";
 import type { PendingTransfer } from "../components/TransferConfirmModal";
-import type { DirectoryBrowser } from "./useDirectoryBrowser";
-import { resolveItemInCwd } from "./fileListUtils";
 
 interface UseSftpTransfersOptions {
   tabId: string;

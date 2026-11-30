@@ -126,7 +126,7 @@ describe("Custom Tooltip System", () => {
       expect(html).toContain("data-tooltip-id=");
     });
 
-    it("registers rich card slot on SSH/SFTP TabItem and plain data-tooltip on Local TabItem", () => {
+    it("registers rich card slot on SSH/SFTP/Explorer/Editor TabItem and plain data-tooltip on Local Shell TabItem", () => {
       const noop = () => {};
       const sshTab: TerminalTabItem = {
         tabId: "t-ssh",
@@ -134,6 +134,32 @@ describe("Custom Tooltip System", () => {
         title: "Prod Server",
         hostSubtitle: "ubuntu@10.0.0.8:22",
         state: "ONLINE",
+        reconnectToken: 0,
+      };
+      const explorerTab: TerminalTabItem = {
+        tabId: "t-explorer",
+        hostId: "local",
+        title: "core_term",
+        hostSubtitle: "D:\\Workspace\\core_term",
+        initialCwd: "D:\\Workspace\\core_term",
+        state: "ONLINE",
+        tabKind: "explorer",
+        reconnectToken: 0,
+      };
+      const editorTab: TerminalTabItem = {
+        tabId: "t-editor",
+        hostId: "local",
+        title: "notes.md",
+        hostSubtitle: "D:\\Workspace\\notes.md",
+        state: "ONLINE",
+        tabKind: "editor",
+        editorFile: {
+          kind: "local",
+          path: "D:\\Workspace\\notes.md",
+          name: "notes.md",
+          hostLabel: "Local",
+          dirty: true,
+        },
         reconnectToken: 0,
       };
       const localTab: TerminalTabItem = {
@@ -145,30 +171,32 @@ describe("Custom Tooltip System", () => {
         reconnectToken: 0,
       };
 
-      const sshHtml = renderToStaticMarkup(
-        React.createElement(
-          I18nProvider,
-          null,
+      for (const cardTab of [sshTab, explorerTab, editorTab]) {
+        const cardHtml = renderToStaticMarkup(
           React.createElement(
-            TooltipProvider,
+            I18nProvider,
             null,
-            React.createElement(TabItem, {
-              tab: sshTab,
-              isActive: true,
-              isDragged: false,
-              isCompact: false,
-              elRef: noop,
-              onPointerDown: noop,
-              onSelect: noop,
-              onClose: noop,
-              onReconnect: noop,
-              onContextMenu: noop,
-            })
+            React.createElement(
+              TooltipProvider,
+              null,
+              React.createElement(TabItem, {
+                tab: cardTab,
+                isActive: true,
+                isDragged: false,
+                isCompact: false,
+                elRef: noop,
+                onPointerDown: noop,
+                onSelect: noop,
+                onClose: noop,
+                onReconnect: noop,
+                onContextMenu: noop,
+              })
+            )
           )
-        )
-      );
-      expect(sshHtml).toContain("data-tooltip-id=");
-      expect(sshHtml).not.toContain(' title="');
+        );
+        expect(cardHtml).toContain("data-tooltip-id=");
+        expect(cardHtml).not.toContain(' title="');
+      }
 
       const localHtml = renderToStaticMarkup(
         React.createElement(

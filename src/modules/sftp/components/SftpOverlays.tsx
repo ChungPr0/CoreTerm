@@ -1,11 +1,11 @@
 import React from "react";
 import { Download, Upload } from "lucide-react";
+import { NameModal } from "@/modules/files";
 import { useI18n } from "@/shared/i18n";
 import type { SftpDragPreview } from "../hooks/useSftpFileDrag";
 import type { FileItem, SftpTransferConflictEventDto } from "../types";
 import { ChmodModal } from "./ChmodModal";
 import { ConflictModal, type ConflictAction } from "./ConflictModal";
-import { NameModal } from "./NameModal";
 import { TransferConfirmModal, type PendingTransfer } from "./TransferConfirmModal";
 
 export type NamePromptState =
@@ -58,31 +58,7 @@ export const SftpOverlays: React.FC<SftpOverlaysProps> = ({
       <ConflictModal conflict={activeConflict} onResolve={onResolveConflict} />
 
       <NameModal
-        isOpen={nameModal !== null}
-        kind={nameModal?.kind ?? "mkdir"}
-        title={
-          nameModal?.kind === "rename"
-            ? t("sftp.modal_rename_title")
-            : nameModal?.kind === "newfile"
-              ? t("sftp.modal_new_file_title")
-              : t("sftp.modal_new_folder_title")
-        }
-        subTitle={
-          nameModal?.kind === "rename"
-            ? t("sftp.modal_rename_sub", { name: nameModal.item.name })
-            : nameModal?.kind === "newfile"
-              ? t("sftp.modal_new_file_sub")
-              : t("sftp.modal_new_folder_sub")
-        }
-        label={
-          nameModal?.kind === "rename"
-            ? t("sftp.modal_rename_label")
-            : nameModal?.kind === "newfile"
-              ? t("sftp.modal_new_file_label")
-              : t("sftp.modal_new_folder_label")
-        }
-        initialValue={nameModal?.kind === "rename" ? nameModal.item.name : ""}
-        confirmLabel={t("sftp.modal_confirm")}
+        prompt={nameModal}
         onCancel={onCancelNameModal}
         onSubmit={onSubmitNameModal}
       />
@@ -110,7 +86,7 @@ export const SftpOverlays: React.FC<SftpOverlaysProps> = ({
           )}
           <span className="truncate font-medium">
             {dragPreview.count > 1
-              ? t("sftp.selected_count", { count: dragPreview.count })
+              ? t("files.selected_count", { count: dragPreview.count })
               : dragPreview.label}
           </span>
           {dragPreview.targetKind && (

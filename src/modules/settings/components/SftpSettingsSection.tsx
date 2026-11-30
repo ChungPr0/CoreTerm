@@ -41,7 +41,8 @@ export const SftpSettingsSection: React.FC<SftpSettingsSectionProps> = ({
     query,
     t("settings.cat_sftp"),
     t("settings.sftp_show_hidden"),
-    t("settings.sftp_show_hidden_desc")
+    t("settings.sftp_show_hidden_desc"),
+    "explorer"
   );
   const showLocalInSplit = matchesSettingsQuery(
     query,

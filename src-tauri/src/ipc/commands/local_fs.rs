@@ -65,3 +65,8 @@ pub async fn local_rename(old_path: String, new_name: String) -> AppResult<Strin
 pub async fn local_delete(paths: Vec<String>) -> AppResult<()> {
     spawn_fs(move || local_fs::delete_entries(&paths)).await
 }
+
+#[tauri::command(rename_all = "snake_case")]
+pub async fn local_set_hidden(paths: Vec<String>, hidden: bool) -> AppResult<Vec<String>> {
+    spawn_fs(move || local_fs::set_hidden(&paths, hidden)).await
+}

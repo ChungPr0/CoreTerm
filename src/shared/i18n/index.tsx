@@ -5,12 +5,15 @@ import en from "./locales/en.json";
 
 export type Locale = "vi" | "en";
 export type LocalePreference = "system" | Locale;
+export const DEFAULT_LOCALE_PREFERENCE: LocalePreference = "system";
 
-export function resolveSystemLocale(): Locale {
-  if (typeof navigator !== "undefined" && typeof navigator.language === "string") {
-    return navigator.language.toLowerCase().startsWith("vi") ? "vi" : "en";
-  }
-  return "en";
+export function resolveSystemLocale(langHint?: string): Locale {
+  const raw =
+    langHint ??
+    (typeof navigator !== "undefined" && typeof navigator.language === "string"
+      ? navigator.language
+      : "");
+  return raw.toLowerCase().startsWith("vi") ? "vi" : "en";
 }
 
 const dictionaries: Record<Locale, Record<string, unknown>> = {
@@ -30,22 +33,61 @@ interface I18nContextValue {
   t: (key: string, params?: TranslationParams) => string;
 }
 
-const I18nContext = createContext<I18nContextValue>({
-  locale: "vi",
-  localePreference: "vi",
+function translate(
+  loc: Locale,
+  key: string,
+  params?: TranslationParams
+): string {
+  const parts = key.split(".");
+  let cur: unknown = dictionaries[loc];
+  for (const p of parts) {
+    if (
+      cur &&
+      typeof cur === "object" &&
+      p in (cur as Record<string, unknown>)
+    ) {
+      cur = (cur as Record<string, unknown>)[p];
+    } else {
+      return key;
+    }
+  }
+  if (typeof cur !== "string") return key;
+  if (!params) return cur;
+  return cur.replace(/\{\{(\w+)\}\}/g, (_, token: string) =>
+    token in params ? String(params[token]) : ""
+  );
+}
+
+const defaultContextValue: I18nContextValue = {
+  locale: resolveSystemLocale(),
+  localePreference: DEFAULT_LOCALE_PREFERENCE,
   setLocale: () => {},
   setLocalePreference: () => {},
   resetLocalePreference: () => {},
   toggleLocale: () => {},
-  t: (k) => k,
-});
+  t: (k, params) => translate(resolveSystemLocale(), k, params),
+};
+
+const I18nContext: React.Context<I18nContextValue> =
+  (import.meta.hot?.data?.i18nContext as React.Context<I18nContextValue> | undefined) ??
+  createContext<I18nContextValue>(defaultContextValue);
+
+if (import.meta.hot) {
+  import.meta.hot.data.i18nContext = I18nContext;
+}
 
 export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
   const [localePreference, setLocalePreferenceState] = useState<LocalePreference>(() => {
-    const saved = localStorage.getItem(STORAGE_KEY_LOCALE);
-    return saved === "system" || saved === "en" || saved === "vi" ? saved : "vi";
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY_LOCALE);
+      return saved === "system" || saved === "en" || saved === "vi"
+        ? saved
+        : DEFAULT_LOCALE_PREFERENCE;
+    } catch {
+      return DEFAULT_LOCALE_PREFERENCE;
+    }
   });
   const [systemLocale, setSystemLocale] = useState<Locale>(() => resolveSystemLocale());
 
@@ -55,7 +97,9 @@ export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({
       if (e.key === STORAGE_KEY_LOCALE) {
         const next = e.newValue;
         setLocalePreferenceState(
-          next === "system" || next === "en" || next === "vi" ? next : "vi"
+          next === "system" || next === "en" || next === "vi"
+            ? next
+            : DEFAULT_LOCALE_PREFERENCE
         );
       }
     };
@@ -70,6 +114,12 @@ export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({
   const locale: Locale =
     localePreference === "system" ? systemLocale : localePreference;
 
+  useEffect(() => {
+    if (typeof document !== "undefined") {
+      document.documentElement.lang = locale;
+    }
+  }, [locale]);
+
   const setLocalePreference = (pref: LocalePreference) => {
     setLocalePreferenceState(pref);
     localStorage.setItem(STORAGE_KEY_LOCALE, pref);
@@ -77,7 +127,7 @@ export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const resetLocalePreference = () => {
     localStorage.removeItem(STORAGE_KEY_LOCALE);
-    setLocalePreferenceState("vi");
+    setLocalePreferenceState(DEFAULT_LOCALE_PREFERENCE);
   };
 
   const setLocale = (loc: Locale) => {
@@ -88,26 +138,8 @@ export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({
     setLocalePreference(locale === "vi" ? "en" : "vi");
   };
 
-  const t = (key: string, params?: TranslationParams): string => {
-    const parts = key.split(".");
-    let cur: unknown = dictionaries[locale];
-    for (const p of parts) {
-      if (
-        cur &&
-        typeof cur === "object" &&
-        p in (cur as Record<string, unknown>)
-      ) {
-        cur = (cur as Record<string, unknown>)[p];
-      } else {
-        return key;
-      }
-    }
-    if (typeof cur !== "string") return key;
-    if (!params) return cur;
-    return cur.replace(/\{\{(\w+)\}\}/g, (_, token: string) =>
-      token in params ? String(params[token]) : ""
-    );
-  };
+  const t = (key: string, params?: TranslationParams): string =>
+    translate(locale, key, params);
 
   return (
     <I18nContext.Provider

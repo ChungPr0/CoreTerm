@@ -1,10 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
+import { buildExplorerToolbarMenu, buildLocalExplorerMenu } from "@/modules/explorer";
+import { buildColumnHeaderMenu } from "@/modules/files";
 import { useSettingsStore } from "@/modules/settings/useSettingsStore";
 import type { SftpTransferJobDto } from "../../types";
 import {
-  buildColumnHeaderMenu,
-  buildExplorerToolbarMenu,
-  buildLocalExplorerMenu,
   buildPaneMenu,
   buildQueueMenu,
   buildSftpBannerMenu,
@@ -393,6 +392,118 @@ describe("sftpMenus", () => {
       "explorer-toolbar-settings",
       "explorer-toolbar-close",
     ]);
+  });
+
+  it("supports hide/unhide actions and toolbar hidden toggle across Explorer and SFTP menus", () => {
+    const onSetHidden = vi.fn();
+    const onToggleHiddenFiles = vi.fn();
+
+    const sftpToolbar = buildToolbarMenu({
+      t,
+      mode: "split",
+      connState: "CONNECTED",
+      showLocal: true,
+      showHiddenFiles: true,
+      onReconnect: vi.fn(),
+      onToggleLocalPane: vi.fn(),
+      onToggleHiddenFiles,
+    });
+    const hiddenEntry = sftpToolbar.find((i) => i.id === "sftp-toolbar-hidden");
+    expect(hiddenEntry && hiddenEntry.type !== "separator" && hiddenEntry.badge).toEqual({
+      text: "ctx.state_on",
+      active: true,
+    });
+
+    const visibleFile = {
+      name: "secret.txt",
+      path: "D:\\secret.txt",
+      isDir: false,
+      isSymlink: false,
+      size: 10,
+      isHidden: false,
+    };
+    const hiddenFile = {
+      name: "AppData",
+      path: "C:\\Users\\me\\AppData",
+      isDir: true,
+      isSymlink: false,
+      size: 0,
+      isHidden: true,
+    };
+
+    const singleExplorerHide = buildLocalExplorerMenu({
+      mode: "full",
+      cwd: "D:\\",
+      item: visibleFile,
+      items: [visibleFile, hiddenFile],
+      selected: [visibleFile.path],
+      t,
+      onOpenDir: vi.fn(),
+      onEditFile: vi.fn(),
+      onNewFile: vi.fn(),
+      onNewFolder: vi.fn(),
+      onRename: vi.fn(),
+      onSetHidden,
+      onCopyPath: vi.fn(),
+      onDelete: vi.fn(),
+      onRefresh: vi.fn(),
+    });
+    const hideBtn = singleExplorerHide.find((i) => i.id === "explorer-hide");
+    expect(hideBtn).toBeDefined();
+    if (hideBtn && hideBtn.type !== "separator") hideBtn.onSelect?.();
+    expect(onSetHidden).toHaveBeenCalledWith([visibleFile], true);
+
+    const multiPaneUnhide = buildPaneMenu({
+      kind: "remote",
+      cwd: "/home/me",
+      item: { ...hiddenFile, name: ".ssh", path: "/home/me/.ssh" },
+      items: [
+        { ...hiddenFile, name: ".ssh", path: "/home/me/.ssh" },
+        { ...hiddenFile, name: ".env", path: "/home/me/.env", isDir: false },
+      ],
+      selected: ["/home/me/.ssh", "/home/me/.env"],
+      connected: true,
+      showLocal: true,
+      t,
+      onOpenDir: vi.fn(),
+      onTransfer: vi.fn(),
+      onNewFolder: vi.fn(),
+      onRename: vi.fn(),
+      onSetHidden,
+      onCopyPath: vi.fn(),
+      onDelete: vi.fn(),
+      onRefresh: vi.fn(),
+    });
+    const unhideMulti = multiPaneUnhide.find((i) => i.id === "remote-unhide-multi");
+    expect(unhideMulti).toBeDefined();
+    if (unhideMulti && unhideMulti.type !== "separator") unhideMulti.onSelect?.();
+    expect(onSetHidden).toHaveBeenLastCalledWith(
+      [
+        { ...hiddenFile, name: ".ssh", path: "/home/me/.ssh" },
+        { ...hiddenFile, name: ".env", path: "/home/me/.env", isDir: false },
+      ],
+      false
+    );
+
+    const dotsOnlyRemote = buildPaneMenu({
+      kind: "remote",
+      cwd: "/home/me",
+      item: { name: "...", path: "/home/me/...", isDir: false, isSymlink: false, size: 0, isHidden: true },
+      selected: ["/home/me/..."],
+      connected: true,
+      showLocal: true,
+      t,
+      onOpenDir: vi.fn(),
+      onTransfer: vi.fn(),
+      onNewFolder: vi.fn(),
+      onRename: vi.fn(),
+      onSetHidden,
+      onCopyPath: vi.fn(),
+      onDelete: vi.fn(),
+      onRefresh: vi.fn(),
+    });
+    const dotsUnhide = dotsOnlyRemote.find((i) => i.id === "remote-unhide");
+    expect(dotsUnhide && dotsUnhide.type !== "separator" && dotsUnhide.disabled).toBe(true);
   });
 
   it("propagates custom openSettings, toggleSftpPanel, and closeTab shortcuts into SFTP menus", () => {

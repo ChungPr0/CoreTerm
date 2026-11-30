@@ -2,11 +2,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { SFTP_AUTH_BLOCKED_RE } from "@/shared/defaults";
 import { useAutoReconnect } from "@/shared/hooks/useAutoReconnect";
 import { useTabsStore } from "@/modules/workspace/hooks/useTabsStore";
+import { localFsApi, type DirectoryBrowser } from "@/modules/files";
 import { extractRawErrorMessage } from "@/shared/utils/formatError";
-import { localFsApi } from "../api/localFsApi";
 import { sftpApi } from "../api/sftpApi";
 import type { LocalDriveDto, SftpConnectionState, SftpTransferJobDto } from "../types";
-import type { DirectoryBrowser } from "./useDirectoryBrowser";
 
 interface UseSftpConnectionOptions {
   tabId: string;

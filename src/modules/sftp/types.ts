@@ -1,9 +1,12 @@
 import type {
   FileContentDto,
+  FileItem,
   FileWriteResultDto,
-  SftpConflictPolicy,
-  SftpConnectionState,
-} from "@/shared/types/ipc";
+  LocalDriveDto,
+  LocalFsEntryDto,
+  LocalListDirResultDto,
+} from "@/modules/files";
+import type { SftpConflictPolicy, SftpConnectionState } from "@/shared/types/ipc";
 
 export type SftpTransferStatus =
   | "QUEUED"
@@ -16,7 +19,11 @@ export type SftpTransferStatus =
 
 export type {
   FileContentDto,
+  FileItem,
   FileWriteResultDto,
+  LocalDriveDto,
+  LocalFsEntryDto,
+  LocalListDirResultDto,
   SftpConflictPolicy,
   SftpConnectionState,
 };
@@ -73,25 +80,6 @@ export interface SftpListDirResultDto {
   entries: SftpEntryDto[];
 }
 
-export interface LocalDriveDto {
-  name: string;
-  path: string;
-}
-
-export interface LocalFsEntryDto {
-  name: string;
-  path: string;
-  kind: "DIR" | "FILE" | "SYMLINK" | "OTHER";
-  size: number;
-  mtime_ms?: number | null;
-  is_readonly: boolean;
-}
-
-export interface LocalListDirResultDto {
-  path: string;
-  entries: LocalFsEntryDto[];
-}
-
 export interface SftpTransferJobDto {
   job_id: string;
   tab_id: string;
@@ -119,16 +107,4 @@ export interface SftpTransferConflictEventDto {
   dest_size: number;
   dest_mtime_ms?: number | null;
   can_resume: boolean;
-}
-
-export interface FileItem {
-  name: string;
-  path: string;
-  isDir: boolean;
-  isSymlink: boolean;
-  size: number;
-  mtimeMs?: number | null;
-  mode?: number | null;
-  perms?: string;
-  isReadonly?: boolean;
 }
