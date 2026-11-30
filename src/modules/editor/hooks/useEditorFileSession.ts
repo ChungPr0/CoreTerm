@@ -400,15 +400,21 @@ export function useEditorFileSession({
     }
   }, [alert, file.path, isRemote, onSaved, onUpdateDirty, t, tab.tabId, viewRef]);
 
+  const setLineEnding = useCallback(
+    (next: EditorLineEnding) => {
+      if (effectiveReadonly || loading || next === eol) return;
+      eolRef.current = next;
+      setEol(next);
+      const currentDoc = viewRef.current?.state.doc.toString() ?? savedDocRef.current;
+      const dirty = currentDoc !== savedDocRef.current || next !== savedEolRef.current;
+      onUpdateDirty(dirty);
+    },
+    [effectiveReadonly, eol, loading, onUpdateDirty, viewRef]
+  );
+
   const toggleEol = useCallback(() => {
-    if (effectiveReadonly || loading) return;
-    const next: EditorLineEnding = eol === "LF" ? "CRLF" : "LF";
-    eolRef.current = next;
-    setEol(next);
-    const currentDoc = viewRef.current?.state.doc.toString() ?? savedDocRef.current;
-    const dirty = currentDoc !== savedDocRef.current || next !== savedEolRef.current;
-    onUpdateDirty(dirty);
-  }, [effectiveReadonly, eol, loading, onUpdateDirty, viewRef]);
+    setLineEnding(eol === "LF" ? "CRLF" : "LF");
+  }, [eol, setLineEnding]);
 
   return {
     loading,
@@ -439,6 +445,7 @@ export function useEditorFileSession({
     manualReconnect,
     reconnectAndReload,
     handleSave,
+    setLineEnding,
     toggleEol,
   };
 }

@@ -1,8 +1,14 @@
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Check } from "lucide-react";
 import { useI18n } from "@/shared/i18n";
-import { Button } from "@/shared/ui";
+import { Button, PopoverMenu } from "@/shared/ui";
 import type { EditorCursorPos, EditorLineEnding } from "../types";
 import { getEditorLanguageById } from "../utils/editorLanguage";
+
+const EOL_OPTIONS: Array<{ value: EditorLineEnding; labelKey: "editor.eol_lf" | "editor.eol_crlf" }> = [
+  { value: "LF", labelKey: "editor.eol_lf" },
+  { value: "CRLF", labelKey: "editor.eol_crlf" },
+];
 
 interface EditorStatusBarProps {
   cursorPos: EditorCursorPos;
@@ -12,7 +18,7 @@ interface EditorStatusBarProps {
   effectiveReadonly: boolean;
   zoomPercent: number;
   eol: EditorLineEnding;
-  onToggleEol: () => void;
+  onSelectEol: (eol: EditorLineEnding) => void;
   onContextMenu?: (e: React.MouseEvent) => void;
 }
 
@@ -24,11 +30,19 @@ export const EditorStatusBar: React.FC<EditorStatusBarProps> = ({
   effectiveReadonly,
   zoomPercent,
   eol,
-  onToggleEol,
+  onSelectEol,
   onContextMenu,
 }) => {
   const { t } = useI18n();
   const activeLang = useMemo(() => getEditorLanguageById(langId), [langId]);
+  const [eolMenuOpen, setEolMenuOpen] = useState(false);
+  const eolBtnRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!editorReady || effectiveReadonly) {
+      setEolMenuOpen(false);
+    }
+  }, [editorReady, effectiveReadonly]);
 
   return (
     <div
@@ -76,17 +90,52 @@ export const EditorStatusBar: React.FC<EditorStatusBarProps> = ({
             {eol === "CRLF" ? t("editor.eol_crlf") : t("editor.eol_lf")}
           </span>
         ) : (
-          <Button
-            variant="ghost"
-            size="xs"
-            tabIndex={-1}
-            disabled={!editorReady}
-            onClick={onToggleEol}
-            title={t("editor.toggle_eol")}
-            className="h-5 w-[116px] shrink-0 justify-center px-1.5 font-normal text-slate-400 hover:text-slate-100"
-          >
-            {eol === "CRLF" ? t("editor.eol_crlf") : t("editor.eol_lf")}
-          </Button>
+          <div className="relative flex items-center">
+            <Button
+              ref={eolBtnRef}
+              variant="ghost"
+              size="xs"
+              tabIndex={-1}
+              disabled={!editorReady}
+              aria-haspopup="menu"
+              aria-expanded={eolMenuOpen}
+              onClick={() => setEolMenuOpen((prev) => !prev)}
+              title={t("editor.toggle_eol")}
+              className="h-5 w-[116px] shrink-0 justify-center px-1.5 font-normal text-slate-400 hover:text-slate-100"
+            >
+              {eol === "CRLF" ? t("editor.eol_crlf") : t("editor.eol_lf")}
+            </Button>
+            <PopoverMenu
+              portal
+              isOpen={eolMenuOpen}
+              onClose={() => setEolMenuOpen(false)}
+              anchorRef={eolBtnRef}
+              className="z-50 min-w-[144px] rounded-lg border border-[#30363d] bg-[#161b22] py-1 shadow-xl"
+            >
+              {EOL_OPTIONS.map((opt) => {
+                const selected = opt.value === eol;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    tabIndex={-1}
+                    onClick={() => {
+                      setEolMenuOpen(false);
+                      onSelectEol(opt.value);
+                    }}
+                    className={`flex w-full items-center justify-between gap-2 px-2.5 py-1 text-left text-[11px] ${
+                      selected
+                        ? "bg-[#1f6feb]/20 text-[#58a6ff]"
+                        : "text-[#c9d1d9] hover:bg-[#21262d]"
+                    }`}
+                  >
+                    <span>{t(opt.labelKey)}</span>
+                    {selected && <Check className="h-3 w-3 shrink-0" />}
+                  </button>
+                );
+              })}
+            </PopoverMenu>
+          </div>
         )}
 
         <div className="h-3 w-px shrink-0 bg-slate-800" />

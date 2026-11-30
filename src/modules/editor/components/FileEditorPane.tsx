@@ -667,7 +667,7 @@ export const FileEditorPane: React.FC<FileEditorPaneProps> = ({
         effectiveReadonly={session.effectiveReadonly}
         zoomPercent={zoomPercent}
         eol={session.eol}
-        onToggleEol={session.toggleEol}
+        onSelectEol={session.setLineEnding}
         onContextMenu={handleStatusBarContextMenu}
       />
 

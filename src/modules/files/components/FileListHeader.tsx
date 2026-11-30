@@ -186,6 +186,7 @@ export const FileListHeader: React.FC<FileListHeaderProps> = ({
           {onBack && (
             <IconButton
               disabled={!canGoBack}
+              onMouseDown={(e) => e.preventDefault()}
               onClick={onBack}
               title={t("files.go_back")}
               size="sm"
@@ -195,6 +196,7 @@ export const FileListHeader: React.FC<FileListHeaderProps> = ({
           {onForward && (
             <IconButton
               disabled={!canGoForward}
+              onMouseDown={(e) => e.preventDefault()}
               onClick={onForward}
               title={t("files.go_forward")}
               size="sm"
@@ -236,7 +238,6 @@ export const FileListHeader: React.FC<FileListHeaderProps> = ({
           {onToggleHiddenFiles && (
             <IconButton
               active={showHiddenFiles}
-              tone={showHiddenFiles ? "sky" : "default"}
               onClick={onToggleHiddenFiles}
               title={
                 showHiddenFiles
