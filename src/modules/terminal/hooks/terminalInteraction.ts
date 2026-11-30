@@ -233,6 +233,42 @@ function isCtrlActivation(event: MouseEvent): boolean {
   return (event.ctrlKey || event.metaKey) && !event.altKey;
 }
 
+function readLogicalLineAt(buffer: Terminal["buffer"]["active"], targetIdx: number) {
+  const targetLine = buffer.getLine(targetIdx);
+  if (!targetLine) return null;
+
+  let startIdx = targetIdx;
+  while (
+    startIdx > 0 &&
+    targetIdx - startIdx < MAX_WRAPPED_SCAN_LINES &&
+    buffer.getLine(startIdx)?.isWrapped
+  ) {
+    startIdx--;
+  }
+
+  let endIdx = targetIdx;
+  while (
+    endIdx + 1 < buffer.length &&
+    endIdx - targetIdx < MAX_WRAPPED_SCAN_LINES &&
+    buffer.getLine(endIdx + 1)?.isWrapped
+  ) {
+    endIdx++;
+  }
+
+  const segments: Array<{ lineIdx: number; text: string; startOffset: number }> = [];
+  let combined = "";
+  for (let i = startIdx; i <= endIdx; i++) {
+    const line = buffer.getLine(i);
+    if (!line) break;
+    const isLast = i === endIdx;
+    const segText = line.translateToString(isLast);
+    segments.push({ lineIdx: i, text: segText, startOffset: combined.length });
+    combined += segText;
+  }
+
+  return { startIdx, segments, combined };
+}
+
 /** Creates an xterm.js ILinkProvider supporting wrapped lines and Ctrl+Click activation. */
 export function createTerminalUrlLinkProvider(
   term: Terminal,
@@ -244,43 +280,13 @@ export function createTerminalUrlLinkProvider(
   return {
     provideLinks(bufferLineNumber: number, callback: (links: ILink[] | undefined) => void) {
       const buffer = term.buffer.active;
-      const targetIdx = bufferLineNumber - 1;
-      const targetLine = buffer.getLine(targetIdx);
-      if (!targetLine) {
+      const logical = readLogicalLineAt(buffer, bufferLineNumber - 1);
+      if (!logical) {
         callback(undefined);
         return;
       }
 
-      let startIdx = targetIdx;
-      while (
-        startIdx > 0 &&
-        targetIdx - startIdx < MAX_WRAPPED_SCAN_LINES &&
-        buffer.getLine(startIdx)?.isWrapped
-      ) {
-        startIdx--;
-      }
-
-      let endIdx = targetIdx;
-      while (
-        endIdx + 1 < buffer.length &&
-        endIdx - targetIdx < MAX_WRAPPED_SCAN_LINES &&
-        buffer.getLine(endIdx + 1)?.isWrapped
-      ) {
-        endIdx++;
-      }
-
-      const segments: Array<{ lineIdx: number; text: string; startOffset: number }> = [];
-      let combined = "";
-      for (let i = startIdx; i <= endIdx; i++) {
-        const line = buffer.getLine(i);
-        if (!line) break;
-        const isLast = i === endIdx;
-        const segText = line.translateToString(isLast);
-        segments.push({ lineIdx: i, text: segText, startOffset: combined.length });
-        combined += segText;
-      }
-
-      const detected = extractHttpUrlsFromText(combined);
+      const detected = extractHttpUrlsFromText(logical.combined);
       if (detected.length === 0) {
         callback(undefined);
         return;
@@ -288,8 +294,8 @@ export function createTerminalUrlLinkProvider(
 
       const mapOffsetToPos = (offset: number, inclusiveEnd: boolean) => {
         const targetOffset = inclusiveEnd ? Math.max(0, offset - 1) : offset;
-        for (let s = segments.length - 1; s >= 0; s--) {
-          const seg = segments[s];
+        for (let s = logical.segments.length - 1; s >= 0; s--) {
+          const seg = logical.segments[s];
           if (targetOffset >= seg.startOffset) {
             const col0 = targetOffset - seg.startOffset;
             return {
@@ -298,7 +304,7 @@ export function createTerminalUrlLinkProvider(
             };
           }
         }
-        return { x: 1, y: startIdx + 1 };
+        return { x: 1, y: logical.startIdx + 1 };
       };
 
       const links: ILink[] = [];
@@ -319,9 +325,16 @@ export function createTerminalUrlLinkProvider(
           activate: (event, urlText) => {
             if (!isCtrlActivation(event)) return;
             const safeUrl = normalizeSafeHttpUrl(urlText);
-            if (safeUrl) {
-              opts.onOpenUrl(safeUrl);
+            if (!safeUrl) return;
+            const currentLogical = readLogicalLineAt(term.buffer.active, startPos.y - 1);
+            const stillExists =
+              currentLogical !== null &&
+              extractHttpUrlsFromText(currentLogical.combined).some((d) => d.url === safeUrl);
+            if (!stillExists) {
+              opts.onHoverChange?.(null);
+              return;
             }
+            opts.onOpenUrl(safeUrl);
           },
           hover: (_event, urlText) => {
             const safeUrl = normalizeSafeHttpUrl(urlText);

@@ -1,5 +1,5 @@
 import type { Extension } from "@codemirror/state";
-import { StreamLanguage } from "@codemirror/language";
+import { StreamLanguage, type StreamParser } from "@codemirror/language";
 
 export {
   convertLineEnding,
@@ -12,6 +12,18 @@ export interface EditorLanguageSpec {
   id: string;
   label: string;
   loadExtension: () => Promise<Extension | null>;
+}
+
+function legacySpec(
+  id: string,
+  label: string,
+  loadParser: () => Promise<StreamParser<unknown>>
+): EditorLanguageSpec {
+  return {
+    id,
+    label,
+    loadExtension: async () => StreamLanguage.define(await loadParser()),
+  };
 }
 
 const PLAIN_SPEC: EditorLanguageSpec = {
@@ -168,6 +180,20 @@ export const EDITOR_LANGUAGES: EditorLanguageSpec[] = [
       return StreamLanguage.define(lua);
     },
   },
+  legacySpec("java", "Java", async () => (await import("@codemirror/legacy-modes/mode/clike")).java),
+  legacySpec("c", "C", async () => (await import("@codemirror/legacy-modes/mode/clike")).c),
+  legacySpec("cpp", "C++", async () => (await import("@codemirror/legacy-modes/mode/clike")).cpp),
+  legacySpec("csharp", "C#", async () => (await import("@codemirror/legacy-modes/mode/clike")).csharp),
+  legacySpec("kotlin", "Kotlin", async () => (await import("@codemirror/legacy-modes/mode/clike")).kotlin),
+  legacySpec("scala", "Scala", async () => (await import("@codemirror/legacy-modes/mode/clike")).scala),
+  legacySpec("dart", "Dart", async () => (await import("@codemirror/legacy-modes/mode/clike")).dart),
+  legacySpec("swift", "Swift", async () => (await import("@codemirror/legacy-modes/mode/swift")).swift),
+  legacySpec("groovy", "Groovy", async () => (await import("@codemirror/legacy-modes/mode/groovy")).groovy),
+  legacySpec("perl", "Perl", async () => (await import("@codemirror/legacy-modes/mode/perl")).perl),
+  legacySpec("r", "R", async () => (await import("@codemirror/legacy-modes/mode/r")).r),
+  legacySpec("cmake", "CMake", async () => (await import("@codemirror/legacy-modes/mode/cmake")).cmake),
+  legacySpec("protobuf", "Protobuf", async () => (await import("@codemirror/legacy-modes/mode/protobuf")).protobuf),
+  legacySpec("diff", "Diff / Patch", async () => (await import("@codemirror/legacy-modes/mode/diff")).diff),
 ];
 
 const LANG_BY_ID = new Map<string, EditorLanguageSpec>(
@@ -199,8 +225,14 @@ export function detectEditorLanguage(fileName: string): EditorLanguageSpec {
   ) {
     return getEditorLanguageById("shell");
   }
-  if (base === ".env" || base.startsWith(".env.")) {
+  if (base === ".env" || base.startsWith(".env.") || base === ".gitignore" || base === ".gitattributes" || base === ".editorconfig") {
     return getEditorLanguageById("properties");
+  }
+  if (base === "cmakelists.txt") {
+    return getEditorLanguageById("cmake");
+  }
+  if (base === "jenkinsfile") {
+    return getEditorLanguageById("groovy");
   }
 
   const dotIdx = base.lastIndexOf(".");
@@ -235,10 +267,12 @@ export function detectEditorLanguage(fileName: string): EditorLanguageSpec {
       return getEditorLanguageById("html");
     case "css":
     case "scss":
+    case "less":
       return getEditorLanguageById("css");
     case "xml":
     case "svg":
     case "plist":
+    case "csproj":
       return getEditorLanguageById("xml");
     case "md":
     case "markdown":
@@ -247,6 +281,7 @@ export function detectEditorLanguage(fileName: string): EditorLanguageSpec {
     case "bash":
     case "zsh":
     case "ksh":
+    case "fish":
       return getEditorLanguageById("shell");
     case "ps1":
     case "psm1":
@@ -268,10 +303,50 @@ export function detectEditorLanguage(fileName: string): EditorLanguageSpec {
       return getEditorLanguageById("go");
     case "rs":
       return getEditorLanguageById("rust");
+    case "ruby":
     case "rb":
       return getEditorLanguageById("ruby");
     case "lua":
       return getEditorLanguageById("lua");
+    case "java":
+      return getEditorLanguageById("java");
+    case "c":
+    case "h":
+      return getEditorLanguageById("c");
+    case "cpp":
+    case "cc":
+    case "cxx":
+    case "hpp":
+    case "hh":
+    case "hxx":
+      return getEditorLanguageById("cpp");
+    case "cs":
+      return getEditorLanguageById("csharp");
+    case "kt":
+    case "kts":
+      return getEditorLanguageById("kotlin");
+    case "scala":
+    case "sc":
+      return getEditorLanguageById("scala");
+    case "dart":
+      return getEditorLanguageById("dart");
+    case "swift":
+      return getEditorLanguageById("swift");
+    case "groovy":
+    case "gradle":
+      return getEditorLanguageById("groovy");
+    case "pl":
+    case "pm":
+      return getEditorLanguageById("perl");
+    case "r":
+      return getEditorLanguageById("r");
+    case "cmake":
+      return getEditorLanguageById("cmake");
+    case "proto":
+      return getEditorLanguageById("protobuf");
+    case "diff":
+    case "patch":
+      return getEditorLanguageById("diff");
     default:
       return PLAIN_SPEC;
   }

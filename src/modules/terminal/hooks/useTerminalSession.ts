@@ -511,19 +511,34 @@ export function useTerminalSession({
       return;
     }
     let disposed = false;
-    const disposable = term.registerLinkProvider(
-      createTerminalUrlLinkProvider(term, {
-        onOpenUrl: (url) => {
-          windowApi.windowOpenUrl(url).catch(() => {});
-        },
-        onHoverChange: (url) => {
-          if (!disposed) setHoveredUrl(url);
-        },
-      })
-    );
+    let currentHoveredUrl: string | null = null;
+    const registerProvider = () =>
+      term.registerLinkProvider(
+        createTerminalUrlLinkProvider(term, {
+          onOpenUrl: (url) => {
+            windowApi.windowOpenUrl(url).catch(() => {});
+          },
+          onHoverChange: (url) => {
+            if (disposed) return;
+            currentHoveredUrl = url;
+            setHoveredUrl(url);
+          },
+        })
+      );
+    let disposable = registerProvider();
+    // xterm's Linkifier caches the hovered link/underline across buffer edits; re-register when a hovered line's buffer updates.
+    const writeDisposable = term.onWriteParsed(() => {
+      if (disposed || !currentHoveredUrl) return;
+      currentHoveredUrl = null;
+      setHoveredUrl(null);
+      disposable.dispose();
+      disposable = registerProvider();
+    });
     return () => {
       disposed = true;
+      currentHoveredUrl = null;
       setHoveredUrl(null);
+      writeDisposable.dispose();
       disposable.dispose();
     };
   }, [terminalDetectUrls, tab.tabId, tab.hostId]);

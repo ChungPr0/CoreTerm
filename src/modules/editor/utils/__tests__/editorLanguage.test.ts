@@ -21,6 +21,12 @@ describe("editorLanguage utils", () => {
     expect(detectEditorLanguage("init.sql").id).toBe("sql");
     expect(detectEditorLanguage("coreterm.service").id).toBe("properties");
     expect(detectEditorLanguage("README.md").id).toBe("markdown");
+    expect(detectEditorLanguage("Main.java").id).toBe("java");
+    expect(detectEditorLanguage("main.cpp").id).toBe("cpp");
+    expect(detectEditorLanguage("Program.cs").id).toBe("csharp");
+    expect(detectEditorLanguage("App.kt").id).toBe("kotlin");
+    expect(detectEditorLanguage("CMakeLists.txt").id).toBe("cmake");
+    expect(detectEditorLanguage("schema.proto").id).toBe("protobuf");
     expect(detectEditorLanguage("notes").id).toBe("plain");
   });
 

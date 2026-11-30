@@ -232,6 +232,13 @@ describe("terminalInteraction", () => {
       expect(onHoverChange).toHaveBeenCalledWith(link.text);
       link.leave?.({} as MouseEvent, link.text);
       expect(onHoverChange).toHaveBeenCalledWith(null);
+
+      // Deleted URL in buffer must not activate from stale cached link
+      lines[0].text = "open ";
+      lines[1].text = "";
+      onOpenUrl.mockClear();
+      link.activate({ ctrlKey: true, metaKey: false, altKey: false } as MouseEvent, link.text);
+      expect(onOpenUrl).not.toHaveBeenCalled();
     });
 
     it("gates OSC 8 links behind enabled flag and Ctrl+Click", () => {
