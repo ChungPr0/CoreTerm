@@ -237,7 +237,7 @@ describe("useSettingsStore", () => {
     expect(hydrated.terminalFontSize).toBe(DEFAULT_SETTINGS.terminalFontSize);
     expect(hydrated.sshDefaultPort).toBe(22);
     expect(hydrated.sftpShowHiddenFiles).toBe(true);
-    expect(hydrated.editorTabSize).toBe(2);
+    expect(hydrated.editorTabSize).toBe(4);
 
     // Sanitizes invalid bounds across all new categories
     const clamped = sanitizeSettings({
@@ -284,7 +284,7 @@ describe("useSettingsStore", () => {
     expect(clamped.sshDefaultKeepAlive).toBe(60);
     expect(clamped.sshDefaultReconnectIntervalSec).toBe(60);
     expect(clamped.editorFontSize).toBe(10);
-    expect(clamped.editorTabSize).toBe(2);
+    expect(clamped.editorTabSize).toBe(4);
     expect(clamped.closeLastTabBehavior).toBe("exit");
     expect(clamped.updateMode).toBe("auto");
     expect(clamped.defaultImeMode).toBe("default");

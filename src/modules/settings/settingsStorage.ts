@@ -228,7 +228,7 @@ function parseSftpDoubleClick(value: unknown): SftpDoubleClickAction {
 
 function parseEditorTabSize(value: unknown): EditorTabSize {
   const n = Number(value);
-  return n === 4 || n === 8 ? n : 2;
+  return n === 2 || n === 8 ? n : EDITOR_TAB_SIZE_DEFAULT;
 }
 
 function parseBool(value: unknown, fallback: boolean): boolean {

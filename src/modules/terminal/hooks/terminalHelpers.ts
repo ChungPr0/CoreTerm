@@ -231,6 +231,7 @@ export async function loadWebgl(
 export interface TerminalShortcutCallbacks {
   getKeybindings?: () => KeybindingOverrides | undefined;
   onPasteShortcut?: () => void;
+  onClearShortcut?: () => void;
   onZoomIn?: () => void;
   onZoomOut?: () => void;
   onResetZoom?: () => void;
@@ -290,6 +291,8 @@ export function bindTerminalShortcuts(
           }
         } else if (chord === selectAllChord) {
           term.selectAll();
+        } else if (callbacks?.onClearShortcut) {
+          callbacks.onClearShortcut();
         } else {
           term.clear();
         }

@@ -211,6 +211,25 @@ export function useTerminalSession({
     });
   }, []);
 
+  const clearTerminal = useCallback(() => {
+    const term = terminalRef.current;
+    if (!term) return;
+    term.clear();
+    // Send Ctrl+L so ConPTY/remote PTY also clears its screen buffer instead of repainting on resize.
+    const shell = tabMetaRef.current.shellProfile;
+    const isCmd =
+      shell?.id === "cmd" ||
+      shell?.kind === "cmd" ||
+      /(?:^|[\\/])cmd(?:\.exe)?$/i.test(shell?.executable ?? "");
+    if (connectedRef.current && !isCmd) {
+      sessionApi.sessionWriteStdin(tab.tabId, [0x0c]).catch(() => {});
+    }
+    term.focus();
+  }, [tab.tabId]);
+
+  const clearTerminalRef = useRef(clearTerminal);
+  clearTerminalRef.current = clearTerminal;
+
   isActiveRef.current = isActive;
   suppressAutoFocusRef.current = suppressAutoFocus;
   launchDimsRef.current = { cols: launchCols, rows: launchRows };
@@ -304,6 +323,9 @@ export function useTerminalSession({
           void readText().then((txt) => {
             if (!isCancelled() && txt) requestPasteTextRef.current(txt);
           });
+        },
+        onClearShortcut: () => {
+          clearTerminalRef.current();
         },
         onZoomIn: () => {
           setZoomFontSize((prev) => clampTermFontSize(prev + 1));
@@ -683,15 +705,12 @@ export function useTerminalSession({
         term?.selectAll();
         term?.focus();
       },
-      clear: () => {
-        term?.clear();
-        term?.focus();
-      },
+      clear: clearTerminal,
       focus: () => {
         term?.focus();
       },
     };
-  }, []);
+  }, [clearTerminal]);
 
   return {
     containerRef,

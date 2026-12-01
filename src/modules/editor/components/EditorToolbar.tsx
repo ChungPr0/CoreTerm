@@ -10,6 +10,7 @@ import {
   Search,
   WrapText,
 } from "lucide-react";
+import { useWindowMouseDrag } from "@/shared/hooks/useWindowMouseDrag";
 import { useI18n } from "@/shared/i18n";
 import { IconButton } from "@/shared/ui";
 import { splitLocalCrumbs, splitRemoteCrumbs } from "@/shared/utils/path";
@@ -69,6 +70,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
 }) => {
   const { t } = useI18n();
   const crumbsRef = useRef<HTMLDivElement>(null);
+  const startDrag = useWindowMouseDrag();
 
   const crumbs = useMemo(
     () => (isRemote ? splitRemoteCrumbs(path) : splitLocalCrumbs(path)),
@@ -135,7 +137,27 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
           ref={crumbsRef}
           data-tooltip={path}
           data-tooltip-placement="bottom"
-          className="no-scrollbar flex h-6 min-w-0 flex-1 cursor-default items-center gap-0.5 overflow-x-auto rounded border border-[#21262d] bg-[#0d1117] px-2 font-mono text-[11px] text-[#c9d1d9]"
+          onWheel={(e) => {
+            const el = crumbsRef.current;
+            if (!el) return;
+            if (e.deltaY !== 0 && Math.abs(e.deltaY) >= Math.abs(e.deltaX)) {
+              el.scrollLeft += e.deltaY;
+            }
+          }}
+          onMouseDown={(e) => {
+            if (e.button !== 0 || !crumbsRef.current) return;
+            const el = crumbsRef.current;
+            const startX = e.clientX;
+            const startScrollLeft = el.scrollLeft;
+            startDrag({
+              cursor: "grabbing",
+              onMove: (ev) => {
+                el.scrollLeft = startScrollLeft - (ev.clientX - startX);
+              },
+            });
+          }}
+          onDoubleClick={onCopyPath}
+          className="no-scrollbar flex h-6 min-w-0 flex-1 cursor-pointer active:cursor-grabbing items-center gap-0.5 overflow-x-auto rounded border border-[#21262d] bg-[#0d1117] px-2 font-mono text-[11px] text-[#c9d1d9]"
         >
           {crumbs.map((c, idx) => (
             <React.Fragment key={c.path}>

@@ -282,12 +282,13 @@ describe("terminalHelpers", () => {
     } as unknown as Terminal;
 
     const onPasteShortcut = vi.fn();
+    const onClearShortcut = vi.fn();
     const onResetZoom = vi.fn();
     bindTerminalShortcuts(
       term,
       () => false,
       () => false,
-      { onPasteShortcut, onResetZoom }
+      { onPasteShortcut, onClearShortcut, onResetZoom }
     );
 
     const makeKey = (overrides: Partial<KeyboardEvent>) =>
@@ -306,6 +307,10 @@ describe("terminalHelpers", () => {
 
     expect(keyHandler!(makeKey({ key: "v", ctrlKey: true, shiftKey: true }))).toBe(false);
     expect(onPasteShortcut).toHaveBeenCalledTimes(1);
+
+    expect(keyHandler!(makeKey({ key: "L", ctrlKey: true, shiftKey: true }))).toBe(false);
+    expect(onClearShortcut).toHaveBeenCalledTimes(1);
+    expect(term.clear).not.toHaveBeenCalled();
 
     expect(keyHandler!(makeKey({ key: "0", ctrlKey: true, shiftKey: false }))).toBe(false);
     expect(onResetZoom).toHaveBeenCalledTimes(1);
