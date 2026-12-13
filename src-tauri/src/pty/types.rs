@@ -278,6 +278,51 @@ impl PtySession {
         }
     }
 
+    pub(super) fn clear_buffer(&self, cols: u16, rows: u16) -> CoreResult<()> {
+        if cols == 0 || rows == 0 {
+            return Ok(());
+        }
+        let c = cols.max(MIN_PTY_COLS);
+        let r = rows.max(MIN_PTY_ROWS);
+        match &self.backend {
+            PtyBackend::Direct { master, .. } => {
+                let guard = master
+                    .lock()
+                    .map_err(|e| CoreError::Internal(format!("PTY master mutex poisoned: {e}")))?;
+                let Some(ref m) = *guard else {
+                    return Ok(());
+                };
+                // Collapsing ConPTY to 1 row and restoring flushes conhost's virtual screen buffer while keeping the active prompt row.
+                m.resize(PtySize {
+                    rows: 1,
+                    cols: c,
+                    pixel_width: 0,
+                    pixel_height: 0,
+                })
+                .map_err(|e| CoreError::Pty(format!("Failed to clear ConPTY buffer: {e}")))?;
+                m.resize(PtySize {
+                    rows: r,
+                    cols: c,
+                    pixel_width: 0,
+                    pixel_height: 0,
+                })
+                .map_err(|e| CoreError::Pty(format!("Failed to restore ConPTY size: {e}")))?;
+                Ok(())
+            }
+            #[cfg(windows)]
+            PtyBackend::Elevated { pipe_writer, .. } => {
+                let mut w = pipe_writer
+                    .lock()
+                    .map_err(|e| CoreError::Internal(format!("Elevated pipe mutex poisoned: {e}")))?;
+                let mut payload = [0u8; 4];
+                payload[0..2].copy_from_slice(&c.to_le_bytes());
+                payload[2..4].copy_from_slice(&r.to_le_bytes());
+                elevated_pty::write_frame(&mut *w, elevated_pty::FRAME_CLEAR, &payload)?;
+                Ok(())
+            }
+        }
+    }
+
     pub(super) fn close_pty_handles(&self) {
         if let PtyBackend::Direct { master, writer, .. } = &self.backend {
             if let Ok(mut w) = writer.lock() {

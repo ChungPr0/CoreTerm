@@ -237,6 +237,8 @@ export interface TerminalShortcutCallbacks {
   onResetZoom?: () => void;
 }
 
+const SHIFT_KEYUP_CTRL_V_GUARD_MS = 300;
+
 /** Handles terminal-scoped shortcuts and zoom controls without leaking to PTY or WebView2. */
 export function bindTerminalShortcuts(
   term: Terminal,
@@ -244,7 +246,13 @@ export function bindTerminalShortcuts(
   isBlocked?: () => boolean,
   callbacks?: TerminalShortcutCallbacks
 ): void {
+  let lastShiftUpAt = -Infinity;
+
   term.attachCustomKeyEventHandler((e) => {
+    if (e.type === "keyup") {
+      if (e.key === "Shift") lastShiftUpAt = performance.now();
+      return true;
+    }
     if (e.type !== "keydown") return true;
     const targetEl = e.target as HTMLElement | null;
     if (targetEl?.closest?.("[data-shortcut-recorder='true']")) {
@@ -268,6 +276,17 @@ export function bindTerminalShortcuts(
     const pasteChord = getShortcutChord("termPaste", kb);
     const selectAllChord = getShortcutChord("termSelectAll", kb);
     const clearChord = getShortcutChord("termClear", kb);
+
+    // If Shift was released milliseconds before V during a Ctrl+Shift+V attempt, swallow Ctrl+V instead of sending \x16 (Bash quoted-insert -> literal ^[[200~...~).
+    if (
+      chord === "Ctrl+V" &&
+      pasteChord === "Ctrl+Shift+V" &&
+      performance.now() - lastShiftUpAt <= SHIFT_KEYUP_CTRL_V_GUARD_MS
+    ) {
+      e.preventDefault();
+      e.stopPropagation();
+      return false;
+    }
 
     if (
       chord === copyChord ||

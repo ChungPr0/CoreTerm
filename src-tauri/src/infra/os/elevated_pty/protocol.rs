@@ -6,6 +6,7 @@ pub const FRAME_EXIT: u8 = 3;
 pub const FRAME_ERROR: u8 = 4;
 pub const FRAME_CLOSE: u8 = 5;
 pub const FRAME_HANDSHAKE: u8 = 6;
+pub const FRAME_CLEAR: u8 = 7;
 
 const MAX_FRAME_LEN: usize = 16 * 1024 * 1024;
 
@@ -62,6 +63,7 @@ mod tests {
         let mut buf = Vec::new();
         write_frame(&mut buf, FRAME_DATA, b"hello admin pty").unwrap();
         write_frame(&mut buf, FRAME_RESIZE, &[120, 0, 30, 0]).unwrap();
+        write_frame(&mut buf, FRAME_CLEAR, &[120, 0, 30, 0]).unwrap();
         write_frame(&mut buf, FRAME_CLOSE, &[]).unwrap();
 
         let mut cursor = Cursor::new(buf);
@@ -72,6 +74,10 @@ mod tests {
         assert_eq!(
             read_frame(&mut cursor).unwrap(),
             Some((FRAME_RESIZE, vec![120, 0, 30, 0]))
+        );
+        assert_eq!(
+            read_frame(&mut cursor).unwrap(),
+            Some((FRAME_CLEAR, vec![120, 0, 30, 0]))
         );
         assert_eq!(read_frame(&mut cursor).unwrap(), Some((FRAME_CLOSE, vec![])));
         assert_eq!(read_frame(&mut cursor).unwrap(), None);

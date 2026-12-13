@@ -96,6 +96,14 @@ export const sessionApi = {
     });
   },
 
+  sessionClearPty(tabId: string, cols: number, rows: number): Promise<void> {
+    return invoke<void>("session_clear_pty", {
+      tab_id: tabId,
+      cols,
+      rows,
+    });
+  },
+
   sessionSubmitSecret(
     tabId: string,
     secret: string,

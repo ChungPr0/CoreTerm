@@ -194,4 +194,75 @@ mod tests {
         assert!(output.contains("timed-out-sim"), "output was: {output:?}");
         assert_eq!(spawned.session.wait_exit_code(), Some(255));
     }
+
+    #[cfg(windows)]
+    #[test]
+    fn clear_buffer_flushes_conpty_history_across_subsequent_resizes() {
+        use std::io::Write;
+
+        let supervisor = JobObjectSupervisor::new().unwrap();
+        let profile = ShellProfile {
+            id: "cmd".to_string(),
+            kind: "cmd".to_string(),
+            name: "CMD".to_string(),
+            executable: "cmd.exe".to_string(),
+            args: Vec::new(),
+        };
+        let spawned = spawn_pty(
+            PtySpawnConfig {
+                profile: &profile,
+                tab_id: "test-clear",
+                host_id: "local",
+                ssh_key_id: None,
+                is_admin: false,
+                cols: 80,
+                rows: 24,
+                cwd: None,
+                extra_env: &[],
+                askpass_bridge: None,
+            },
+            &supervisor,
+        )
+        .unwrap();
+
+        let buf = Arc::new(Mutex::new(Vec::<u8>::new()));
+        let buf_clone = Arc::clone(&buf);
+        let mut reader = spawned.reader;
+        std::thread::spawn(move || {
+            let mut chunk = [0u8; 4096];
+            while let Ok(n) = reader.read(&mut chunk) {
+                if n == 0 {
+                    break;
+                }
+                if let Ok(mut g) = buf_clone.lock() {
+                    g.extend_from_slice(&chunk[..n]);
+                }
+            }
+        });
+
+        std::thread::sleep(Duration::from_millis(500));
+        spawned
+            .session
+            .write_bytes(b"echo STALE_BEFORE_CLEAR\r\n")
+            .unwrap();
+        std::thread::sleep(Duration::from_millis(400));
+        assert!(
+            String::from_utf8_lossy(&buf.lock().unwrap()).contains("STALE_BEFORE_CLEAR")
+        );
+
+        spawned.session.clear_buffer(80, 24).unwrap();
+        std::thread::sleep(Duration::from_millis(300));
+        buf.lock().unwrap().clear();
+
+        spawned.session.resize(50, 24).unwrap();
+        std::thread::sleep(Duration::from_millis(400));
+        let after_resize = String::from_utf8_lossy(&buf.lock().unwrap()).into_owned();
+        assert!(
+            !after_resize.contains("STALE_BEFORE_CLEAR"),
+            "ConPTY repainted cleared output on resize: {after_resize:?}"
+        );
+
+        spawned.session.terminate();
+        let _ = std::io::stdout().flush();
+    }
 }

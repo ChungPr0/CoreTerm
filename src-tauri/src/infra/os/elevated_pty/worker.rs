@@ -18,8 +18,8 @@ mod win_worker {
         is_valid_coreterm_pipe_base, open_client_pipe, verify_pipe_server_pid, OwnedHandle,
     };
     use crate::infra::os::elevated_pty::protocol::{
-        read_frame, write_frame, FRAME_CLOSE, FRAME_DATA, FRAME_ERROR, FRAME_EXIT, FRAME_HANDSHAKE,
-        FRAME_RESIZE,
+        read_frame, write_frame, FRAME_CLEAR, FRAME_CLOSE, FRAME_DATA, FRAME_ERROR, FRAME_EXIT,
+        FRAME_HANDSHAKE, FRAME_RESIZE,
     };
     use crate::infra::os::is_process_elevated;
     use crate::infra::os::job_object::JobObjectSupervisor;
@@ -266,6 +266,26 @@ mod win_worker {
                                     pixel_height: 0,
                                 });
                             }
+                        }
+                    }
+                }
+                Ok(Some((FRAME_CLEAR, payload))) if payload.len() == 4 => {
+                    let c = u16::from_le_bytes([payload[0], payload[1]]).max(MIN_PTY_COLS);
+                    let r = u16::from_le_bytes([payload[2], payload[3]]).max(MIN_PTY_ROWS);
+                    if let Ok(guard) = handles_ctrl.lock() {
+                        if let Some(ref m) = guard.master {
+                            let _ = m.resize(PtySize {
+                                rows: 1,
+                                cols: c,
+                                pixel_width: 0,
+                                pixel_height: 0,
+                            });
+                            let _ = m.resize(PtySize {
+                                rows: r,
+                                cols: c,
+                                pixel_width: 0,
+                                pixel_height: 0,
+                            });
                         }
                     }
                 }

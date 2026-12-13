@@ -314,5 +314,11 @@ describe("terminalHelpers", () => {
 
     expect(keyHandler!(makeKey({ key: "0", ctrlKey: true, shiftKey: false }))).toBe(false);
     expect(onResetZoom).toHaveBeenCalledTimes(1);
+
+    // If Shift is released right before V hits during Ctrl+Shift+V, swallow the slipped Ctrl+V so \x16 does not leak.
+    expect(keyHandler!(makeKey({ type: "keyup", key: "Shift", ctrlKey: true, shiftKey: false }))).toBe(
+      true
+    );
+    expect(keyHandler!(makeKey({ key: "v", ctrlKey: true, shiftKey: false }))).toBe(false);
   });
 });

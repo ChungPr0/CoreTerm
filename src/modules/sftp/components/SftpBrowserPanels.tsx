@@ -16,6 +16,8 @@ import type { NamePromptState } from "./SftpOverlays";
 
 interface SftpBrowserPanelsProps {
   mode: "split" | "full";
+  isActive?: boolean;
+  hasModal?: boolean;
   containerRef: React.RefObject<HTMLDivElement>;
   remoteDropRef: React.RefObject<HTMLDivElement>;
   activePaneRef: React.MutableRefObject<"local" | "remote">;
@@ -54,6 +56,8 @@ interface SftpBrowserPanelsProps {
 
 export const SftpBrowserPanels: React.FC<SftpBrowserPanelsProps> = ({
   mode,
+  isActive = true,
+  hasModal = false,
   containerRef,
   remoteDropRef,
   activePaneRef,
@@ -284,6 +288,7 @@ export const SftpBrowserPanels: React.FC<SftpBrowserPanelsProps> = ({
       <div ref={remoteDropRef} className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         <FileList
           {...sharedProps("remote", remote)}
+          autoFocusList={mode === "full" && isActive && !hasModal}
           onRefresh={refreshRemote}
           title={t("sftp.remote_pane")}
           drives={remoteDrives}

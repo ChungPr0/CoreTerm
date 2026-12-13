@@ -174,6 +174,9 @@ export function useTerminalSession({
   const webglEnabledRef = useRef(terminalWebglRenderer);
   webglEnabledRef.current = terminalWebglRenderer;
 
+  const lastShortcutPasteAtRef = useRef(-Infinity);
+  const lastCtrlVStdinAtRef = useRef(-Infinity);
+
   const requestPasteText = useCallback((rawText: string) => {
     const term = terminalRef.current;
     if (!term || !rawText) return;
@@ -186,9 +189,17 @@ export function useTerminalSession({
       setPendingPaste(plan);
       return;
     }
+    // If Ctrl+V (\x16 quoted-insert) just went to stdin right before paste, cancel it with Ctrl+G (\x07) so Readline will not echo literal ^[[200~...~.
+    const cancelQuotedInsert =
+      Boolean(term.modes?.bracketedPasteMode) &&
+      performance.now() - lastCtrlVStdinAtRef.current <= 2000;
+    if (cancelQuotedInsert) {
+      lastCtrlVStdinAtRef.current = -Infinity;
+      sessionApi.sessionWriteStdin(tab.tabId, [0x07]).catch(() => {});
+    }
     term.paste(plan.text);
     term.focus();
-  }, []);
+  }, [tab.tabId]);
 
   const requestPasteTextRef = useRef(requestPasteText);
   requestPasteTextRef.current = requestPasteText;
@@ -197,12 +208,19 @@ export function useTerminalSession({
     setPendingPaste((current) => {
       const term = terminalRef.current;
       if (current && term) {
+        if (
+          Boolean(term.modes?.bracketedPasteMode) &&
+          performance.now() - lastCtrlVStdinAtRef.current <= 2000
+        ) {
+          lastCtrlVStdinAtRef.current = -Infinity;
+          sessionApi.sessionWriteStdin(tab.tabId, [0x07]).catch(() => {});
+        }
         term.paste(current.text);
         window.requestAnimationFrame(() => term.focus());
       }
       return null;
     });
-  }, []);
+  }, [tab.tabId]);
 
   const cancelPendingPaste = useCallback(() => {
     setPendingPaste(null);
@@ -215,14 +233,11 @@ export function useTerminalSession({
     const term = terminalRef.current;
     if (!term) return;
     term.clear();
-    // Send Ctrl+L so ConPTY/remote PTY also clears its screen buffer instead of repainting on resize.
-    const shell = tabMetaRef.current.shellProfile;
-    const isCmd =
-      shell?.id === "cmd" ||
-      shell?.kind === "cmd" ||
-      /(?:^|[\\/])cmd(?:\.exe)?$/i.test(shell?.executable ?? "");
-    if (connectedRef.current && !isCmd) {
-      sessionApi.sessionWriteStdin(tab.tabId, [0x0c]).catch(() => {});
+    if (connectedRef.current) {
+      const cols = Math.max(term.cols || launchDimsRef.current.cols, TERM_MIN_COLS);
+      const rows = Math.max(term.rows || launchDimsRef.current.rows, TERM_MIN_ROWS);
+      // Flush ConPTY's internal screen buffer directly so neither CMD, multi-line prompts, nor full-screen TUIs repaint old lines on resize.
+      sessionApi.sessionClearPty(tab.tabId, cols, rows).catch(() => {});
     }
     term.focus();
   }, [tab.tabId]);
@@ -320,6 +335,7 @@ export function useTerminalSession({
       {
         getKeybindings: () => useSettingsStore.getState().settings.keybindings,
         onPasteShortcut: () => {
+          lastShortcutPasteAtRef.current = performance.now();
           void readText().then((txt) => {
             if (!isCancelled() && txt) requestPasteTextRef.current(txt);
           });
@@ -355,6 +371,7 @@ export function useTerminalSession({
       if (text === undefined) return;
       e.preventDefault();
       e.stopPropagation();
+      if (performance.now() - lastShortcutPasteAtRef.current < 150) return;
       if (!suppressAutoFocusRef.current && text) {
         requestPasteTextRef.current(text);
       }
@@ -369,6 +386,11 @@ export function useTerminalSession({
 
     const textEncoder = new TextEncoder();
     const onDataDisposable = term.onData((data) => {
+      if (data === "\x16") {
+        lastCtrlVStdinAtRef.current = performance.now();
+      } else if (!data.startsWith("\x1b[200~")) {
+        lastCtrlVStdinAtRef.current = -Infinity;
+      }
       sessionApi
         .sessionWriteStdin(tab.tabId, Array.from(textEncoder.encode(data)))
         .catch(() => {});

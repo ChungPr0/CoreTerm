@@ -3,6 +3,7 @@ import type { FileItem } from "../../types";
 import {
   computeDefaultCols,
   EMPTY_HISTORY,
+  findTypeaheadIndex,
   fitColumns,
   isItemHidden,
   MIN_COLS,
@@ -214,6 +215,28 @@ describe("fileListUtils", () => {
       expect(resolveItemInCwd("/remote", "/other/path/test.txt")).toBeNull();
       expect(resolveItemInCwd("/remote", "/remote")).toBeNull();
       expect(resolveItemInCwd("", "/remote/test.txt")).toBeNull();
+    });
+  });
+
+  describe("findTypeaheadIndex", () => {
+    it("matches case-insensitive prefixes and wraps around from startIndex", () => {
+      const entries = [
+        { name: "$RECYCLE.BIN" },
+        { name: "DONTENTERTHIS" },
+        { name: "SteamLibrary" },
+        { name: "SummertimeSaga" },
+        { name: "System Volume Information" },
+        { name: "Workspace" },
+      ];
+
+      expect(findTypeaheadIndex(entries, "s", 0)).toBe(2);
+      expect(findTypeaheadIndex(entries, "s", 3)).toBe(3);
+      expect(findTypeaheadIndex(entries, "s", 4)).toBe(4);
+      expect(findTypeaheadIndex(entries, "s", 5)).toBe(2); // wraps back to first "S"
+      expect(findTypeaheadIndex(entries, "su", 2)).toBe(3);
+      expect(findTypeaheadIndex(entries, "SY", 0)).toBe(4);
+      expect(findTypeaheadIndex(entries, "zzz", 0)).toBe(-1);
+      expect(findTypeaheadIndex([], "s", 0)).toBe(-1);
     });
   });
 });

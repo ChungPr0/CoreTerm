@@ -8,6 +8,7 @@ export {
   computeDefaultCols,
   DEFAULT_COLS,
   EMPTY_HISTORY,
+  findTypeaheadIndex,
   fitColumns,
   isItemHidden,
   MIN_COLS,

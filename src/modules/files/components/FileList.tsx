@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { File, FileSymlink, Folder, RefreshCw } from "lucide-react";
 import { useI18n } from "@/shared/i18n";
 import { sanitizeTooltipText } from "@/shared/ui";
+import { getEditableInput } from "@/shared/utils/editableTarget";
 import { fmtMode, fmtSize, fmtTime } from "@/shared/utils/formatters";
 import type { FileItem, LocalDriveDto } from "../types";
 import {
@@ -33,6 +34,7 @@ interface FileListProps {
   items: FileItem[];
   loading: boolean;
   selected: string[];
+  autoFocusList?: boolean;
   showPerms?: boolean;
   showHiddenFiles?: boolean;
   hideFooter?: boolean;
@@ -80,6 +82,7 @@ export const FileList: React.FC<FileListProps> = ({
   items,
   loading,
   selected,
+  autoFocusList = false,
   showPerms = false,
   showHiddenFiles = true,
   hideFooter = false,
@@ -152,6 +155,16 @@ export const FileList: React.FC<FileListProps> = ({
   });
 
   const prevSelectedRef = useRef<string[]>([]);
+  useEffect(() => {
+    if (!autoFocusList) return;
+    const raf = window.requestAnimationFrame(() => {
+      const wrap = tableWrapRef.current;
+      if (!wrap || getEditableInput(document.activeElement)) return;
+      wrap.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [autoFocusList]);
+
   useEffect(() => {
     if (selected.length > 0 && selected !== prevSelectedRef.current) {
       const firstPath = selected[0];
@@ -233,7 +246,7 @@ export const FileList: React.FC<FileListProps> = ({
         ref={tableWrapRef}
         tabIndex={0}
         style={{ scrollbarGutter: "stable" }}
-        className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-[#388bfd]/70"
+        className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto outline-none"
         onClick={(e) => {
           if (e.target === e.currentTarget && !shouldSuppressRowClick?.()) onSelect([]);
         }}

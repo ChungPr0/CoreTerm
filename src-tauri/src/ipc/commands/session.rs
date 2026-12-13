@@ -62,6 +62,16 @@ pub async fn session_resize_pty(
 }
 
 #[tauri::command(rename_all = "snake_case")]
+pub async fn session_clear_pty(
+    state: State<'_, AppState>,
+    tab_id: String,
+    cols: u16,
+    rows: u16,
+) -> AppResult<()> {
+    state.pty_manager.clear_pty(&tab_id, cols, rows)
+}
+
+#[tauri::command(rename_all = "snake_case")]
 pub async fn session_submit_secret(
     state: State<'_, AppState>,
     tab_id: String,

@@ -345,6 +345,8 @@ export const SftpPane: React.FC<SftpPaneProps> = ({
 
       <SftpBrowserPanels
         mode={mode}
+        isActive={isActive}
+        hasModal={hasSftpModal}
         containerRef={containerRef}
         remoteDropRef={remoteDropRef}
         activePaneRef={activePaneRef}

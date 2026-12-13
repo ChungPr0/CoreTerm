@@ -334,6 +334,7 @@ export const LocalExplorerPane: React.FC<LocalExplorerPaneProps> = ({
         items={local.items}
         loading={local.loading}
         selected={local.selected}
+        autoFocusList={mode === "full" && isActive && nameModal === null}
         showHiddenFiles={sftpShowHiddenFiles}
         hideFooter
         filter={local.filter}

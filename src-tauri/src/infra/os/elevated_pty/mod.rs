@@ -21,8 +21,8 @@ pub use launcher::spawn_elevated_pty;
 #[cfg(windows)]
 pub use pipe::{ElevatedPtyConnection, OverlappedPipe, PipeReader, PipeWriter};
 pub use protocol::{
-    read_frame, write_frame, FRAME_CLOSE, FRAME_DATA, FRAME_ERROR, FRAME_EXIT, FRAME_HANDSHAKE,
-    FRAME_RESIZE,
+    read_frame, write_frame, FRAME_CLEAR, FRAME_CLOSE, FRAME_DATA, FRAME_ERROR, FRAME_EXIT,
+    FRAME_HANDSHAKE, FRAME_RESIZE,
 };
 pub use worker::run_elevated_worker;
 

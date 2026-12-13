@@ -190,3 +190,19 @@ export function sortAndFilterItems(
   });
   return list;
 }
+
+export function findTypeaheadIndex(
+  items: ReadonlyArray<Pick<FileItem, "name">>,
+  query: string,
+  startIndex: number
+): number {
+  if (!query || items.length === 0) return -1;
+  const q = query.toLowerCase();
+  const len = items.length;
+  const start = ((startIndex % len) + len) % len;
+  for (let offset = 0; offset < len; offset++) {
+    const idx = (start + offset) % len;
+    if (items[idx].name.toLowerCase().startsWith(q)) return idx;
+  }
+  return -1;
+}

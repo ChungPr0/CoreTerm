@@ -424,6 +424,18 @@ impl PtySessionManager {
         session.resize(cols, rows)
     }
 
+    pub fn clear_pty(&self, tab_id: &str, cols: u16, rows: u16) -> CoreResult<()> {
+        if cols == 0 || rows == 0 {
+            return Ok(());
+        }
+
+        let Some(session_entry) = self.sessions.get(tab_id) else {
+            return Ok(());
+        };
+        let session = session_entry.clone();
+        session.clear_buffer(cols, rows)
+    }
+
     pub fn reconnect(
         &self,
         app: &AppHandle,
