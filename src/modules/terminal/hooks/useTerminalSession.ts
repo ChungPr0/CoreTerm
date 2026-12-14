@@ -176,6 +176,20 @@ export function useTerminalSession({
 
   const lastShortcutPasteAtRef = useRef(-Infinity);
   const lastCtrlVStdinAtRef = useRef(-Infinity);
+  const cancelNextPasteQuotedInsertRef = useRef(false);
+
+  const performTerminalPaste = useCallback((term: Terminal, text: string) => {
+    // If Ctrl+V (\x16 quoted-insert) went to stdin right before a bracketed paste, arm onData to prepend \x07 (Ctrl+G) inside the exact same IPC write as \x1b[200~ so async Tauri invoke scheduling can never invert their arrival order.
+    if (
+      Boolean(term.modes?.bracketedPasteMode) &&
+      performance.now() - lastCtrlVStdinAtRef.current <= 5000
+    ) {
+      lastCtrlVStdinAtRef.current = -Infinity;
+      cancelNextPasteQuotedInsertRef.current = true;
+    }
+    term.paste(text);
+    cancelNextPasteQuotedInsertRef.current = false;
+  }, []);
 
   const requestPasteText = useCallback((rawText: string) => {
     const term = terminalRef.current;
@@ -189,17 +203,9 @@ export function useTerminalSession({
       setPendingPaste(plan);
       return;
     }
-    // If Ctrl+V (\x16 quoted-insert) just went to stdin right before paste, cancel it with Ctrl+G (\x07) so Readline will not echo literal ^[[200~...~.
-    const cancelQuotedInsert =
-      Boolean(term.modes?.bracketedPasteMode) &&
-      performance.now() - lastCtrlVStdinAtRef.current <= 2000;
-    if (cancelQuotedInsert) {
-      lastCtrlVStdinAtRef.current = -Infinity;
-      sessionApi.sessionWriteStdin(tab.tabId, [0x07]).catch(() => {});
-    }
-    term.paste(plan.text);
+    performTerminalPaste(term, plan.text);
     term.focus();
-  }, [tab.tabId]);
+  }, [performTerminalPaste]);
 
   const requestPasteTextRef = useRef(requestPasteText);
   requestPasteTextRef.current = requestPasteText;
@@ -208,19 +214,12 @@ export function useTerminalSession({
     setPendingPaste((current) => {
       const term = terminalRef.current;
       if (current && term) {
-        if (
-          Boolean(term.modes?.bracketedPasteMode) &&
-          performance.now() - lastCtrlVStdinAtRef.current <= 2000
-        ) {
-          lastCtrlVStdinAtRef.current = -Infinity;
-          sessionApi.sessionWriteStdin(tab.tabId, [0x07]).catch(() => {});
-        }
-        term.paste(current.text);
+        performTerminalPaste(term, current.text);
         window.requestAnimationFrame(() => term.focus());
       }
       return null;
     });
-  }, [tab.tabId]);
+  }, [performTerminalPaste]);
 
   const cancelPendingPaste = useCallback(() => {
     setPendingPaste(null);
@@ -385,15 +384,24 @@ export function useTerminalSession({
     });
 
     const textEncoder = new TextEncoder();
+    let stdinChain: Promise<void> = Promise.resolve();
+    const enqueueStdin = (bytes: number[]) => {
+      stdinChain = stdinChain
+        .then(() => sessionApi.sessionWriteStdin(tab.tabId, bytes))
+        .catch(() => {});
+    };
+
     const onDataDisposable = term.onData((data) => {
-      if (data === "\x16") {
+      let payload = data;
+      if (cancelNextPasteQuotedInsertRef.current && payload.startsWith("\x1b[200~")) {
+        cancelNextPasteQuotedInsertRef.current = false;
+        payload = `\x07${payload}`;
+      } else if (payload === "\x16") {
         lastCtrlVStdinAtRef.current = performance.now();
-      } else if (!data.startsWith("\x1b[200~")) {
+      } else if (!payload.startsWith("\x1b[200~")) {
         lastCtrlVStdinAtRef.current = -Infinity;
       }
-      sessionApi
-        .sessionWriteStdin(tab.tabId, Array.from(textEncoder.encode(data)))
-        .catch(() => {});
+      enqueueStdin(Array.from(textEncoder.encode(payload)));
     });
 
     const onBinaryDisposable = term.onBinary((binaryStr) => {
@@ -401,7 +409,7 @@ export function useTerminalSession({
       for (let i = 0; i < binaryStr.length; i++) {
         bytes[i] = binaryStr.charCodeAt(i) & 0xff;
       }
-      sessionApi.sessionWriteStdin(tab.tabId, Array.from(bytes)).catch(() => {});
+      enqueueStdin(Array.from(bytes));
     });
 
     let fitRafId: number | null = null;

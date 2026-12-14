@@ -237,7 +237,7 @@ export interface TerminalShortcutCallbacks {
   onResetZoom?: () => void;
 }
 
-const SHIFT_KEYUP_CTRL_V_GUARD_MS = 300;
+const SHIFT_KEYUP_CTRL_V_GUARD_MS = 1000;
 
 /** Handles terminal-scoped shortcuts and zoom controls without leaking to PTY or WebView2. */
 export function bindTerminalShortcuts(
@@ -246,14 +246,26 @@ export function bindTerminalShortcuts(
   isBlocked?: () => boolean,
   callbacks?: TerminalShortcutCallbacks
 ): void {
+  let shiftHeldWithCtrl = false;
   let lastShiftUpAt = -Infinity;
 
   term.attachCustomKeyEventHandler((e) => {
     if (e.type === "keyup") {
-      if (e.key === "Shift") lastShiftUpAt = performance.now();
+      if (e.key === "Shift") {
+        shiftHeldWithCtrl = false;
+        lastShiftUpAt = performance.now();
+      } else if (e.key === "Control") {
+        shiftHeldWithCtrl = false;
+        lastShiftUpAt = -Infinity;
+      }
       return true;
     }
     if (e.type !== "keydown") return true;
+    if (!e.ctrlKey) {
+      shiftHeldWithCtrl = false;
+    } else if (e.shiftKey || e.key === "Shift") {
+      shiftHeldWithCtrl = true;
+    }
     const targetEl = e.target as HTMLElement | null;
     if (targetEl?.closest?.("[data-shortcut-recorder='true']")) {
       return true;
@@ -277,18 +289,14 @@ export function bindTerminalShortcuts(
     const selectAllChord = getShortcutChord("termSelectAll", kb);
     const clearChord = getShortcutChord("termClear", kb);
 
-    // If Shift was released milliseconds before V during a Ctrl+Shift+V attempt, swallow Ctrl+V instead of sending \x16 (Bash quoted-insert -> literal ^[[200~...~).
-    if (
+    // If Shift was held with Ctrl and released right before V (or WebView2 dropped Shift state before keyup), treat slipped Ctrl+V as Ctrl+Shift+V instead of sending \x16 (Readline quoted-insert -> literal ^[[200~...~).
+    const slippedCtrlShiftV =
       chord === "Ctrl+V" &&
       pasteChord === "Ctrl+Shift+V" &&
-      performance.now() - lastShiftUpAt <= SHIFT_KEYUP_CTRL_V_GUARD_MS
-    ) {
-      e.preventDefault();
-      e.stopPropagation();
-      return false;
-    }
+      (shiftHeldWithCtrl || performance.now() - lastShiftUpAt <= SHIFT_KEYUP_CTRL_V_GUARD_MS);
 
     if (
+      slippedCtrlShiftV ||
       chord === copyChord ||
       chord === pasteChord ||
       chord === selectAllChord ||
@@ -296,11 +304,15 @@ export function bindTerminalShortcuts(
     ) {
       e.preventDefault();
       e.stopPropagation();
+      if (slippedCtrlShiftV) {
+        shiftHeldWithCtrl = false;
+        lastShiftUpAt = -Infinity;
+      }
       if (!e.repeat && !isBlocked?.()) {
         if (chord === copyChord) {
           const selected = term.getSelection();
           if (selected) void copyText(selected);
-        } else if (chord === pasteChord) {
+        } else if (chord === pasteChord || slippedCtrlShiftV) {
           if (callbacks?.onPasteShortcut) {
             callbacks.onPasteShortcut();
           } else {
@@ -318,6 +330,10 @@ export function bindTerminalShortcuts(
       }
       return false;
     }
+
+    // Any other non-modifier chord clears the Ctrl+Shift latch so intentional Ctrl+V works immediately afterwards.
+    shiftHeldWithCtrl = false;
+    lastShiftUpAt = -Infinity;
 
     const zoomInChord = getShortcutChord("termZoomIn", kb);
     const zoomOutChord = getShortcutChord("termZoomOut", kb);

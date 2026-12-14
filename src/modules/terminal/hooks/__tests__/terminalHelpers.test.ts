@@ -315,10 +315,23 @@ describe("terminalHelpers", () => {
     expect(keyHandler!(makeKey({ key: "0", ctrlKey: true, shiftKey: false }))).toBe(false);
     expect(onResetZoom).toHaveBeenCalledTimes(1);
 
-    // If Shift is released right before V hits during Ctrl+Shift+V, swallow the slipped Ctrl+V so \x16 does not leak.
+    // If Shift is released right before V hits during Ctrl+Shift+V, treat the slipped Ctrl+V as paste instead of leaking \x16.
     expect(keyHandler!(makeKey({ type: "keyup", key: "Shift", ctrlKey: true, shiftKey: false }))).toBe(
       true
     );
     expect(keyHandler!(makeKey({ key: "v", ctrlKey: true, shiftKey: false }))).toBe(false);
+    expect(onPasteShortcut).toHaveBeenCalledTimes(2);
+
+    // Even if WebView2 drops shiftKey on V keydown before firing Shift keyup, the Ctrl+Shift latch still routes it to paste once.
+    expect(keyHandler!(makeKey({ key: "Shift", ctrlKey: true, shiftKey: true }))).toBe(true);
+    expect(keyHandler!(makeKey({ key: "v", ctrlKey: true, shiftKey: false }))).toBe(false);
+    expect(onPasteShortcut).toHaveBeenCalledTimes(3);
+
+    // Releasing Control resets the guard so a deliberate plain Ctrl+V still reaches the PTY.
+    expect(keyHandler!(makeKey({ type: "keyup", key: "Control", ctrlKey: false, shiftKey: false }))).toBe(
+      true
+    );
+    expect(keyHandler!(makeKey({ key: "v", ctrlKey: true, shiftKey: false }))).toBe(true);
+    expect(onPasteShortcut).toHaveBeenCalledTimes(3);
   });
 });
