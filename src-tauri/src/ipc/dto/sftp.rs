@@ -93,6 +93,18 @@ pub struct SftpTransferConflictEventDto {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SftpTransferSudoEventDto {
+    pub prompt_id: String,
+    pub tab_id: String,
+    pub job_id: String,
+    pub direction: String,
+    pub file_name: String,
+    pub source_path: String,
+    pub dest_path: String,
+    pub error_message: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FileContentDto {
     pub path: String,
     pub content: String,

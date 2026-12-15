@@ -10,8 +10,10 @@ import {
   type DirectoryBrowser,
 } from "@/modules/files";
 import { useTabsStore } from "@/modules/workspace";
+import { isSftpPermissionDeniedError, isSudoCancelledError } from "@/shared/utils/formatError";
 import { sftpApi } from "../api/sftpApi";
 import type { NamePromptState } from "../components/SftpOverlays";
+import type { SftpActionSudoPrompt } from "../components/SudoTransferModal";
 import type { FileItem, SftpConnectionState } from "../types";
 
 interface UseSftpEntryActionsOpts {
@@ -22,6 +24,7 @@ interface UseSftpEntryActionsOpts {
   remote: DirectoryBrowser;
   local: DirectoryBrowser;
   notifyError: (err: unknown) => void;
+  onRequestSudoPrompt?: (prompt: SftpActionSudoPrompt) => void;
   onConfirmDelete: (opts: {
     title: string;
     message: string;
@@ -37,6 +40,7 @@ export function useSftpEntryActions({
   remote,
   local,
   notifyError,
+  onRequestSudoPrompt,
   onConfirmDelete,
 }: UseSftpEntryActionsOpts) {
   const { t } = useI18n();
@@ -69,6 +73,38 @@ export function useSftpEntryActions({
     [alert, t]
   );
 
+  const runWithSudoFallback = useCallback(
+    async (
+      run: (useSudo: boolean) => Promise<void>,
+      meta: { description: string; targetPath?: string }
+    ): Promise<boolean> => {
+      try {
+        await run(false);
+        return true;
+      } catch (err) {
+        if (isSftpPermissionDeniedError(err) && onRequestSudoPrompt) {
+          onRequestSudoPrompt({
+            title: t("sftp.sudo_prompt_title"),
+            description: meta.description,
+            targetPath: meta.targetPath,
+            onConfirm: async () => {
+              try {
+                await run(true);
+              } catch (retryErr) {
+                if (!isSudoCancelledError(retryErr)) {
+                  notifyError(retryErr);
+                }
+              }
+            },
+          });
+          return false;
+        }
+        throw err;
+      }
+    },
+    [notifyError, onRequestSudoPrompt, t]
+  );
+
   const requestDelete = useCallback(
     (targetKind: "local" | "remote", paths: string[]) => {
       if (
@@ -82,8 +118,16 @@ export function useSftpEntryActions({
         message: t("files.delete_confirm_message", { count: paths.length }),
         onConfirm: async () => {
           if (targetKind === "remote") {
-            await sftpApi.sftpDelete(tab.tabId, paths);
-            remote.refresh();
+            await runWithSudoFallback(
+              async (useSudo) => {
+                await sftpApi.sftpDelete(tab.tabId, paths, useSudo);
+                remote.refresh();
+              },
+              {
+                description: t("sftp.sudo_delete_desc", { count: paths.length }),
+                targetPath: paths.length === 1 ? paths[0] : `${paths[0]} (+${paths.length - 1})`,
+              }
+            );
           } else {
             await localFsApi.localDelete(paths);
             local.refresh();
@@ -91,11 +135,11 @@ export function useSftpEntryActions({
         },
       });
     },
-    [connStateRef, local, onConfirmDelete, remote, t, tab.tabId]
+    [connStateRef, local, onConfirmDelete, remote, runWithSudoFallback, t, tab.tabId]
   );
 
   const openFileInTab = useCallback(
-    (kind: "local" | "remote", path: string, name: string) => {
+    (kind: "local" | "remote", path: string, name: string, initialSudo = false) => {
       if (kind === "remote" && connStateRef.current !== "CONNECTED") return;
       useTabsStore.getState().openEditorTab(
         {
@@ -103,6 +147,7 @@ export function useSftpEntryActions({
           path,
           name,
           hostLabel: kind === "remote" ? hostLabel : t("files.local_pane"),
+          initialSudo: kind === "remote" && initialSudo ? true : undefined,
         },
         tab.hostId,
         kind === "remote"
@@ -138,10 +183,19 @@ export function useSftpEntryActions({
       if (!nameModal) return;
       if (nameModal.kind === "newfile") {
         if (nameModal.targetKind === "remote") {
-          const createdPath = await sftpApi.sftpCreateFile(tab.tabId, remote.cwd, name);
-          remote.refresh([name]);
+          const parentDir = remote.cwd;
+          await runWithSudoFallback(
+            async (useSudo) => {
+              const createdPath = await sftpApi.sftpCreateFile(tab.tabId, parentDir, name, useSudo);
+              remote.refresh([name]);
+              openFileInTab("remote", createdPath, name, useSudo);
+            },
+            {
+              description: t("sftp.sudo_create_file_desc"),
+              targetPath: `${parentDir.replace(/\/+$/, "")}/${name}`,
+            }
+          );
           setNameModal(null);
-          openFileInTab("remote", createdPath, name);
           return;
         }
         const createdPath = await localFsApi.localCreateFile(local.cwd, name);
@@ -152,35 +206,62 @@ export function useSftpEntryActions({
       }
       if (nameModal.kind === "mkdir") {
         if (nameModal.targetKind === "remote") {
-          await sftpApi.sftpCreateDir(tab.tabId, remote.cwd, name);
-          remote.refresh([name]);
+          const parentDir = remote.cwd;
+          await runWithSudoFallback(
+            async (useSudo) => {
+              await sftpApi.sftpCreateDir(tab.tabId, parentDir, name, useSudo);
+              remote.refresh([name]);
+            },
+            {
+              description: t("sftp.sudo_create_dir_desc"),
+              targetPath: `${parentDir.replace(/\/+$/, "")}/${name}`,
+            }
+          );
         } else {
           await localFsApi.localCreateDir(local.cwd, name);
           local.refresh([name]);
         }
       } else if (nameModal.targetKind === "remote") {
-        await sftpApi.sftpRename(tab.tabId, nameModal.item.path, name);
-        remote.refresh([name]);
+        const oldPath = nameModal.item.path;
+        await runWithSudoFallback(
+          async (useSudo) => {
+            await sftpApi.sftpRename(tab.tabId, oldPath, name, useSudo);
+            remote.refresh([name]);
+          },
+          {
+            description: t("sftp.sudo_rename_desc"),
+            targetPath: oldPath,
+          }
+        );
       } else {
         await localFsApi.localRename(nameModal.item.path, name);
         local.refresh([name]);
       }
       setNameModal(null);
     },
-    [local, nameModal, openFileInTab, remote, tab.tabId]
+    [local, nameModal, openFileInTab, remote, runWithSudoFallback, t, tab.tabId]
   );
 
   const handleConfirmChmod = useCallback(
     async (nextMode: number) => {
       if (!chmodItem) return;
+      const targetPath = chmodItem.path;
       try {
-        await sftpApi.sftpChmod(tab.tabId, chmodItem.path, nextMode);
-        remote.refresh();
+        await runWithSudoFallback(
+          async (useSudo) => {
+            await sftpApi.sftpChmod(tab.tabId, targetPath, nextMode, useSudo);
+            remote.refresh();
+          },
+          {
+            description: t("sftp.sudo_chmod_desc"),
+            targetPath,
+          }
+        );
       } catch (err) {
         notifyError(err);
       }
     },
-    [chmodItem, notifyError, remote, tab.tabId]
+    [chmodItem, notifyError, remote, runWithSudoFallback, t, tab.tabId]
   );
 
   const handleSetHidden = useCallback(
@@ -210,24 +291,33 @@ export function useSftpEntryActions({
         return;
       }
 
-      const renamedPaths: string[] = [];
-      try {
-        for (const item of targetItems) {
-          const nextName = toggleUnixHiddenName(item.name, hidden);
-          if (!nextName) {
-            renamedPaths.push(item.path);
-            continue;
+      const executeRenameBatch = async (useSudo: boolean) => {
+        const renamedPaths: string[] = [];
+        try {
+          for (const item of targetItems) {
+            const nextName = toggleUnixHiddenName(item.name, hidden);
+            if (!nextName) {
+              renamedPaths.push(item.path);
+              continue;
+            }
+            const nextPath = await sftpApi.sftpRename(tab.tabId, item.path, nextName, useSudo);
+            renamedPaths.push(nextPath);
           }
-          const nextPath = await sftpApi.sftpRename(tab.tabId, item.path, nextName);
-          renamedPaths.push(nextPath);
+        } finally {
+          remote.refresh(keepSelection && renamedPaths.length > 0 ? renamedPaths : undefined);
         }
+      };
+
+      try {
+        await runWithSudoFallback(executeRenameBatch, {
+          description: t("sftp.sudo_rename_desc"),
+          targetPath: targetItems[0]?.path,
+        });
       } catch (err) {
         notifyError(err);
-      } finally {
-        remote.refresh(keepSelection && renamedPaths.length > 0 ? renamedPaths : undefined);
       }
     },
-    [connStateRef, local, notifyError, remote, tab.tabId]
+    [connStateRef, local, notifyError, remote, runWithSudoFallback, t, tab.tabId]
   );
 
   return {

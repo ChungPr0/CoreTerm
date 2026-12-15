@@ -179,6 +179,8 @@
   "auth": {
     "title_password": "SSH Password",
     "title_passphrase": "Key Passphrase",
+    "title_sudo": "Sudo Password",
+    "sudo_ram_notice": "Your sudo password is kept in RAM only for this host and cleared when the app closes.",
     "secret": "Secret",
     "save_vault": "Save to Keyring",
     "submit": "Submit",
@@ -642,7 +644,19 @@
     "confirm_more_items": "...and {{count}} more item(s)",
     "confirm_upload_btn": "Upload",
     "confirm_download_btn": "Download",
-    "open_sftp_tab": "Open SFTP Tab"
+    "open_sftp_tab": "Open SFTP Tab",
+    "retry_as_sudo": "Retry as Sudo",
+    "sudo_prompt_title": "Elevated Permissions Required (Sudo)",
+    "sudo_transfer_subtitle": "Permission denied for \"{{name}}\"",
+    "sudo_list_dir_desc": "You do not have permission to open this directory. Retry using Sudo?",
+    "sudo_create_file_desc": "You do not have permission to create a file here. Retry using Sudo?",
+    "sudo_create_dir_desc": "You do not have permission to create a folder here. Retry using Sudo?",
+    "sudo_rename_desc": "You do not have permission to rename this item. Retry using Sudo?",
+    "sudo_delete_desc": "You do not have permission to delete {{count}} selected item(s). Retry using Sudo?",
+    "sudo_chmod_desc": "You do not have permission to change permissions on this item. Retry using Sudo?",
+    "sudo_upload_desc": "Permission denied writing to the remote destination. Retry upload with Sudo?",
+    "sudo_download_desc": "Permission denied reading the remote file. Retry download with Sudo?",
+    "sudo_apply_all": "Apply this decision to all permission-denied files in this batch"
   },
   "explorer": {
     "title": "Explorer",
@@ -661,6 +675,14 @@
     "lock_readonly": "Read-only",
     "lock_readonly_file": "Read-only file",
     "unlock_edit": "Unlock editing",
+    "unlock_with_sudo": "Read-only file — Click to unlock with Sudo",
+    "sudo_badge_tooltip": "Editing and saving this file with Sudo privileges",
+    "sudo_unlock_title": "Unlock with Sudo",
+    "sudo_unlock_desc": "This file requires elevated permissions to edit. Authenticate Sudo to unlock and save as root?",
+    "sudo_unlock_confirm": "Unlock with Sudo",
+    "sudo_save_title": "Save File as Sudo",
+    "sudo_save_desc": "Permission denied saving with the current user. Retry saving using Sudo?",
+    "load_err_sudo_desc": "Permission denied reading this file. You can retry opening it with Sudo.",
     "find_replace": "Find & Replace (Ctrl+F)",
     "replace": "Replace (Ctrl+H)",
     "replace_placeholder": "Replace...",
@@ -817,6 +839,13 @@
     "updater_package_unavailable": "Update installer package is unavailable for this release.",
     "updater_already_downloading": "Update download is already in progress.",
     "updater_size_exceeded": "Update installer exceeds maximum allowed size.",
-    "updater_checksum_failed": "Update package checksum verification failed."
+    "updater_checksum_failed": "Update package checksum verification failed.",
+    "sftp_sudo_cancelled": "Sudo authentication cancelled.",
+    "sftp_sudo_exhausted": "Invalid sudo password after 3 attempts.",
+    "sftp_sudo_not_installed": "Sudo is not installed on the remote host.",
+    "sftp_sudo_not_allowed": "Current user is not allowed to run sudo on this host.",
+    "sftp_sudo_requiretty": "Remote sudo requires a TTY (Defaults requiretty).",
+    "sftp_sudo_no_sftp_server": "Remote host does not provide an sftp-server binary for sudo SFTP.",
+    "sftp_sudo_timeout": "Timed out while verifying sudo access."
   }
 }

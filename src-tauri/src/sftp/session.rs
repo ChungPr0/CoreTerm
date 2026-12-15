@@ -33,6 +33,7 @@ use super::auth::{
     authenticate_session, PendingPromptSlots, RusshClientHandler, SftpAuthContext,
 };
 pub use super::error_map::{fmt_sftp_err, map_russh_error, map_sftp_error};
+use super::sudo::{spawn_sudo_backend, SudoBackendState, SudoSessionContext};
 use super::win_drives::discover_remote_windows_drives;
 
 /// Active SSH/SFTP client connection backing one tab's file operations.
@@ -40,7 +41,9 @@ pub struct RemoteSftpClient {
     pub sftp: Arc<SftpSession>,
     pub home_path: String,
     pub drives: Vec<LocalDriveDto>,
-    handle: AsyncMutex<Option<client::Handle<RusshClientHandler>>>,
+    pub(super) handle: AsyncMutex<Option<client::Handle<RusshClientHandler>>>,
+    pub(super) sudo_ctx: SudoSessionContext,
+    sudo_backend: AsyncMutex<Option<SudoBackendState>>,
 }
 
 pub struct SftpConnectParams<'a> {
@@ -187,6 +190,23 @@ impl RemoteSftpClient {
             list = discover_remote_windows_drives(&sftp, &home_path) => list,
         };
 
+        let saved_ssh_password = hosts.get_secret(&config.id).ok().flatten();
+        let sudo_ctx = SudoSessionContext {
+            tab_id: tab_id.clone(),
+            host_id: config.id.clone(),
+            host_label: if config.alias.trim().is_empty() {
+                host.clone()
+            } else {
+                config.alias.trim().to_string()
+            },
+            username: username.clone(),
+            saved_ssh_password,
+            tab_secrets: tab_secrets.clone(),
+            prompts: prompts.clone(),
+            app: app.clone(),
+            cancel_token: cancel_token.clone(),
+        };
+
         emit_status(
             app,
             &tab_id,
@@ -201,10 +221,42 @@ impl RemoteSftpClient {
             home_path,
             drives,
             handle: AsyncMutex::new(Some(session)),
+            sudo_ctx,
+            sudo_backend: AsyncMutex::new(None),
         })
     }
 
+    pub async fn ensure_sudo_backend(&self) -> CoreResult<SudoBackendState> {
+        let mut guard = self.sudo_backend.lock().await;
+        if let Some(ref existing) = *guard {
+            return Ok(existing.clone());
+        }
+        let spawned = spawn_sudo_backend(&self.handle, &self.sudo_ctx).await?;
+        *guard = Some(spawned.clone());
+        Ok(spawned)
+    }
+
+    pub async fn invalidate_sudo_backend(&self) {
+        let mut guard = self.sudo_backend.lock().await;
+        if let Some(SudoBackendState::Sftp(sess)) = guard.take() {
+            let _ = sess.close().await;
+        }
+    }
+
+    pub async fn session_for(&self, use_sudo: bool) -> CoreResult<Arc<SftpSession>> {
+        if !use_sudo {
+            return Ok(Arc::clone(&self.sftp));
+        }
+        match self.ensure_sudo_backend().await? {
+            SudoBackendState::Sftp(sess) => Ok(sess),
+            SudoBackendState::ShellOnly => Err(CoreError::Sftp(
+                "Remote host does not provide an sftp-server binary for sudo SFTP".to_string(),
+            )),
+        }
+    }
+
     pub async fn disconnect(&self) {
+        self.invalidate_sudo_backend().await;
         let _ = self.sftp.close().await;
         if let Some(handle) = self.handle.lock().await.take() {
             let _ = handle
@@ -213,15 +265,19 @@ impl RemoteSftpClient {
         }
     }
 
-    pub async fn list_dir(&self, path: &str) -> CoreResult<(String, Vec<SftpEntryDto>)> {
+    pub async fn list_dir(
+        &self,
+        path: &str,
+        use_sudo: bool,
+    ) -> CoreResult<(String, Vec<SftpEntryDto>)> {
+        let sftp = self.session_for(use_sudo).await?;
         let normalized = if path.trim().is_empty() || path.trim() == "~" {
             self.home_path.clone()
         } else {
             normalize_remote_path(path)
         };
 
-        let read_dir = self
-            .sftp
+        let read_dir = sftp
             .read_dir(&normalized)
             .await
             .map_err(|e| map_sftp_error("Failed to list remote directory", e))?;
@@ -267,7 +323,7 @@ impl RemoteSftpClient {
             let sem = Arc::new(tokio::sync::Semaphore::new(16));
             let mut join_set = tokio::task::JoinSet::new();
             for (idx, path) in symlink_checks {
-                let sftp = Arc::clone(&self.sftp);
+                let sftp = Arc::clone(&sftp);
                 let sem = Arc::clone(&sem);
                 join_set.spawn(async move {
                     let _permit = sem.acquire().await.ok();
@@ -301,8 +357,9 @@ impl RemoteSftpClient {
         Ok((normalized, entries))
     }
 
-    pub async fn try_stat(&self, path: &str) -> CoreResult<Option<FileAttributes>> {
-        match self.sftp.metadata(path).await {
+    pub async fn try_stat(&self, path: &str, use_sudo: bool) -> CoreResult<Option<FileAttributes>> {
+        let sftp = self.session_for(use_sudo).await?;
+        match sftp.metadata(path).await {
             Ok(attrs) => Ok(Some(attrs)),
             Err(SftpClientError::Status(status))
                 if status.status_code == StatusCode::NoSuchFile =>
@@ -313,29 +370,39 @@ impl RemoteSftpClient {
         }
     }
 
-    pub async fn create_dir(&self, parent_dir: &str, name: &str) -> CoreResult<String> {
+    pub async fn create_dir(
+        &self,
+        parent_dir: &str,
+        name: &str,
+        use_sudo: bool,
+    ) -> CoreResult<String> {
+        let sftp = self.session_for(use_sudo).await?;
         let target = join_remote_path(parent_dir, name)?;
-        if self.try_stat(&target).await?.is_some() {
+        if self.try_stat(&target, use_sudo).await?.is_some() {
             return Err(CoreError::Validation(format!(
                 "Destination '{target}' already exists"
             )));
         }
-        self.sftp
-            .create_dir(&target)
+        sftp.create_dir(&target)
             .await
             .map_err(|e| map_sftp_error("Failed to create remote directory", e))?;
         Ok(target)
     }
 
-    pub async fn create_file(&self, parent_dir: &str, name: &str) -> CoreResult<String> {
+    pub async fn create_file(
+        &self,
+        parent_dir: &str,
+        name: &str,
+        use_sudo: bool,
+    ) -> CoreResult<String> {
+        let sftp = self.session_for(use_sudo).await?;
         let target = join_remote_path(parent_dir, name)?;
-        if self.try_stat(&target).await?.is_some() {
+        if self.try_stat(&target, use_sudo).await?.is_some() {
             return Err(CoreError::Validation(format!(
                 "Destination '{target}' already exists"
             )));
         }
-        let mut file = self
-            .sftp
+        let mut file = sftp
             .open_with_flags(
                 &target,
                 OpenFlags::CREATE | OpenFlags::EXCLUDE | OpenFlags::WRITE,
@@ -346,7 +413,13 @@ impl RemoteSftpClient {
         Ok(target)
     }
 
-    pub async fn rename_entry(&self, old_path: &str, new_name: &str) -> CoreResult<String> {
+    pub async fn rename_entry(
+        &self,
+        old_path: &str,
+        new_name: &str,
+        use_sudo: bool,
+    ) -> CoreResult<String> {
+        let sftp = self.session_for(use_sudo).await?;
         let normalized_old = normalize_remote_path(old_path);
         if normalized_old == "/" || is_win_drive_root(&normalized_old) {
             return Err(CoreError::Validation("Cannot rename root '/'".to_string()));
@@ -357,46 +430,44 @@ impl RemoteSftpClient {
         if normalized_old == new_path {
             return Ok(new_path);
         }
-        if self.try_stat(&new_path).await?.is_some() {
+        if self.try_stat(&new_path, use_sudo).await?.is_some() {
             return Err(CoreError::Validation(format!(
                 "Remote path already exists: {new_path}"
             )));
         }
-        self.sftp
-            .rename(&normalized_old, &new_path)
+        sftp.rename(&normalized_old, &new_path)
             .await
             .map_err(|e| map_sftp_error("Failed to rename remote entry", e))?;
         Ok(new_path)
     }
 
-    pub async fn chmod(&self, path: &str, mode: u32) -> CoreResult<()> {
+    pub async fn chmod(&self, path: &str, mode: u32, use_sudo: bool) -> CoreResult<()> {
+        let sftp = self.session_for(use_sudo).await?;
         let valid_mode = validate_octal_mode(mode)?;
         let normalized = normalize_remote_path(path);
         let attrs = FileAttributes {
             permissions: Some(valid_mode),
             ..FileAttributes::empty()
         };
-        self.sftp
-            .set_metadata(&normalized, attrs)
+        sftp.set_metadata(&normalized, attrs)
             .await
             .map_err(|e| map_sftp_error("Failed to update permissions", e))
     }
 
-    pub async fn delete_entries(&self, paths: &[String]) -> CoreResult<()> {
+    pub async fn delete_entries(&self, paths: &[String], use_sudo: bool) -> CoreResult<()> {
+        let sftp = self.session_for(use_sudo).await?;
         let mut processed_entries = 0usize;
         for raw in paths {
             let root = normalize_remote_path(raw);
             if root == "/" || is_win_drive_root(&root) {
                 return Err(CoreError::Validation("Refusing to delete '/'".to_string()));
             }
-            let lstat = self
-                .sftp
+            let lstat = sftp
                 .symlink_metadata(&root)
                 .await
                 .map_err(|e| map_sftp_error("Failed to inspect remote target", e))?;
             if lstat.file_type().is_symlink() || !lstat.file_type().is_dir() {
-                self.sftp
-                    .remove_file(&root)
+                sftp.remove_file(&root)
                     .await
                     .map_err(|e| map_sftp_error("Failed to remove remote file", e))?;
                 continue;
@@ -411,16 +482,14 @@ impl RemoteSftpClient {
                     ));
                 }
                 if visited {
-                    self.sftp
-                        .remove_dir(&dir_path)
+                    sftp.remove_dir(&dir_path)
                         .await
                         .map_err(|e| map_sftp_error("Failed to remove remote directory", e))?;
                     continue;
                 }
 
                 stack.push((dir_path.clone(), depth, true));
-                let children = self
-                    .sftp
+                let children = sftp
                     .read_dir(&dir_path)
                     .await
                     .map_err(|e| map_sftp_error("Failed to read remote directory", e))?;
@@ -435,8 +504,7 @@ impl RemoteSftpClient {
                     if !ctype.is_symlink() && ctype.is_dir() {
                         stack.push((child_path, depth + 1, false));
                     } else {
-                        self.sftp
-                            .remove_file(&child_path)
+                        sftp.remove_file(&child_path)
                             .await
                             .map_err(|e| map_sftp_error("Failed to remove remote child", e))?;
                     }
@@ -446,7 +514,8 @@ impl RemoteSftpClient {
         Ok(())
     }
 
-    pub async fn ensure_remote_dir_all(&self, dir_path: &str) -> CoreResult<()> {
+    pub async fn ensure_remote_dir_all(&self, dir_path: &str, use_sudo: bool) -> CoreResult<()> {
+        let sftp = self.session_for(use_sudo).await?;
         let normalized = normalize_remote_path(dir_path);
         if normalized == "/" {
             return Ok(());
@@ -455,7 +524,7 @@ impl RemoteSftpClient {
         for segment in normalized.split('/').filter(|s| !s.is_empty()) {
             current.push('/');
             current.push_str(segment);
-            match self.try_stat(&current).await? {
+            match self.try_stat(&current, use_sudo).await? {
                 Some(attrs) if attrs.file_type().is_dir() => {}
                 Some(_) => {
                     return Err(CoreError::Sftp(format!(
@@ -463,8 +532,8 @@ impl RemoteSftpClient {
                     )));
                 }
                 None => {
-                    if let Err(err) = self.sftp.create_dir(&current).await {
-                        match self.try_stat(&current).await? {
+                    if let Err(err) = sftp.create_dir(&current).await {
+                        match self.try_stat(&current, use_sudo).await? {
                             Some(attrs) if attrs.file_type().is_dir() => {}
                             _ => {
                                 return Err(map_sftp_error(

@@ -6,13 +6,14 @@ import {
   ChevronRight,
   Pause,
   Play,
+  ShieldAlert,
   Trash2,
   X,
 } from "lucide-react";
 import { useI18n } from "@/shared/i18n";
 import { Button, IconButton } from "@/shared/ui";
 import type { SftpTransferJobDto, SftpTransferStatus } from "../types";
-import { formatLocalizedError } from "@/shared/utils/formatError";
+import { formatLocalizedError, isSftpPermissionDeniedError } from "@/shared/utils/formatError";
 import { fmtSize, fmtSpeed } from "@/shared/utils/formatters";
 
 interface TransferQueueProps {
@@ -21,6 +22,7 @@ interface TransferQueueProps {
   onToggleExpand: () => void;
   onPause: (jobId: string) => void;
   onResume: (jobId: string) => void;
+  onRetrySudo?: (jobId: string) => void;
   onCancel: (jobId: string) => void;
   onClearFinished: () => void;
   onContextMenuQueue?: (job: SftpTransferJobDto | null, hasFinished: boolean, e: React.MouseEvent) => void;
@@ -44,6 +46,7 @@ export const TransferQueue: React.FC<TransferQueueProps> = ({
   onToggleExpand,
   onPause,
   onResume,
+  onRetrySudo,
   onCancel,
   onClearFinished,
   onContextMenuQueue,
@@ -109,6 +112,10 @@ export const TransferQueue: React.FC<TransferQueueProps> = ({
                 const errHint = job.error_message ? formatLocalizedError(job.error_message, t) : undefined;
                 const canPause = job.status === "RUNNING" || job.status === "QUEUED";
                 const canResume = job.status === "PAUSED";
+                const canRetrySudo =
+                  Boolean(onRetrySudo) &&
+                  job.status === "FAILED" &&
+                  isSftpPermissionDeniedError(job.error_message);
                 const canCancel = ACTIVE_STATUSES.has(job.status);
 
                 return (
@@ -184,6 +191,15 @@ export const TransferQueue: React.FC<TransferQueueProps> = ({
                           onClick={() => onResume(job.job_id)}
                           title={t("sftp.queue_resume")}
                           icon={<Play className="h-3 w-3" />}
+                        />
+                      )}
+                      {canRetrySudo && onRetrySudo && (
+                        <IconButton
+                          size="xs"
+                          onClick={() => onRetrySudo(job.job_id)}
+                          title={t("sftp.retry_as_sudo")}
+                          className="text-amber-300 hover:text-amber-200"
+                          icon={<ShieldAlert className="h-3 w-3" />}
                         />
                       )}
                       {canCancel && (

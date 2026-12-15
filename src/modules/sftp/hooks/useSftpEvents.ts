@@ -5,6 +5,7 @@ import type {
   SftpConnectionState,
   SftpTransferConflictEventDto,
   SftpTransferJobDto,
+  SftpTransferSudoEventDto,
 } from "../types";
 
 interface UseSftpEventsOpts {
@@ -15,6 +16,7 @@ interface UseSftpEventsOpts {
   onStatus: (state: SftpConnectionState, cwd?: string | null, err?: string | null) => void;
   onProgress: (job: SftpTransferJobDto) => void;
   onConflict: (conflict: SftpTransferConflictEventDto) => void;
+  onTransferSudo: (prompt: SftpTransferSudoEventDto) => void;
   onNativeDrop: (paths: string[]) => void;
 }
 
@@ -26,6 +28,7 @@ export function useSftpEvents({
   onStatus,
   onProgress,
   onConflict,
+  onTransferSudo,
   onNativeDrop,
 }: UseSftpEventsOpts): boolean {
   const [nativeDragActive, setNativeDragActive] = useState(false);
@@ -33,11 +36,13 @@ export function useSftpEvents({
   const onStatusRef = useRef(onStatus);
   const onProgressRef = useRef(onProgress);
   const onConflictRef = useRef(onConflict);
+  const onTransferSudoRef = useRef(onTransferSudo);
   const onNativeDropRef = useRef(onNativeDrop);
 
   onStatusRef.current = onStatus;
   onProgressRef.current = onProgress;
   onConflictRef.current = onConflict;
+  onTransferSudoRef.current = onTransferSudo;
   onNativeDropRef.current = onNativeDrop;
 
   useEffect(() => {
@@ -54,6 +59,9 @@ export function useSftpEvents({
         }),
         sftpApi.onSftpTransferConflict((conflict) => {
           if (conflict.tab_id === tabId) onConflictRef.current(conflict);
+        }),
+        sftpApi.onSftpTransferSudo((prompt) => {
+          if (prompt.tab_id === tabId) onTransferSudoRef.current(prompt);
         }),
       ]);
       if (!active) {

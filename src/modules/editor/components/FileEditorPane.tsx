@@ -1,13 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { selectAll } from "@codemirror/commands";
-import { RefreshCw } from "lucide-react";
+import { RefreshCw, ShieldAlert } from "lucide-react";
 import {
   EDITOR_FONT_SIZE_MAX,
   EDITOR_FONT_SIZE_MIN,
   TOAST_COPY_MS,
 } from "@/shared/defaults";
 import { useI18n } from "@/shared/i18n";
-import { FindBar, ReconnectBanner, useAlert } from "@/shared/ui";
+import { ActionModal, FindBar, ReconnectBanner, useAlert } from "@/shared/ui";
 import { copyText, readText } from "@/shared/utils/clipboard";
 import { getEditableInput } from "@/shared/utils/editableTarget";
 import { useSettingsStore } from "@/modules/settings/useSettingsStore";
@@ -183,7 +183,11 @@ export const FileEditorPane: React.FC<FileEditorPaneProps> = ({
   findOpenRef.current = search.findOpen;
 
   const hasEditorModal =
-    isActive && (gotoOpen || session.confirmDiscard !== null || hasLoadErrorModal);
+    isActive &&
+    (gotoOpen ||
+      session.confirmDiscard !== null ||
+      session.pendingSudoAction !== null ||
+      hasLoadErrorModal);
   useEffect(() => {
     onModalChange?.(tab.tabId, hasEditorModal);
     return () => {
@@ -255,6 +259,16 @@ export const FileEditorPane: React.FC<FileEditorPaneProps> = ({
     []
   );
 
+  const handleToggleReadonly = useCallback(() => {
+    if (fileReadonly) {
+      if (session.isRemote) {
+        session.requestUnlockWithSudo();
+      }
+      return;
+    }
+    setUserReadonly((v) => !v);
+  }, [fileReadonly, session]);
+
   const buildSharedMenuOpts = useCallback(
     () => ({
       t,
@@ -275,7 +289,7 @@ export const FileEditorPane: React.FC<FileEditorPaneProps> = ({
       onReplace: () => search.openFindBar(true),
       onGotoLine: openGotoBar,
       onToggleWordWrap: () => setWordWrap((v) => !v),
-      onToggleReadonly: () => setUserReadonly((v) => !v),
+      onToggleReadonly: handleToggleReadonly,
       onToggleEol: session.toggleEol,
       onSave: () => void session.handleSave(),
       onReload: requestReload,
@@ -292,6 +306,7 @@ export const FileEditorPane: React.FC<FileEditorPaneProps> = ({
       effectiveReadonly,
       fileReadonly,
       handleCopyPath,
+      handleToggleReadonly,
       isDirty,
       onOpenSettings,
       onOpenSftpTab,
@@ -412,7 +427,15 @@ export const FileEditorPane: React.FC<FileEditorPaneProps> = ({
   useEffect(() => {
     if (!isActive) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (hasBlockingModal || gotoOpen || session.confirmDiscard || hasLoadErrorModal) return;
+      if (
+        hasBlockingModal ||
+        gotoOpen ||
+        session.confirmDiscard ||
+        session.pendingSudoAction ||
+        hasLoadErrorModal
+      ) {
+        return;
+      }
       if (e.ctrlKey || e.metaKey) {
         const key = e.key.toLowerCase();
         if (key === "s") {
@@ -477,6 +500,7 @@ export const FileEditorPane: React.FC<FileEditorPaneProps> = ({
     isActive,
     search.findOpen,
     session.confirmDiscard,
+    session.pendingSudoAction,
   ]);
 
   const zoomPercent = Math.round((fontSize / editorFontSize) * 100);
@@ -493,6 +517,7 @@ export const FileEditorPane: React.FC<FileEditorPaneProps> = ({
           editorReady: Boolean(cm.viewRef.current) && editorReady,
           readonly: effectiveReadonly,
           fileReadonly,
+          isRemote: session.isRemote,
           wordWrap,
           eol: session.eol,
           zoomPercent,
@@ -504,7 +529,7 @@ export const FileEditorPane: React.FC<FileEditorPaneProps> = ({
           onZoomOut: () => adjustFontSize(-1),
           onZoomReset: () => setFontSize(editorFontSize),
           onToggleWordWrap: () => setWordWrap((v) => !v),
-          onToggleReadonly: () => setUserReadonly((v) => !v),
+          onToggleReadonly: handleToggleReadonly,
           onCopyPath: handleCopyPath,
           onOpenSettings,
           onClose: requestCloseTab,
@@ -520,11 +545,13 @@ export const FileEditorPane: React.FC<FileEditorPaneProps> = ({
       fileReadonly,
       fontSize,
       handleCopyPath,
+      handleToggleReadonly,
       onOpenSettings,
       onShowMenu,
       openGotoBar,
       requestCloseTab,
       session.eol,
+      session.isRemote,
       session.toggleEol,
       shouldBypassEditorMenu,
       t,
@@ -561,6 +588,7 @@ export const FileEditorPane: React.FC<FileEditorPaneProps> = ({
         wordWrap={wordWrap}
         effectiveReadonly={session.effectiveReadonly}
         fileReadonly={session.fileReadonly}
+        sudoMode={session.sudoMode}
         loading={session.loading}
         retrying={session.retrying}
         saving={session.saving}
@@ -573,7 +601,7 @@ export const FileEditorPane: React.FC<FileEditorPaneProps> = ({
         onOpenFind={() => search.openFindBar(false)}
         onOpenGoto={openGotoBar}
         onToggleWordWrap={() => setWordWrap((v) => !v)}
-        onToggleReadonly={() => setUserReadonly((v) => !v)}
+        onToggleReadonly={handleToggleReadonly}
         onReload={requestReload}
         onSave={() => void session.handleSave()}
         onContextMenu={handleToolbarContextMenu}
@@ -632,12 +660,16 @@ export const FileEditorPane: React.FC<FileEditorPaneProps> = ({
             closeOnEscape={isActive && !hasTopLevelModal}
             loadError={session.loadError}
             loadErrDisconnected={session.loadErrDisconnected}
+            loadErrPermissionDenied={session.loadErrPermissionDenied}
             connecting={session.connecting}
             retrying={session.retrying}
             isAutoReconnect={session.isAutoReconnect}
             onForceClose={onForceClose}
             onReconnectAndReload={() => session.reconnectAndReload(true)}
             onRetryLoad={() => void session.loadFile(true)}
+            onRetryLoadWithSudo={
+              session.isRemote ? () => void session.loadFile(true, true) : undefined
+            }
           />
         )}
 
@@ -698,13 +730,57 @@ export const FileEditorPane: React.FC<FileEditorPaneProps> = ({
           else void session.loadFile();
         }}
         onSaveAndClose={async () => {
-          const ok = await session.handleSave();
+          const ok = await session.handleSave(true);
           if (ok) {
             session.setConfirmDiscard(null);
             onForceClose();
+          } else {
+            session.setConfirmDiscard(null);
           }
         }}
       />
+
+      <ActionModal
+        isOpen={isActive && session.pendingSudoAction !== null}
+        onClose={() => {
+          if (!session.elevatingSudo) session.setPendingSudoAction(null);
+        }}
+        closeOnEscape={!hasTopLevelModal}
+        busy={session.elevatingSudo}
+        title={
+          session.pendingSudoAction?.kind === "unlock"
+            ? t("editor.sudo_unlock_title")
+            : t("editor.sudo_save_title")
+        }
+        icon={<ShieldAlert className="h-4 w-4" />}
+        iconTone="warning"
+        size="sm"
+        confirmLabel={
+          session.pendingSudoAction?.kind === "unlock"
+            ? t("editor.sudo_unlock_confirm")
+            : t("sftp.retry_as_sudo")
+        }
+        confirmVariant="primary"
+        confirmIcon={<ShieldAlert className="h-3.5 w-3.5" />}
+        confirmAutoFocus
+        onConfirm={async () => {
+          const res = await session.confirmPendingSudoAction();
+          if (res.ok && res.closeAfter) {
+            onForceClose();
+          }
+        }}
+      >
+        <div className="space-y-2 text-xs leading-relaxed">
+          <p className="text-slate-300">
+            {session.pendingSudoAction?.kind === "unlock"
+              ? t("editor.sudo_unlock_desc")
+              : t("editor.sudo_save_desc")}
+          </p>
+          <div className="truncate rounded border border-[#21262d] bg-[#161b22] px-2.5 py-1.5 font-mono text-[11px] text-amber-300">
+            {file.path}
+          </div>
+        </div>
+      </ActionModal>
     </div>
   );
 };

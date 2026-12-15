@@ -10,8 +10,8 @@ use super::job::{TransferDirection, TransferJobRecord};
 use crate::core::error::{CoreError, CoreResult};
 use crate::core::path_guard::{join_remote_path, next_numbered_name, parent_remote_path, remote_leaf_name};
 use crate::infra::local_fs::clean_display_path;
-use crate::ipc::dto::SftpTransferConflictEventDto;
-pub use crate::ipc::events::EVENT_SFTP_TRANSFER_CONFLICT;
+use crate::ipc::dto::{SftpTransferConflictEventDto, SftpTransferSudoEventDto};
+pub use crate::ipc::events::{EVENT_SFTP_TRANSFER_CONFLICT, EVENT_SFTP_TRANSFER_SUDO};
 use crate::sftp::session::RemoteSftpClient;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -77,11 +77,51 @@ impl BatchConflictState {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum BatchSudoPolicy {
+    #[default]
+    Ask,
+    AllowAll,
+    DenyAll,
+}
+
+#[derive(Debug, Clone)]
+pub struct SudoPromptDecision {
+    pub use_sudo: bool,
+    pub apply_to_all: bool,
+}
+
+#[derive(Default)]
+pub struct BatchSudoState {
+    policy: Mutex<BatchSudoPolicy>,
+    prompt_gate: AsyncMutex<()>,
+}
+
+impl BatchSudoState {
+    pub fn new(initial: BatchSudoPolicy) -> Arc<Self> {
+        Arc::new(Self {
+            policy: Mutex::new(initial),
+            prompt_gate: AsyncMutex::new(()),
+        })
+    }
+
+    pub fn current_policy(&self) -> BatchSudoPolicy {
+        self.policy.lock().map(|g| *g).unwrap_or(BatchSudoPolicy::Ask)
+    }
+
+    pub fn remember_for_batch(&self, policy: BatchSudoPolicy) {
+        if let Ok(mut guard) = self.policy.lock() {
+            *guard = policy;
+        }
+    }
+}
+
 pub struct ConflictContext<'a> {
     pub app: &'a AppHandle,
     pub tab_id: &'a str,
     pub client: &'a RemoteSftpClient,
     pub pending_conflicts: &'a DashMap<String, oneshot::Sender<ConflictDecision>>,
+    pub pending_sudo_prompts: &'a DashMap<String, oneshot::Sender<SudoPromptDecision>>,
 }
 
 pub struct ConflictDetails<'a> {
@@ -112,7 +152,7 @@ pub async fn resolve_destination_conflict(
             .map(|d| d.as_millis() as u64),
         TransferDirection::Download => ctx
             .client
-            .try_stat(&job.source_path)
+            .try_stat(&job.source_path, job.uses_sudo())
             .await?
             .and_then(|a| a.mtime.map(|s| s as u64 * 1000)),
     };
@@ -157,10 +197,64 @@ pub async fn resolve_destination_conflict(
     Ok(decision.action)
 }
 
+pub async fn resolve_transfer_sudo_prompt(
+    ctx: &ConflictContext<'_>,
+    job: &Arc<TransferJobRecord>,
+    dest_path: &str,
+    error_message: &str,
+) -> bool {
+    let _gate = job.batch_sudo.prompt_gate.lock().await;
+    match job.batch_sudo.current_policy() {
+        BatchSudoPolicy::AllowAll => return true,
+        BatchSudoPolicy::DenyAll => return false,
+        BatchSudoPolicy::Ask => {}
+    }
+
+    let prompt_id = uuid::Uuid::new_v4().to_string();
+    let (tx, rx) = oneshot::channel();
+    ctx.pending_sudo_prompts.insert(prompt_id.clone(), tx);
+
+    let file_name = job.file_name.lock().map(|g| g.clone()).unwrap_or_default();
+    let _ = ctx.app.emit(
+        EVENT_SFTP_TRANSFER_SUDO,
+        SftpTransferSudoEventDto {
+            prompt_id: prompt_id.clone(),
+            tab_id: ctx.tab_id.to_string(),
+            job_id: job.job_id.clone(),
+            direction: job.direction.as_str().to_string(),
+            file_name,
+            source_path: job.source_path.clone(),
+            dest_path: dest_path.to_string(),
+            error_message: error_message.to_string(),
+        },
+    );
+
+    let decision = tokio::select! {
+        _ = job.cancel_token.cancelled() => {
+            ctx.pending_sudo_prompts.remove(&prompt_id);
+            return false;
+        }
+        res = rx => match res {
+            Ok(d) => d,
+            Err(_) => return false,
+        }
+    };
+
+    if decision.apply_to_all {
+        job.batch_sudo.remember_for_batch(if decision.use_sudo {
+            BatchSudoPolicy::AllowAll
+        } else {
+            BatchSudoPolicy::DenyAll
+        });
+    }
+    decision.use_sudo
+}
+
 pub async fn find_non_colliding_dest(
     client: &RemoteSftpClient,
     direction: TransferDirection,
     original: &str,
+    use_sudo: bool,
 ) -> CoreResult<String> {
     for idx in 1..=999usize {
         let candidate = match direction {
@@ -183,7 +277,7 @@ pub async fn find_non_colliding_dest(
         };
 
         let exists = match direction {
-            TransferDirection::Upload => client.try_stat(&candidate).await?.is_some(),
+            TransferDirection::Upload => client.try_stat(&candidate, use_sudo).await?.is_some(),
             TransferDirection::Download => Path::new(&candidate).exists(),
         };
         if !exists {

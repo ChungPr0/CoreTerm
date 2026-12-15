@@ -74,16 +74,18 @@ export const SecretPromptModal: React.FC<SecretPromptModalProps> = ({
   if (!prompt) return null;
 
   const isPasswordPrompt = prompt.prompt_type === "PASSWORD";
+  const isSudoPrompt = prompt.prompt_type === "SUDO_PASSWORD";
 
   const handleSubmit = async () => {
     if (!secret) return void alert.error(t("auth.secret_required"));
     setSubmitting(true);
     try {
-      const nextAutoReconnect = isPasswordPrompt && saveVault ? autoReconnect : undefined;
+      const nextSaveVault = isSudoPrompt ? false : saveVault;
+      const nextAutoReconnect = isPasswordPrompt && nextSaveVault ? autoReconnect : undefined;
       if (source === "sftp") {
-        await sftpApi.sftpSubmitSecret(prompt.tab_id, secret, saveVault, nextAutoReconnect);
+        await sftpApi.sftpSubmitSecret(prompt.tab_id, secret, nextSaveVault, nextAutoReconnect);
       } else {
-        await sessionApi.sessionSubmitSecret(prompt.tab_id, secret, saveVault, nextAutoReconnect);
+        await sessionApi.sessionSubmitSecret(prompt.tab_id, secret, nextSaveVault, nextAutoReconnect);
       }
       setSecret("");
       setSaveVault(false);
@@ -97,6 +99,11 @@ export const SecretPromptModal: React.FC<SecretPromptModalProps> = ({
   };
 
   const handleDismiss = () => {
+    if (isSudoPrompt && source === "sftp") {
+      void sftpApi.sftpCancelSudoPrompt(prompt.tab_id).catch(() => {});
+      onClose();
+      return;
+    }
     onCancelAutoReconnect?.(prompt.tab_id);
     if (onAbortTab) {
       onAbortTab(prompt.tab_id, source);
@@ -114,9 +121,11 @@ export const SecretPromptModal: React.FC<SecretPromptModalProps> = ({
       onClose={handleDismiss}
       busy={submitting}
       title={
-        prompt.prompt_type === "KEY_PASSPHRASE"
-          ? t("auth.title_passphrase")
-          : t("auth.title_password")
+        isSudoPrompt
+          ? t("auth.title_sudo")
+          : prompt.prompt_type === "KEY_PASSPHRASE"
+            ? t("auth.title_passphrase")
+            : t("auth.title_password")
       }
       subtitle={prompt.prompt_text || undefined}
       icon={<KeyRound className="h-4 w-4" />}
@@ -146,31 +155,38 @@ export const SecretPromptModal: React.FC<SecretPromptModalProps> = ({
           }
         />
 
-        <div className="flex items-center justify-between gap-3 min-h-6 pt-1 whitespace-nowrap">
-          <Checkbox
-            checked={saveVault}
-            onCheckedChange={(checked) => {
-              setSaveVault(checked);
-              if (!checked) setAutoReconnect(false);
-            }}
-            label={t("auth.save_vault")}
-          />
+        {!isSudoPrompt && (
+          <div className="flex items-center justify-between gap-3 min-h-6 pt-1 whitespace-nowrap">
+            <Checkbox
+              checked={saveVault}
+              onCheckedChange={(checked) => {
+                setSaveVault(checked);
+                if (!checked) setAutoReconnect(false);
+              }}
+              label={t("auth.save_vault")}
+            />
 
-          {isPasswordPrompt && (
-            <div
-              className={`flex items-center shrink-0 transition-opacity duration-150 ${
-                saveVault ? "opacity-100" : "opacity-0 pointer-events-none"
-              }`}
-            >
-              <Switch
-                disabled={!saveVault}
-                checked={autoReconnect && saveVault}
-                onChange={(checked) => setAutoReconnect(checked)}
-                label={t("session.auto_reconnect")}
-              />
-            </div>
-          )}
-        </div>
+            {isPasswordPrompt && (
+              <div
+                className={`flex items-center shrink-0 transition-opacity duration-150 ${
+                  saveVault ? "opacity-100" : "opacity-0 pointer-events-none"
+                }`}
+              >
+                <Switch
+                  disabled={!saveVault}
+                  checked={autoReconnect && saveVault}
+                  onChange={(checked) => setAutoReconnect(checked)}
+                  label={t("session.auto_reconnect")}
+                />
+              </div>
+            )}
+          </div>
+        )}
+        {isSudoPrompt && (
+          <p className="text-[11px] text-[#8b949e] leading-relaxed">
+            {t("auth.sudo_ram_notice")}
+          </p>
+        )}
       </div>
     </ActionModal>
   );

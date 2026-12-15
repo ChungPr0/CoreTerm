@@ -20,6 +20,7 @@ import {
   RotateCw,
   Server,
   Shield,
+  ShieldAlert,
   Terminal,
   TextSelect,
   Trash2,
@@ -35,6 +36,7 @@ import {
 } from "@/modules/files";
 import { useSettingsStore } from "@/modules/settings/useSettingsStore";
 import type { ContextMenuEntry } from "@/shared/ui";
+import { isSftpPermissionDeniedError } from "@/shared/utils/formatError";
 import { getShortcutChord } from "@/shared/utils/shortcuts";
 import type { FileItem, SftpConnectionState, SftpTransferJobDto } from "../types";
 
@@ -102,6 +104,7 @@ export interface BuildQueueMenuOpts {
   t: (key: string, params?: Record<string, string | number>) => string;
   onPause: (jobId: string) => void;
   onResume: (jobId: string) => void;
+  onRetrySudo?: (jobId: string) => void;
   onCancel: (jobId: string) => void;
   onClearFinished: () => void;
   onToggleExpand?: () => void;
@@ -585,6 +588,7 @@ export function buildQueueMenu(opts: BuildQueueMenuOpts): ContextMenuEntry[] {
     t,
     onPause,
     onResume,
+    onRetrySudo,
     onCancel,
     onClearFinished,
     onToggleExpand,
@@ -609,6 +613,17 @@ export function buildQueueMenu(opts: BuildQueueMenuOpts): ContextMenuEntry[] {
         label: t("sftp.queue_resume"),
         icon: <Play className="h-3.5 w-3.5" />,
         onSelect: () => onResume(job.job_id),
+      });
+    } else if (
+      job.status === "FAILED" &&
+      onRetrySudo &&
+      isSftpPermissionDeniedError(job.error_message)
+    ) {
+      entries.push({
+        id: "queue-retry-sudo",
+        label: t("sftp.retry_as_sudo"),
+        icon: <ShieldAlert className="h-3.5 w-3.5 text-amber-400" />,
+        onSelect: () => onRetrySudo(job.job_id),
       });
     }
     if (job.status === "QUEUED" || job.status === "RUNNING" || job.status === "PAUSED") {

@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex};
 
 use tokio_util::sync::CancellationToken;
 
-use super::conflict::BatchConflictState;
+use super::conflict::{BatchConflictState, BatchSudoState};
 use crate::ipc::dto::SftpTransferJobDto;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -76,12 +76,22 @@ pub struct TransferJobRecord {
     pub paused: AtomicBool,
     pub run_gen: AtomicU64,
     pub conflict_resolved: AtomicBool,
+    pub use_sudo: AtomicBool,
     pub exec_lock: tokio::sync::Mutex<()>,
     pub cancel_token: CancellationToken,
     pub batch_conflict: Arc<BatchConflictState>,
+    pub batch_sudo: Arc<BatchSudoState>,
 }
 
 impl TransferJobRecord {
+    pub fn uses_sudo(&self) -> bool {
+        self.use_sudo.load(Ordering::Acquire)
+    }
+
+    pub fn enable_sudo(&self) {
+        self.use_sudo.store(true, Ordering::Release);
+    }
+
     pub fn mark_conflict_resolved(&self) {
         self.conflict_resolved.store(true, Ordering::Release);
     }
@@ -184,7 +194,7 @@ impl TransferJobRecord {
 
 #[cfg(test)]
 mod tests {
-    use super::super::conflict::ConflictPolicy;
+    use super::super::conflict::{BatchSudoPolicy, ConflictPolicy};
     use super::*;
 
     fn sample_job() -> TransferJobRecord {
@@ -203,9 +213,11 @@ mod tests {
             paused: AtomicBool::new(false),
             run_gen: AtomicU64::new(0),
             conflict_resolved: AtomicBool::new(false),
+            use_sudo: AtomicBool::new(false),
             exec_lock: tokio::sync::Mutex::new(()),
             cancel_token: CancellationToken::new(),
             batch_conflict: BatchConflictState::new(ConflictPolicy::Ask),
+            batch_sudo: BatchSudoState::new(BatchSudoPolicy::Ask),
         }
     }
 

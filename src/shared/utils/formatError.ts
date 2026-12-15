@@ -60,6 +60,17 @@ export function extractRawErrorMessage(err: unknown): string {
   return String(err).trim();
 }
 
+export function isSftpPermissionDeniedError(err: unknown): boolean {
+  const raw = extractRawErrorMessage(err);
+  if (!raw) return false;
+  return /permission denied|access is denied/i.test(raw);
+}
+
+export function isSudoCancelledError(err: unknown): boolean {
+  const raw = extractRawErrorMessage(err);
+  return /sudo authentication cancelled/i.test(raw);
+}
+
 export function formatLocalizedError(err: unknown, t: TranslateFn): string {
   const raw = dedupeErrorText(extractRawErrorMessage(err));
   if (!raw) return t("errors.unknown");

@@ -1,11 +1,17 @@
 import React from "react";
-import { Download, Upload } from "lucide-react";
+import { Download, ShieldAlert, Upload } from "lucide-react";
 import { NameModal } from "@/modules/files";
 import { useI18n } from "@/shared/i18n";
+import { ActionModal, sanitizeTooltipText } from "@/shared/ui";
 import type { SftpDragPreview } from "../hooks/useSftpFileDrag";
-import type { FileItem, SftpTransferConflictEventDto } from "../types";
+import type {
+  FileItem,
+  SftpTransferConflictEventDto,
+  SftpTransferSudoEventDto,
+} from "../types";
 import { ChmodModal } from "./ChmodModal";
 import { ConflictModal, type ConflictAction } from "./ConflictModal";
+import { SudoTransferModal, type SftpActionSudoPrompt } from "./SudoTransferModal";
 import { TransferConfirmModal, type PendingTransfer } from "./TransferConfirmModal";
 
 export type NamePromptState =
@@ -20,6 +26,12 @@ interface SftpOverlaysProps {
   onConfirmTransfer: () => Promise<void>;
   activeConflict: SftpTransferConflictEventDto | null;
   onResolveConflict: (action: ConflictAction, applyAll: boolean) => void;
+  activeTransferSudo: SftpTransferSudoEventDto | null;
+  onResolveTransferSudo: (useSudo: boolean, applyAll: boolean) => void;
+  actionSudoPrompt: SftpActionSudoPrompt | null;
+  actionSudoBusy: boolean;
+  onCancelActionSudo: () => void;
+  onConfirmActionSudo: () => Promise<void>;
   nameModal: NamePromptState | null;
   onCancelNameModal: () => void;
   onSubmitNameModal: (value: string) => Promise<void>;
@@ -36,6 +48,12 @@ export const SftpOverlays: React.FC<SftpOverlaysProps> = ({
   onConfirmTransfer,
   activeConflict,
   onResolveConflict,
+  activeTransferSudo,
+  onResolveTransferSudo,
+  actionSudoPrompt,
+  actionSudoBusy,
+  onCancelActionSudo,
+  onConfirmActionSudo,
   nameModal,
   onCancelNameModal,
   onSubmitNameModal,
@@ -56,6 +74,40 @@ export const SftpOverlays: React.FC<SftpOverlaysProps> = ({
       />
 
       <ConflictModal conflict={activeConflict} onResolve={onResolveConflict} />
+
+      <SudoTransferModal
+        prompt={activeTransferSudo}
+        onResolve={onResolveTransferSudo}
+      />
+
+      <ActionModal
+        isOpen={actionSudoPrompt !== null}
+        onClose={onCancelActionSudo}
+        busy={actionSudoBusy}
+        title={actionSudoPrompt?.title ?? t("sftp.sudo_prompt_title")}
+        icon={<ShieldAlert className="h-4 w-4" />}
+        iconTone="warning"
+        size="sm"
+        confirmLabel={t("sftp.retry_as_sudo")}
+        confirmVariant="primary"
+        confirmIcon={<ShieldAlert className="h-3.5 w-3.5" />}
+        confirmAutoFocus
+        onConfirm={onConfirmActionSudo}
+      >
+        {actionSudoPrompt && (
+          <div className="space-y-2 text-xs leading-relaxed">
+            <p className="text-slate-300">{actionSudoPrompt.description}</p>
+            {actionSudoPrompt.targetPath && (
+              <div
+                className="truncate rounded border border-[#21262d] bg-[#161b22] px-2.5 py-1.5 font-mono text-[11px] text-amber-300"
+                data-tooltip={actionSudoPrompt.targetPath}
+              >
+                {sanitizeTooltipText(actionSudoPrompt.targetPath)}
+              </div>
+            )}
+          </div>
+        )}
+      </ActionModal>
 
       <NameModal
         prompt={nameModal}

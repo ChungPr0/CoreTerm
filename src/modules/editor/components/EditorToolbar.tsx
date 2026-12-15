@@ -24,6 +24,7 @@ interface EditorToolbarProps {
   wordWrap: boolean;
   effectiveReadonly: boolean;
   fileReadonly: boolean;
+  sudoMode?: boolean;
   loading: boolean;
   retrying?: boolean;
   saving: boolean;
@@ -51,6 +52,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
   wordWrap,
   effectiveReadonly,
   fileReadonly,
+  sudoMode = false,
   loading,
   retrying = false,
   saving,
@@ -131,6 +133,15 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
           <span className="truncate font-semibold text-[#e6edf3]">
             {t("editor.title")} — {hostLabel}
           </span>
+          {isRemote && sudoMode && (
+            <span
+              className="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-[9px] font-semibold leading-none text-amber-300 shrink-0"
+              data-tooltip={t("editor.sudo_badge_tooltip")}
+              data-tooltip-placement="bottom"
+            >
+              SUDO
+            </span>
+          )}
         </div>
 
         <div
@@ -212,7 +223,9 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
         <div
           data-tooltip={
             fileReadonly
-              ? t("editor.lock_readonly_file")
+              ? isRemote
+                ? t("editor.unlock_with_sudo")
+                : t("editor.lock_readonly_file")
               : effectiveReadonly
                 ? t("editor.unlock_edit")
                 : t("editor.lock_readonly")
@@ -224,10 +237,10 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
             size="sm"
             tone={effectiveReadonly ? "rose" : "default"}
             active={effectiveReadonly}
-            disabled={!editorReady || fileReadonly}
+            disabled={!editorReady || (fileReadonly && (!isRemote || isRemoteOffline))}
             onClick={onToggleReadonly}
             className={
-              fileReadonly
+              fileReadonly && (!isRemote || isRemoteOffline)
                 ? "border-rose-500/50 bg-rose-500/15 text-rose-400 opacity-100 cursor-not-allowed hover:bg-rose-500/15 hover:text-rose-400"
                 : effectiveReadonly
                   ? "border-rose-500/50 bg-rose-500/15 text-rose-400"

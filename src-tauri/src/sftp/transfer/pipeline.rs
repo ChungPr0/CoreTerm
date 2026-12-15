@@ -8,14 +8,15 @@ use tauri::{AppHandle, Emitter};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncSeekExt, AsyncWrite, AsyncWriteExt};
 
 use super::conflict::{
-    find_non_colliding_dest, resolve_destination_conflict, ConflictContext, ConflictDetails,
-    ConflictPolicy,
+    find_non_colliding_dest, resolve_destination_conflict, resolve_transfer_sudo_prompt,
+    ConflictContext, ConflictDetails, ConflictPolicy,
 };
 use super::job::{TransferDirection, TransferJobRecord};
 use crate::core::defaults::{SFTP_COPY_CHUNK_BYTES, SFTP_PROGRESS_EMIT_INTERVAL_MS};
 use crate::core::error::{dedupe_error_text, CoreError, CoreResult};
 use crate::core::path_guard::{remote_leaf_name, validate_local_write_path};
 use crate::ipc::events::EVENT_SFTP_TRANSFER_PROGRESS;
+use crate::sftp::error_map::is_permission_denied_error;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TransferEndState {
@@ -65,11 +66,21 @@ pub async fn run_transfer_checking_conflict(
     let mut resume_offset = 0u64;
 
     let dest_meta = match job.direction {
-        TransferDirection::Upload => ctx
-            .client
-            .try_stat(&dest_path)
-            .await?
-            .map(|a| (a.len(), a.mtime.map(|m| m as u64 * 1000), a.file_type().is_dir())),
+        TransferDirection::Upload => match ctx.client.try_stat(&dest_path, job.uses_sudo()).await {
+            Ok(meta) => meta.map(|a| (a.len(), a.mtime.map(|m| m as u64 * 1000), a.file_type().is_dir())),
+            Err(err) if !job.uses_sudo() && is_permission_denied_error(&err) => {
+                if resolve_transfer_sudo_prompt(ctx, job, &dest_path, &err.to_string()).await {
+                    job.enable_sudo();
+                    ctx.client
+                        .try_stat(&dest_path, true)
+                        .await?
+                        .map(|a| (a.len(), a.mtime.map(|m| m as u64 * 1000), a.file_type().is_dir()))
+                } else {
+                    return Err(err);
+                }
+            }
+            Err(err) => return Err(err),
+        },
         TransferDirection::Download => {
             validate_local_write_path(Path::new(&dest_path))?;
             match tokio::fs::metadata(&dest_path).await {
@@ -116,7 +127,9 @@ pub async fn run_transfer_checking_conflict(
                 resume_offset = if can_resume { dest_size } else { 0 };
             }
             ConflictPolicy::Rename => {
-                dest_path = find_non_colliding_dest(ctx.client, job.direction, &dest_path).await?;
+                dest_path =
+                    find_non_colliding_dest(ctx.client, job.direction, &dest_path, job.uses_sudo())
+                        .await?;
                 if job.direction == TransferDirection::Download {
                     validate_local_write_path(Path::new(&dest_path))?;
                 }
@@ -170,7 +183,7 @@ pub async fn run_transfer_with_offset(
                         "Source file was truncated while paused".to_string(),
                     ));
                 }
-                let dest_meta = ctx.client.try_stat(&dest_path).await?;
+                let dest_meta = ctx.client.try_stat(&dest_path, job.uses_sudo()).await?;
                 let dest_len = dest_meta.map(|a| a.len()).unwrap_or(0);
                 if dest_len < offset {
                     return Err(CoreError::Validation(
@@ -182,7 +195,22 @@ pub async fn run_transfer_with_offset(
             if offset > 0 {
                 reader.seek(SeekFrom::Start(offset)).await?;
             }
-            let mut writer = ctx.client.open_write(&dest_path, offset == 0).await?;
+            let mut writer = match ctx
+                .client
+                .open_write(&dest_path, offset == 0, job.uses_sudo())
+                .await
+            {
+                Ok(w) => w,
+                Err(err) if !job.uses_sudo() && is_permission_denied_error(&err) => {
+                    if resolve_transfer_sudo_prompt(ctx, job, &dest_path, &err.to_string()).await {
+                        job.enable_sudo();
+                        ctx.client.open_write(&dest_path, offset == 0, true).await?
+                    } else {
+                        return Err(err);
+                    }
+                }
+                Err(err) => return Err(err),
+            };
             if offset > 0 {
                 writer.seek(SeekFrom::Start(offset)).await.map_err(|e| {
                     CoreError::Sftp(format!("Seek failed: {}", dedupe_error_text(&e.to_string())))
@@ -204,7 +232,18 @@ pub async fn run_transfer_with_offset(
                     ));
                 }
             }
-            let mut reader = ctx.client.open_read(&job.source_path).await?;
+            let mut reader = match ctx.client.open_read(&job.source_path, job.uses_sudo()).await {
+                Ok(r) => r,
+                Err(err) if !job.uses_sudo() && is_permission_denied_error(&err) => {
+                    if resolve_transfer_sudo_prompt(ctx, job, &dest_path, &err.to_string()).await {
+                        job.enable_sudo();
+                        ctx.client.open_read(&job.source_path, true).await?
+                    } else {
+                        return Err(err);
+                    }
+                }
+                Err(err) => return Err(err),
+            };
             if offset > 0 {
                 reader.seek(SeekFrom::Start(offset)).await.map_err(|e| {
                     CoreError::Sftp(format!("Seek failed: {}", dedupe_error_text(&e.to_string())))

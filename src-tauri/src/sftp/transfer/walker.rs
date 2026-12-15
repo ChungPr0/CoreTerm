@@ -18,6 +18,7 @@ pub async fn collect_upload_plan(
     client: &RemoteSftpClient,
     local_paths: Vec<String>,
     remote_dir: &str,
+    use_sudo: bool,
     cancel_token: &CancellationToken,
 ) -> CoreResult<Vec<TransferJobSpec>> {
     let target_root = normalize_remote_path(remote_dir);
@@ -56,7 +57,7 @@ pub async fn collect_upload_plan(
 
         if root_path.is_dir() {
             let dest_base = join_remote_path(&target_root, &root_name)?;
-            client.ensure_remote_dir_all(&dest_base).await?;
+            client.ensure_remote_dir_all(&dest_base, use_sudo).await?;
             let mut queue: VecDeque<(PathBuf, String, usize)> = VecDeque::new();
             queue.push_back((root_path, dest_base, 0));
 
@@ -84,7 +85,7 @@ pub async fn collect_upload_plan(
                         continue;
                     };
                     if child_meta.is_dir() {
-                        client.ensure_remote_dir_all(&child_remote).await?;
+                        client.ensure_remote_dir_all(&child_remote, use_sudo).await?;
                         queue.push_back((child_local, child_remote, depth + 1));
                     } else if child_meta.is_file() {
                         specs.push(TransferJobSpec {
@@ -116,8 +117,10 @@ pub async fn collect_download_plan(
     client: &RemoteSftpClient,
     remote_paths: Vec<String>,
     local_dir: &str,
+    use_sudo: bool,
     cancel_token: &CancellationToken,
 ) -> CoreResult<Vec<TransferJobSpec>> {
+    let sftp = client.session_for(use_sudo).await?;
     let local_root = PathBuf::from(local_dir.trim());
     validate_local_download_root(&local_root)?;
     if !local_root.is_dir() {
@@ -134,8 +137,7 @@ pub async fn collect_download_plan(
             return Err(CoreError::Sftp("Connection cancelled".to_string()));
         }
         let norm_remote = normalize_remote_path(&raw_remote);
-        let attrs = client
-            .sftp
+        let attrs = sftp
             .symlink_metadata(&norm_remote)
             .await
             .map_err(|e| CoreError::Sftp(format!("Stat '{norm_remote}': {}", fmt_sftp_err(&e))))?;
@@ -165,8 +167,7 @@ pub async fn collect_download_plan(
                         "Directory tree exceeds maximum transfer depth or entry limit".to_string(),
                     ));
                 }
-                let children = client
-                    .sftp
+                let children = sftp
                     .read_dir(&cur_remote)
                     .await
                     .map_err(|e| {
@@ -211,9 +212,7 @@ pub async fn collect_download_plan(
             }
         } else {
             let eff_attrs = if attrs.file_type().is_symlink() {
-                client
-                    .sftp
-                    .metadata(&norm_remote)
+                sftp.metadata(&norm_remote)
                     .await
                     .map_err(|e| {
                         CoreError::Sftp(format!(

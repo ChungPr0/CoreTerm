@@ -64,6 +64,7 @@ export interface EditorTabMeta {
   name: string;
   hostLabel: string;
   dirty?: boolean;
+  initialSudo?: boolean;
 }
 
 export interface FileContentDto {

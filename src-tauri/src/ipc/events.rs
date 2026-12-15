@@ -10,6 +10,7 @@ pub const EVENT_SFTP_AUTH_PROMPT: &str = "sftp:auth_prompt";
 pub const EVENT_SFTP_HOST_KEY_PROMPT: &str = "sftp:host_key_prompt";
 pub const EVENT_SFTP_TRANSFER_PROGRESS: &str = "sftp:transfer_progress";
 pub const EVENT_SFTP_TRANSFER_CONFLICT: &str = "sftp:transfer_conflict";
+pub const EVENT_SFTP_TRANSFER_SUDO: &str = "sftp:transfer_sudo";
 
 pub const EVENT_OPEN_DIRECTORY: &str = "open-directory";
 pub const EVENT_OPEN_FILE: &str = "open-file";

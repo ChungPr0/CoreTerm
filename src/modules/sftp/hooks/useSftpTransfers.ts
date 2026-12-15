@@ -2,14 +2,20 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { open as openNativeDialog } from "@tauri-apps/plugin-dialog";
 import { resolveItemInCwd, type DirectoryBrowser } from "@/modules/files";
 import type { SftpConflictPolicy } from "@/shared/types/ipc";
-import { extractRawErrorMessage } from "@/shared/utils/formatError";
+import {
+  extractRawErrorMessage,
+  isSftpPermissionDeniedError,
+  isSudoCancelledError,
+} from "@/shared/utils/formatError";
 import { sftpApi } from "../api/sftpApi";
 import type {
   SftpConnectionState,
   SftpTransferConflictEventDto,
   SftpTransferJobDto,
+  SftpTransferSudoEventDto,
 } from "../types";
 import type { ConflictAction } from "../components/ConflictModal";
+import type { SftpActionSudoPrompt } from "../components/SudoTransferModal";
 import type { PendingTransfer } from "../components/TransferConfirmModal";
 
 interface UseSftpTransfersOptions {
@@ -21,6 +27,8 @@ interface UseSftpTransfersOptions {
   remoteBrowser: DirectoryBrowser;
   localBrowser: DirectoryBrowser;
   onError: (err: unknown) => void;
+  onRequestSudoPrompt?: (prompt: SftpActionSudoPrompt) => void;
+  t: (key: string, params?: Record<string, string | number>) => string;
 }
 
 function pathBaseName(p: string): string {
@@ -37,10 +45,13 @@ export function useSftpTransfers({
   remoteBrowser,
   localBrowser,
   onError,
+  onRequestSudoPrompt,
+  t,
 }: UseSftpTransfersOptions) {
   const [jobs, setJobs] = useState<SftpTransferJobDto[]>([]);
   const [queueOpen, setQueueOpen] = useState(false);
   const [conflicts, setConflicts] = useState<SftpTransferConflictEventDto[]>([]);
+  const [sudoPrompts, setSudoPrompts] = useState<SftpTransferSudoEventDto[]>([]);
   const [pendingTransfer, setPendingTransfer] = useState<PendingTransfer | null>(null);
   const [transferBusy, setTransferBusy] = useState(false);
 
@@ -49,6 +60,7 @@ export function useSftpTransfers({
   const policyRef = useRef(conflictPolicy);
   const confirmBeforeTransferRef = useRef(confirmBeforeTransfer);
   const conflictsRef = useRef(conflicts);
+  const sudoPromptsRef = useRef(sudoPrompts);
   const alertedJobsRef = useRef(new Set<string>());
   const remoteRefreshTimerRef = useRef<number | null>(null);
   const localRefreshTimerRef = useRef<number | null>(null);
@@ -59,13 +71,18 @@ export function useSftpTransfers({
   const remoteRef = useRef(remoteBrowser);
   const localRef = useRef(localBrowser);
   const onErrorRef = useRef(onError);
+  const onRequestSudoPromptRef = useRef(onRequestSudoPrompt);
+  const tRef = useRef(t);
 
   policyRef.current = conflictPolicy;
   confirmBeforeTransferRef.current = confirmBeforeTransfer;
   conflictsRef.current = conflicts;
+  sudoPromptsRef.current = sudoPrompts;
   remoteRef.current = remoteBrowser;
   localRef.current = localBrowser;
   onErrorRef.current = onError;
+  onRequestSudoPromptRef.current = onRequestSudoPrompt;
+  tRef.current = t;
 
   useEffect(() => {
     mountedRef.current = true;
@@ -97,7 +114,7 @@ export function useSftpTransfers({
   }, []);
 
   const runTransfer = useCallback(
-    async (pending: PendingTransfer) => {
+    async (pending: PendingTransfer, useSudo = false) => {
       const targetKind = pending.direction === "upload" ? "remote" : "local";
       const browserRef = targetKind === "remote" ? remoteRef : localRef;
       const curCwd = browserRef.current.cwdRef.current;
@@ -116,8 +133,8 @@ export function useSftpTransfers({
       }
       const added =
         pending.direction === "upload"
-          ? await sftpApi.sftpUpload(tabId, pending.paths, pending.destDir, policyRef.current)
-          : await sftpApi.sftpDownload(tabId, pending.paths, pending.destDir, policyRef.current);
+          ? await sftpApi.sftpUpload(tabId, pending.paths, pending.destDir, policyRef.current, useSudo)
+          : await sftpApi.sftpDownload(tabId, pending.paths, pending.destDir, policyRef.current, useSudo);
       if (!mountedRef.current) return;
       scheduleDirRefresh(pending.direction === "upload" ? "UPLOAD" : "DOWNLOAD");
       setJobs((prev) => {
@@ -132,18 +149,45 @@ export function useSftpTransfers({
     [tabId, scheduleDirRefresh]
   );
 
+  const handlePlanTransferError = useCallback(
+    (pending: PendingTransfer, err: unknown) => {
+      if (!mountedRef.current) return;
+      if (isSudoCancelledError(err)) return;
+      if (isSftpPermissionDeniedError(err) && onRequestSudoPromptRef.current) {
+        onRequestSudoPromptRef.current({
+          title: tRef.current("sftp.sudo_prompt_title"),
+          description:
+            pending.direction === "upload"
+              ? tRef.current("sftp.sudo_upload_desc")
+              : tRef.current("sftp.sudo_download_desc"),
+          targetPath: pending.direction === "upload" ? pending.destDir : pending.paths[0],
+          onConfirm: async () => {
+            try {
+              await runTransfer(pending, true);
+            } catch (retryErr) {
+              if (mountedRef.current && !isSudoCancelledError(retryErr)) {
+                onErrorRef.current(retryErr);
+              }
+            }
+          },
+        });
+        return;
+      }
+      onErrorRef.current(err);
+    },
+    [runTransfer]
+  );
+
   const requestUpload = useCallback((localPaths: string[], targetDestDir?: string) => {
     const destDir = targetDestDir || remoteRef.current.cwdRef.current;
     if (connStateRef.current !== "CONNECTED" || !destDir || localPaths.length === 0) return;
     const pending: PendingTransfer = { direction: "upload", paths: localPaths, destDir };
     if (!confirmBeforeTransferRef.current) {
-      void runTransfer(pending).catch((err) => {
-        if (mountedRef.current) onErrorRef.current(err);
-      });
+      void runTransfer(pending).catch((err) => handlePlanTransferError(pending, err));
       return;
     }
     setPendingTransfer(pending);
-  }, [connStateRef, runTransfer]);
+  }, [connStateRef, handlePlanTransferError, runTransfer]);
 
   const requestDownload = useCallback(
     async (remotePaths: string[], targetDestDir?: string) => {
@@ -160,24 +204,23 @@ export function useSftpTransfers({
       if (!destDir) return;
       const pending: PendingTransfer = { direction: "download", paths: remotePaths, destDir };
       if (!confirmBeforeTransferRef.current) {
-        void runTransfer(pending).catch((err) => {
-          if (mountedRef.current) onErrorRef.current(err);
-        });
+        void runTransfer(pending).catch((err) => handlePlanTransferError(pending, err));
         return;
       }
       setPendingTransfer(pending);
     },
-    [connStateRef, runTransfer, showLocalRef]
+    [connStateRef, handlePlanTransferError, runTransfer, showLocalRef]
   );
 
   const confirmPendingTransfer = useCallback(async () => {
     if (!pendingTransfer || transferBusyRef.current) return;
+    const current = pendingTransfer;
     transferBusyRef.current = true;
     setTransferBusy(true);
     try {
-      await runTransfer(pendingTransfer);
+      await runTransfer(current);
     } catch (err) {
-      if (mountedRef.current) onErrorRef.current(err);
+      handlePlanTransferError(current, err);
     } finally {
       transferBusyRef.current = false;
       if (mountedRef.current) {
@@ -185,7 +228,7 @@ export function useSftpTransfers({
         setPendingTransfer(null);
       }
     }
-  }, [pendingTransfer, runTransfer]);
+  }, [handlePlanTransferError, pendingTransfer, runTransfer]);
 
   const cancelPendingTransfer = useCallback(() => {
     if (!transferBusyRef.current) setPendingTransfer(null);
@@ -244,6 +287,41 @@ export function useSftpTransfers({
       } catch (err) {
         onErrorRef.current(err);
       }
+    },
+    [tabId]
+  );
+
+  const handleTransferSudo = useCallback((prompt: SftpTransferSudoEventDto) => {
+    setSudoPrompts((prev) =>
+      prev.some((p) => p.prompt_id === prompt.prompt_id) ? prev : [...prev, prompt]
+    );
+  }, []);
+
+  const resolveTransferSudo = useCallback(
+    async (useSudo: boolean, applyAll: boolean) => {
+      const active = sudoPromptsRef.current[0];
+      if (!active) return;
+      setSudoPrompts((prev) => prev.filter((p) => p.prompt_id !== active.prompt_id));
+      try {
+        await sftpApi.sftpResolveSudoPrompt(tabId, active.prompt_id, useSudo, applyAll);
+      } catch (err) {
+        onErrorRef.current(err);
+      }
+    },
+    [tabId]
+  );
+
+  const retryTransferSudo = useCallback(
+    (jobId: string) => {
+      alertedJobsRef.current.delete(jobId);
+      void sftpApi.sftpRetryTransferSudo(tabId, jobId).catch((err) => {
+        const msg = extractRawErrorMessage(err);
+        if (/not found/i.test(msg)) {
+          setJobs((prev) => prev.filter((j) => j.job_id !== jobId));
+        } else {
+          onErrorRef.current(err);
+        }
+      });
     },
     [tabId]
   );
@@ -325,6 +403,7 @@ export function useSftpTransfers({
     queueOpen,
     setQueueOpen,
     conflicts,
+    sudoPrompts,
     pendingTransfer,
     transferBusy,
     requestUpload,
@@ -335,6 +414,9 @@ export function useSftpTransfers({
     handleProgress,
     handleConflict,
     resolveConflict,
+    handleTransferSudo,
+    resolveTransferSudo,
+    retryTransferSudo,
     pauseTransfer,
     resumeTransfer,
     cancelTransfer,

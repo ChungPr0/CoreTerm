@@ -6,7 +6,10 @@ use tauri::AppHandle;
 use tokio::sync::{oneshot, Semaphore};
 use tokio_util::sync::CancellationToken;
 
-use super::conflict::{BatchConflictState, ConflictContext, ConflictDecision, ConflictPolicy};
+use super::conflict::{
+    BatchConflictState, BatchSudoPolicy, BatchSudoState, ConflictContext, ConflictDecision,
+    ConflictPolicy, SudoPromptDecision,
+};
 use super::job::{TransferJobRecord, TransferJobSpec, TransferJobStatus};
 use super::pipeline::{
     emit_progress, run_transfer_checking_conflict, run_transfer_with_offset, TransferEndState,
@@ -28,6 +31,7 @@ pub struct TransferEngine {
     jobs_order: Mutex<Vec<String>>,
     jobs: DashMap<String, Arc<TransferJobRecord>>,
     pending_conflicts: DashMap<String, oneshot::Sender<ConflictDecision>>,
+    pending_sudo_prompts: DashMap<String, oneshot::Sender<SudoPromptDecision>>,
 }
 
 impl TransferEngine {
@@ -46,6 +50,7 @@ impl TransferEngine {
             jobs_order: Mutex::new(Vec::new()),
             jobs: DashMap::new(),
             pending_conflicts: DashMap::new(),
+            pending_sudo_prompts: DashMap::new(),
         })
     }
 
@@ -55,6 +60,14 @@ impl TransferEngine {
         let keys: Vec<String> = self.pending_conflicts.iter().map(|e| e.key().clone()).collect();
         for key in keys {
             self.pending_conflicts.remove(&key);
+        }
+        let sudo_keys: Vec<String> = self
+            .pending_sudo_prompts
+            .iter()
+            .map(|e| e.key().clone())
+            .collect();
+        for key in sudo_keys {
+            self.pending_sudo_prompts.remove(&key);
         }
     }
 
@@ -94,12 +107,23 @@ impl TransferEngine {
         local_paths: Vec<String>,
         remote_dir: String,
         conflict_policy: String,
+        use_sudo: bool,
     ) -> CoreResult<Vec<SftpTransferJobDto>> {
         let batch = BatchConflictState::new(ConflictPolicy::parse(&conflict_policy));
-        let specs =
-            collect_upload_plan(&self.client, local_paths, &remote_dir, &self.session_cancel)
-                .await?;
-        Ok(self.spawn_planned_jobs(specs, batch))
+        let batch_sudo = BatchSudoState::new(if use_sudo {
+            BatchSudoPolicy::AllowAll
+        } else {
+            BatchSudoPolicy::Ask
+        });
+        let specs = collect_upload_plan(
+            &self.client,
+            local_paths,
+            &remote_dir,
+            use_sudo,
+            &self.session_cancel,
+        )
+        .await?;
+        Ok(self.spawn_planned_jobs(specs, batch, batch_sudo, use_sudo))
     }
 
     pub async fn enqueue_downloads(
@@ -107,22 +131,37 @@ impl TransferEngine {
         remote_paths: Vec<String>,
         local_dir: String,
         conflict_policy: String,
+        use_sudo: bool,
     ) -> CoreResult<Vec<SftpTransferJobDto>> {
         let batch = BatchConflictState::new(ConflictPolicy::parse(&conflict_policy));
-        let specs =
-            collect_download_plan(&self.client, remote_paths, &local_dir, &self.session_cancel)
-                .await?;
-        Ok(self.spawn_planned_jobs(specs, batch))
+        let batch_sudo = BatchSudoState::new(if use_sudo {
+            BatchSudoPolicy::AllowAll
+        } else {
+            BatchSudoPolicy::Ask
+        });
+        let specs = collect_download_plan(
+            &self.client,
+            remote_paths,
+            &local_dir,
+            use_sudo,
+            &self.session_cancel,
+        )
+        .await?;
+        Ok(self.spawn_planned_jobs(specs, batch, batch_sudo, use_sudo))
     }
 
     fn spawn_planned_jobs(
         self: &Arc<Self>,
         specs: Vec<TransferJobSpec>,
         batch: Arc<BatchConflictState>,
+        batch_sudo: Arc<BatchSudoState>,
+        use_sudo: bool,
     ) -> Vec<SftpTransferJobDto> {
         specs
             .into_iter()
-            .map(|spec| self.spawn_file_job(spec, 0, Arc::clone(&batch)))
+            .map(|spec| {
+                self.spawn_file_job(spec, 0, Arc::clone(&batch), Arc::clone(&batch_sudo), use_sudo)
+            })
             .collect()
     }
 
@@ -163,6 +202,37 @@ impl TransferEngine {
         Ok(())
     }
 
+    pub fn retry_job_with_sudo(self: &Arc<Self>, job_id: &str) -> CoreResult<()> {
+        let job = self.get_job(job_id)?;
+        job.enable_sudo();
+        let Some((next_gen, forced_offset)) = job.begin_resume() else {
+            return Ok(());
+        };
+        emit_progress(&self.app, &job);
+
+        let engine = Arc::clone(self);
+        tokio::spawn(async move {
+            engine.execute_job(job, next_gen, forced_offset).await;
+        });
+        Ok(())
+    }
+
+    pub fn resolve_sudo_prompt(
+        &self,
+        prompt_id: &str,
+        use_sudo: bool,
+        apply_to_all: bool,
+    ) -> CoreResult<()> {
+        let (_, tx) = self.pending_sudo_prompts.remove(prompt_id).ok_or_else(|| {
+            CoreError::NotFound(format!("Sudo prompt not found: {prompt_id}"))
+        })?;
+        let _ = tx.send(SudoPromptDecision {
+            use_sudo,
+            apply_to_all,
+        });
+        Ok(())
+    }
+
     pub fn resolve_conflict(
         &self,
         conflict_id: &str,
@@ -185,6 +255,8 @@ impl TransferEngine {
         spec: TransferJobSpec,
         resume_offset: u64,
         batch_conflict: Arc<BatchConflictState>,
+        batch_sudo: Arc<BatchSudoState>,
+        use_sudo: bool,
     ) -> SftpTransferJobDto {
         let job_id = uuid::Uuid::new_v4().to_string();
         let record = Arc::new(TransferJobRecord {
@@ -202,9 +274,11 @@ impl TransferEngine {
             paused: AtomicBool::new(false),
             run_gen: AtomicU64::new(0),
             conflict_resolved: AtomicBool::new(false),
+            use_sudo: AtomicBool::new(use_sudo),
             exec_lock: tokio::sync::Mutex::new(()),
             cancel_token: self.session_cancel.child_token(),
             batch_conflict,
+            batch_sudo,
         });
 
         self.jobs.insert(job_id.clone(), Arc::clone(&record));
@@ -267,6 +341,7 @@ impl TransferEngine {
             tab_id: &self.tab_id,
             client: &self.client,
             pending_conflicts: &self.pending_conflicts,
+            pending_sudo_prompts: &self.pending_sudo_prompts,
         };
 
         let result = match forced_resume_offset {

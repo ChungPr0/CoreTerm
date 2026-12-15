@@ -35,13 +35,41 @@ struct TabSecretValue {
 #[derive(Clone, Default)]
 pub struct TabSecretStore {
     entries: Arc<DashMap<TabSecretKey, TabSecretValue>>,
+    host_sudo_secrets: Arc<DashMap<String, Zeroizing<String>>>,
 }
 
 impl TabSecretStore {
     pub fn new() -> Self {
         Self {
             entries: Arc::new(DashMap::new()),
+            host_sudo_secrets: Arc::new(DashMap::new()),
         }
+    }
+
+    pub fn get_sudo_password(&self, host_id: &str) -> Option<Zeroizing<String>> {
+        let host = host_id.trim();
+        if host.is_empty() {
+            return None;
+        }
+        self.host_sudo_secrets
+            .get(host)
+            .map(|entry| entry.value().clone())
+    }
+
+    pub fn set_sudo_password(&self, host_id: &str, secret: Zeroizing<String>) {
+        let host = host_id.trim();
+        if host.is_empty() || secret.is_empty() {
+            return;
+        }
+        self.host_sudo_secrets.insert(host.to_string(), secret);
+    }
+
+    pub fn remove_sudo_password(&self, host_id: &str) {
+        let host = host_id.trim();
+        if host.is_empty() {
+            return;
+        }
+        self.host_sudo_secrets.remove(host);
     }
 
     pub fn get(
@@ -132,6 +160,7 @@ impl TabSecretStore {
             return;
         }
         self.entries.retain(|k, _| k.host_id != host);
+        self.host_sudo_secrets.remove(host);
     }
 
     pub fn clear_key(&self, key_id: &str) {
@@ -152,6 +181,7 @@ impl TabSecretStore {
 
     pub fn clear_all(&self) {
         self.entries.clear();
+        self.host_sudo_secrets.clear();
     }
 }
 
@@ -309,5 +339,30 @@ mod tests {
                 .map(String::as_str),
             Some("pw-c")
         );
+    }
+
+    #[test]
+    fn caches_and_clears_host_scoped_sudo_passwords() {
+        let store = TabSecretStore::new();
+        store.set_sudo_password("host-a", Zeroizing::new("sudo-pw-a".to_string()));
+        store.set_sudo_password("host-b", Zeroizing::new("sudo-pw-b".to_string()));
+        store.set_sudo_password(" ", Zeroizing::new("ignored".to_string()));
+        store.set_sudo_password("host-c", Zeroizing::new(String::new()));
+
+        assert_eq!(
+            store.get_sudo_password("host-a").as_deref().map(String::as_str),
+            Some("sudo-pw-a")
+        );
+        assert!(store.get_sudo_password("host-c").is_none());
+
+        store.clear_host("host-a");
+        assert!(store.get_sudo_password("host-a").is_none());
+        assert_eq!(
+            store.get_sudo_password("host-b").as_deref().map(String::as_str),
+            Some("sudo-pw-b")
+        );
+
+        store.remove_sudo_password("host-b");
+        assert!(store.get_sudo_password("host-b").is_none());
     }
 }

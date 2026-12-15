@@ -79,6 +79,7 @@ export interface BuildEditorStatusBarMenuOpts {
   editorReady: boolean;
   readonly: boolean;
   fileReadonly?: boolean;
+  isRemote?: boolean;
   wordWrap: boolean;
   eol: EditorLineEnding;
   zoomPercent: number;
@@ -156,6 +157,8 @@ function appendViewItems(
     editorReady: boolean;
     readonly: boolean;
     fileReadonly: boolean;
+    isRemote?: boolean;
+    isDisconnected?: boolean;
     wordWrap: boolean;
     eol?: EditorLineEnding;
     onToggleWordWrap?: () => void;
@@ -179,15 +182,21 @@ function appendViewItems(
   }
 
   if (opts.onToggleReadonly) {
+    // Remote readonly files allow clicking unlock-with-sudo while online, but remain disabled when offline or local.
+    const canUnlockWithSudo = opts.fileReadonly && Boolean(opts.isRemote) && !opts.isDisconnected;
     items.push({
       id: `${opts.idPrefix}-readonly`,
-      label: opts.readonly ? opts.t("editor.unlock_edit") : opts.t("editor.lock_readonly"),
+      label: canUnlockWithSudo
+        ? opts.t("editor.unlock_with_sudo")
+        : opts.readonly
+          ? opts.t("editor.unlock_edit")
+          : opts.t("editor.lock_readonly"),
       icon: opts.readonly ? (
         <Lock className="h-3.5 w-3.5 text-rose-400" />
       ) : (
         <LockOpen className="h-3.5 w-3.5" />
       ),
-      disabled: !opts.editorReady || opts.fileReadonly,
+      disabled: !opts.editorReady || (opts.fileReadonly && !canUnlockWithSudo),
       onSelect: opts.onToggleReadonly,
     });
   }
@@ -408,6 +417,8 @@ export function buildEditorContextItems({
       editorReady,
       readonly,
       fileReadonly,
+      isRemote,
+      isDisconnected,
       wordWrap,
       eol,
       onToggleWordWrap,
@@ -518,6 +529,8 @@ export function buildEditorToolbarMenu({
       editorReady,
       readonly,
       fileReadonly,
+      isRemote,
+      isDisconnected,
       wordWrap,
       eol,
       onToggleWordWrap,
@@ -543,6 +556,7 @@ export function buildEditorStatusBarMenu({
   editorReady,
   readonly,
   fileReadonly = false,
+  isRemote = false,
   wordWrap,
   eol,
   zoomPercent,
@@ -610,6 +624,7 @@ export function buildEditorStatusBarMenu({
     editorReady,
     readonly,
     fileReadonly,
+    isRemote,
     wordWrap,
     onToggleWordWrap,
     onToggleReadonly,

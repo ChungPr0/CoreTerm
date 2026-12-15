@@ -179,6 +179,8 @@
   "auth": {
     "title_password": "Nhập mật khẩu SSH",
     "title_passphrase": "Nhập Passphrase khóa",
+    "title_sudo": "Yêu cầu mật khẩu Sudo",
+    "sudo_ram_notice": "Mật khẩu Sudo chỉ lưu tạm trong RAM cho máy chủ này và tự xóa khi đóng ứng dụng.",
     "secret": "Mật khẩu",
     "save_vault": "Lưu vào Windows Keyring",
     "submit": "Đăng nhập",
@@ -642,7 +644,19 @@
     "confirm_more_items": "...và {{count}} mục khác",
     "confirm_upload_btn": "Tải lên",
     "confirm_download_btn": "Tải về",
-    "open_sftp_tab": "Mở Tab SFTP"
+    "open_sftp_tab": "Mở Tab SFTP",
+    "retry_as_sudo": "Thử lại bằng Sudo",
+    "sudo_prompt_title": "Yêu cầu quyền quản trị (Sudo)",
+    "sudo_transfer_subtitle": "Không đủ quyền cho tệp \"{{name}}\"",
+    "sudo_list_dir_desc": "Bạn không có quyền xem thư mục này. Thử mở bằng Sudo?",
+    "sudo_create_file_desc": "Bạn không có quyền tạo tệp trong thư mục này. Thực hiện bằng Sudo?",
+    "sudo_create_dir_desc": "Bạn không có quyền tạo thư mục tại đây. Thực hiện bằng Sudo?",
+    "sudo_rename_desc": "Bạn không có quyền đổi tên mục này. Thực hiện bằng Sudo?",
+    "sudo_delete_desc": "Bạn không có quyền xóa {{count}} mục đã chọn. Thực hiện bằng Sudo?",
+    "sudo_chmod_desc": "Bạn không có quyền đổi phân quyền cho mục này. Thực hiện bằng Sudo?",
+    "sudo_upload_desc": "Không đủ quyền ghi vào đích từ xa. Thử tải lên bằng Sudo?",
+    "sudo_download_desc": "Không đủ quyền đọc tệp từ xa. Thử tải về bằng Sudo?",
+    "sudo_apply_all": "Áp dụng lựa chọn này cho tất cả tệp bị từ chối quyền trong đợt chuyển này"
   },
   "explorer": {
     "title": "Explorer",
@@ -661,6 +675,14 @@
     "lock_readonly": "Chỉ đọc",
     "lock_readonly_file": "Tệp chỉ đọc",
     "unlock_edit": "Tắt chỉ đọc",
+    "unlock_with_sudo": "Tệp chỉ đọc — Bấm để mở khóa bằng Sudo",
+    "sudo_badge_tooltip": "Đang chỉnh sửa và lưu tệp bằng quyền Sudo",
+    "sudo_unlock_title": "Mở khóa bằng Sudo",
+    "sudo_unlock_desc": "Tệp này yêu cầu quyền quản trị để chỉnh sửa. Xác thực Sudo để mở khóa và lưu bằng quyền root?",
+    "sudo_unlock_confirm": "Mở khóa bằng Sudo",
+    "sudo_save_title": "Lưu tệp bằng Sudo",
+    "sudo_save_desc": "Không đủ quyền ghi tệp này với tài khoản hiện tại. Thử lưu lại bằng Sudo?",
+    "load_err_sudo_desc": "Không đủ quyền đọc tệp này. Bạn có thể mở lại bằng quyền Sudo.",
     "find_replace": "Tìm và thay thế (Ctrl+F)",
     "replace": "Thay thế (Ctrl+H)",
     "replace_placeholder": "Thay thế...",
@@ -817,6 +839,13 @@
     "updater_package_unavailable": "Không tìm thấy gói cài đặt phù hợp trong bản phát hành này.",
     "updater_already_downloading": "Đang tải bản cập nhật, vui lòng đợi.",
     "updater_size_exceeded": "Gói cập nhật vượt quá dung lượng tối đa cho phép.",
-    "updater_checksum_failed": "Xác thực toàn vẹn gói cập nhật thất bại."
+    "updater_checksum_failed": "Xác thực toàn vẹn gói cập nhật thất bại.",
+    "sftp_sudo_cancelled": "Đã hủy xác thực Sudo.",
+    "sftp_sudo_exhausted": "Sai mật khẩu Sudo quá 3 lần.",
+    "sftp_sudo_not_installed": "Máy chủ từ xa chưa cài đặt sudo.",
+    "sftp_sudo_not_allowed": "Tài khoản hiện tại không có quyền chạy sudo trên máy chủ này.",
+    "sftp_sudo_requiretty": "Máy chủ bật cấu hình sudo requiretty (không hỗ trợ chạy không có TTY).",
+    "sftp_sudo_no_sftp_server": "Máy chủ không có tệp thực thi sftp-server để mở SFTP qua sudo.",
+    "sftp_sudo_timeout": "Hết thời gian xác thực quyền sudo."
   }
 }

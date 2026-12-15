@@ -47,7 +47,7 @@ export interface SftpStatusEventDto {
 export interface SftpAuthPromptEventDto {
   tab_id: string;
   host_id: string;
-  prompt_type: "PASSWORD" | "KEY_PASSPHRASE";
+  prompt_type: "PASSWORD" | "KEY_PASSPHRASE" | "SUDO_PASSWORD";
   prompt_text: string;
   attempt: number;
 }
@@ -107,4 +107,15 @@ export interface SftpTransferConflictEventDto {
   dest_size: number;
   dest_mtime_ms?: number | null;
   can_resume: boolean;
+}
+
+export interface SftpTransferSudoEventDto {
+  prompt_id: string;
+  tab_id: string;
+  job_id: string;
+  direction: "UPLOAD" | "DOWNLOAD";
+  file_name: string;
+  source_path: string;
+  dest_path: string;
+  error_message: string;
 }

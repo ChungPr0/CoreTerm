@@ -79,6 +79,7 @@ impl SftpSessionManager {
                 cancel_token,
             } => {
                 cancel_token.cancel();
+                client.sudo_ctx.prompts.cancel_all();
                 transfers.cancel_all();
                 client.disconnect().await;
                 if emit_event {
@@ -256,7 +257,7 @@ impl SftpSessionManager {
             .sessions
             .get(tab_id.trim())
             .ok_or_else(|| {
-                CoreError::NotFound(format!("No connecting SFTP session for {tab_id}"))
+                CoreError::NotFound(format!("No active SFTP session for {tab_id}"))
             })?
             .entry
             .clone();
@@ -265,10 +266,21 @@ impl SftpSessionManager {
                 prompts,
                 Some((Zeroizing::new(secret), save_to_vault, auto_reconnect)),
             ),
-            TabSessionEntry::Connected { .. } => Err(CoreError::Validation(
-                "SFTP session is already authenticated".to_string(),
-            )),
+            TabSessionEntry::Connected { client, .. } => deliver_secret_decision(
+                &client.sudo_ctx.prompts,
+                Some((Zeroizing::new(secret), save_to_vault, auto_reconnect)),
+            ),
         }
+    }
+
+    pub fn cancel_sudo_prompt(&self, tab_id: &str) -> CoreResult<()> {
+        let Some(entry) = self.sessions.get(tab_id.trim()).map(|s| s.entry.clone()) else {
+            return Ok(());
+        };
+        if let TabSessionEntry::Connected { client, .. } = entry.as_ref() {
+            let _ = deliver_secret_decision(&client.sudo_ctx.prompts, None);
+        }
+        Ok(())
     }
 
     pub fn submit_host_key(&self, tab_id: &str, action: &str) -> CoreResult<()> {

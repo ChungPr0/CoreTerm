@@ -5,7 +5,12 @@ import { useAutoReconnect } from "@/shared/hooks/useAutoReconnect";
 import { useI18n } from "@/shared/i18n";
 import type { EditorTabMeta, FileWriteResultDto, TerminalTabItem } from "@/shared/types/ipc";
 import { useAlert } from "@/shared/ui";
-import { extractRawErrorMessage, formatLocalizedError } from "@/shared/utils/formatError";
+import {
+  extractRawErrorMessage,
+  formatLocalizedError,
+  isSftpPermissionDeniedError,
+  isSudoCancelledError,
+} from "@/shared/utils/formatError";
 import { localFsApi } from "@/modules/files";
 import { sftpApi } from "@/modules/sftp";
 import { useTabsStore } from "@/modules/workspace";
@@ -62,8 +67,14 @@ export function useEditorFileSession({
   const [connecting, setConnecting] = useState(false);
   const [authBlocked, setAuthBlocked] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [sudoMode, setSudoMode] = useState(Boolean(file.initialSudo));
+  const [elevatingSudo, setElevatingSudo] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loadErrDisconnected, setLoadErrDisconnected] = useState(false);
+  const [loadErrPermissionDenied, setLoadErrPermissionDenied] = useState(false);
+  const [pendingSudoAction, setPendingSudoAction] = useState<
+    null | { kind: "unlock" } | { kind: "save"; closeAfter: boolean }
+  >(null);
   const [hasLoadedDoc, setHasLoadedDoc] = useState(false);
   const [manualResetSeq, setManualResetSeq] = useState(0);
   const [eol, setEol] = useState<EditorLineEnding>("LF");
@@ -97,6 +108,7 @@ export function useEditorFileSession({
   const savedEolRef = useRef<EditorLineEnding>("LF");
   const eolRef = useRef<EditorLineEnding>("LF");
   const savingRef = useRef(false);
+  const sudoModeRef = useRef(sudoMode);
   const readonlyRef = useRef(false);
   const userReadonlyRef = useRef(userReadonly);
   const hasLoadedRef = useRef(false);
@@ -113,6 +125,7 @@ export function useEditorFileSession({
   const prevReconnectTokenRef = useRef(tab.reconnectToken);
 
   savingRef.current = saving;
+  sudoModeRef.current = sudoMode;
   readonlyRef.current = effectiveReadonly;
   userReadonlyRef.current = userReadonly;
   hasLoadedRef.current = hasLoadedDoc;
@@ -165,16 +178,19 @@ export function useEditorFileSession({
   }, [isRemote, tab.tabId]);
 
   const loadFile = useCallback(
-    async (isRetry = false) => {
+    async (isRetry = false, forceSudo?: boolean) => {
       const seq = ++loadSeqRef.current;
+      const useSudo = isRemote && (forceSudo ?? sudoModeRef.current);
       if (isRetry) {
         setRetrying(true);
       } else {
         setLoading(true);
         setLoadError(null);
         setLoadErrDisconnected(false);
+        setLoadErrPermissionDenied(false);
       }
       setConfirmDiscard(null);
+      setPendingSudoAction(null);
       onResetOverlays();
       onDestroyEditor();
 
@@ -183,9 +199,14 @@ export function useEditorFileSession({
 
       try {
         const dto = isRemote
-          ? await sftpApi.sftpReadFile(tab.tabId, file.path)
+          ? await sftpApi.sftpReadFile(tab.tabId, file.path, useSudo)
           : await localFsApi.localReadFile(file.path);
         if (!mountedRef.current || seq !== loadSeqRef.current) return;
+
+        if (useSudo) {
+          sudoModeRef.current = true;
+          setSudoMode(true);
+        }
 
         const detectedEol = detectLineEnding(dto.content);
         const lfDoc = normalizeToLf(dto.content);
@@ -199,6 +220,7 @@ export function useEditorFileSession({
         setHasLoadedDoc(true);
         setLoadError(null);
         setLoadErrDisconnected(false);
+        setLoadErrPermissionDenied(false);
         onUpdateDirty(false);
         onSetCursorPos({ line: 1, col: 1, selLen: 0 });
         onSetTotalChars(lfDoc.length);
@@ -221,10 +243,17 @@ export function useEditorFileSession({
         setRetrying(false);
         setHasLoadedDoc(false);
         setLoadErrDisconnected(disconnectedErr);
+        const permDenied = isRemote && !useSudo && isSftpPermissionDeniedError(err);
+        setLoadErrPermissionDenied(permDenied || (isRemote && isSudoCancelledError(err)));
+        if (isSudoCancelledError(err)) {
+          alert.info(formatLocalizedError(err, t));
+          return;
+        }
         setLoadError(formatLocalizedError(err, t));
       }
     },
     [
+      alert,
       file.name,
       file.path,
       isRemote,
@@ -301,6 +330,10 @@ export function useEditorFileSession({
   useEffect(() => {
     setAuthBlocked(false);
     lastErrRef.current = null;
+    sudoModeRef.current = Boolean(file.initialSudo);
+    setSudoMode(Boolean(file.initialSudo));
+    setPendingSudoAction(null);
+    setLoadErrPermissionDenied(false);
     onSetFileReadonly(false);
     const timer = window.setTimeout(() => {
       if (!mountedRef.current) return;
@@ -372,33 +405,88 @@ export function useEditorFileSession({
     [isRemote, tab.hostId, tab.tabId]
   );
 
-  const handleSave = useCallback(async (): Promise<boolean> => {
-    if (!viewRef.current || savingRef.current || readonlyRef.current) return false;
-    const lfDoc = viewRef.current.state.doc.toString();
-    const payload = convertLineEnding(lfDoc, eolRef.current);
+  const saveWithOptions = useCallback(
+    async (opts?: { forceSudo?: boolean; closeAfter?: boolean }): Promise<boolean> => {
+      if (!viewRef.current || savingRef.current || readonlyRef.current) return false;
+      const lfDoc = viewRef.current.state.doc.toString();
+      const payload = convertLineEnding(lfDoc, eolRef.current);
+      const useSudo = isRemote && (opts?.forceSudo ?? sudoModeRef.current);
 
-    setSaving(true);
-    try {
-      const res = isRemote
-        ? await sftpApi.sftpWriteFile(tab.tabId, file.path, payload)
-        : await localFsApi.localWriteFile(file.path, payload);
+      setSaving(true);
+      try {
+        const res = isRemote
+          ? await sftpApi.sftpWriteFile(tab.tabId, file.path, payload, useSudo)
+          : await localFsApi.localWriteFile(file.path, payload);
 
-      savedDocRef.current = lfDoc;
-      savedEolRef.current = eolRef.current;
-      setSavedEol(eolRef.current);
-      onUpdateDirty(false);
-      onSaved?.(res);
-      return true;
-    } catch (err) {
-      if (isRemote && SFTP_DISCONNECT_RE.test(extractRawErrorMessage(err))) {
-        useTabsStore.getState().setSftpState(tab.tabId, "DISCONNECTED");
+        if (useSudo) {
+          sudoModeRef.current = true;
+          setSudoMode(true);
+        }
+        savedDocRef.current = lfDoc;
+        savedEolRef.current = eolRef.current;
+        setSavedEol(eolRef.current);
+        onUpdateDirty(false);
+        onSaved?.(res);
+        return true;
+      } catch (err) {
+        if (isRemote && SFTP_DISCONNECT_RE.test(extractRawErrorMessage(err))) {
+          useTabsStore.getState().setSftpState(tab.tabId, "DISCONNECTED");
+        }
+        if (isRemote && !useSudo && isSftpPermissionDeniedError(err)) {
+          setPendingSudoAction({ kind: "save", closeAfter: Boolean(opts?.closeAfter) });
+          return false;
+        }
+        if (!isSudoCancelledError(err)) {
+          alert.error(formatLocalizedError(err, t));
+        }
+        return false;
+      } finally {
+        setSaving(false);
       }
-      alert.error(formatLocalizedError(err, t));
-      return false;
+    },
+    [alert, file.path, isRemote, onSaved, onUpdateDirty, t, tab.tabId, viewRef]
+  );
+
+  const handleSave = useCallback(
+    (closeAfter = false): Promise<boolean> => saveWithOptions({ closeAfter }),
+    [saveWithOptions]
+  );
+
+  const requestUnlockWithSudo = useCallback(() => {
+    if (!isRemote || !fileReadonly || elevatingSudo) return;
+    setPendingSudoAction({ kind: "unlock" });
+  }, [elevatingSudo, fileReadonly, isRemote]);
+
+  const confirmPendingSudoAction = useCallback(async (): Promise<{
+    ok: boolean;
+    closeAfter: boolean;
+  }> => {
+    const action = pendingSudoAction;
+    if (!action || !isRemote) return { ok: false, closeAfter: false };
+    setElevatingSudo(true);
+    try {
+      if (action.kind === "unlock") {
+        await sftpApi.sftpElevate(tab.tabId);
+        if (!mountedRef.current) return { ok: false, closeAfter: false };
+        sudoModeRef.current = true;
+        setSudoMode(true);
+        onSetFileReadonly(false);
+        setPendingSudoAction(null);
+        window.requestAnimationFrame(() => viewRef.current?.focus());
+        return { ok: true, closeAfter: false };
+      }
+      setPendingSudoAction(null);
+      const ok = await saveWithOptions({ forceSudo: true, closeAfter: action.closeAfter });
+      return { ok, closeAfter: ok && action.closeAfter };
+    } catch (err) {
+      if (!isSudoCancelledError(err)) {
+        alert.error(formatLocalizedError(err, t));
+      }
+      return { ok: false, closeAfter: false };
     } finally {
-      setSaving(false);
+      if (mountedRef.current) setElevatingSudo(false);
     }
-  }, [alert, file.path, isRemote, onSaved, onUpdateDirty, t, tab.tabId, viewRef]);
+  }, [alert, isRemote, onSetFileReadonly, pendingSudoAction, saveWithOptions, t, tab.tabId, viewRef]);
 
   const setLineEnding = useCallback(
     (next: EditorLineEnding) => {
@@ -422,8 +510,13 @@ export function useEditorFileSession({
     connecting,
     authBlocked,
     saving,
+    sudoMode,
+    elevatingSudo,
     loadError,
     loadErrDisconnected,
+    loadErrPermissionDenied,
+    pendingSudoAction,
+    setPendingSudoAction,
     hasLoadedDoc,
     fileReadonly,
     effectiveReadonly,
@@ -445,6 +538,8 @@ export function useEditorFileSession({
     manualReconnect,
     reconnectAndReload,
     handleSave,
+    requestUnlockWithSudo,
+    confirmPendingSudoAction,
     setLineEnding,
     toggleEol,
   };

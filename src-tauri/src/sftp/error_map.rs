@@ -38,6 +38,17 @@ pub fn map_sftp_error(prefix: &str, err: SftpClientError) -> CoreError {
     CoreError::Sftp(format!("{prefix}: {}", fmt_sftp_err(&err)))
 }
 
+pub fn is_permission_denied_error(err: &CoreError) -> bool {
+    match err {
+        CoreError::Sftp(msg) => {
+            let lower = msg.to_ascii_lowercase();
+            lower.contains("permission denied") || lower.contains("access is denied")
+        }
+        CoreError::Io(io_err) => io_err.kind() == std::io::ErrorKind::PermissionDenied,
+        _ => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

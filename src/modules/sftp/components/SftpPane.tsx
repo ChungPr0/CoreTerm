@@ -6,7 +6,12 @@ import { ReconnectBanner, useAlert, type ContextMenuEntry } from "@/shared/ui";
 import { useWindowMouseDrag } from "@/shared/hooks/useWindowMouseDrag";
 import { copyText } from "@/shared/utils/clipboard";
 import { getEditableInput } from "@/shared/utils/editableTarget";
-import { extractRawErrorMessage, formatLocalizedError } from "@/shared/utils/formatError";
+import {
+  extractRawErrorMessage,
+  formatLocalizedError,
+  isSftpPermissionDeniedError,
+  isSudoCancelledError,
+} from "@/shared/utils/formatError";
 import { localParent, posixParent } from "@/shared/utils/path";
 import {
   localFsApi,
@@ -32,6 +37,7 @@ import type { SftpConnectionState } from "../types";
 import { SftpBrowserPanels } from "./SftpBrowserPanels";
 import { SftpOverlays } from "./SftpOverlays";
 import { SftpToolbar } from "./SftpToolbar";
+import type { SftpActionSudoPrompt } from "./SudoTransferModal";
 import { TransferQueue } from "./TransferQueue";
 
 export interface SftpPaneProps {
@@ -92,6 +98,10 @@ export const SftpPane: React.FC<SftpPaneProps> = ({
   const [showLocal, setShowLocal] = useState(mode === "full" || sftpShowLocalInSplit);
   const prevSplitLocalDefaultRef = useRef(sftpShowLocalInSplit);
   const [splitRatio, setSplitRatio] = useState(SFTP_PANE_SPLIT_DEFAULT);
+  const [actionSudoPrompt, setActionSudoPrompt] = useState<SftpActionSudoPrompt | null>(null);
+  const [actionSudoBusy, setActionSudoBusy] = useState(false);
+  const sudoReadDirsRef = useRef<Set<string>>(new Set());
+  const lastRemoteListTargetRef = useRef<string>("");
 
   useEffect(() => {
     if (prevSplitLocalDefaultRef.current !== sftpShowLocalInSplit) {
@@ -116,16 +126,51 @@ export const SftpPane: React.FC<SftpPaneProps> = ({
     [alert, t]
   );
 
+  const normalizeSudoDirKey = (p: string) => {
+    const trimmed = p.trim();
+    if (!trimmed || trimmed === "/") return "/";
+    return trimmed.replace(/\/+$/, "");
+  };
+
   const remote = useDirectoryBrowser({
     defaultHome: "",
     parentPath: posixParent,
     fetchDir: async (path) => {
-      const res = await sftpApi.sftpListDir(tab.tabId, path);
+      const norm = normalizeSudoDirKey(path);
+      lastRemoteListTargetRef.current = norm;
+      const useSudo = sudoReadDirsRef.current.has(norm);
+      const res = await sftpApi.sftpListDir(tab.tabId, path, useSudo);
       return { path: res.path, items: res.entries.map(toRemoteItem) };
     },
     onError: (err) => {
       if (SFTP_DISCONNECT_RE.test(extractRawErrorMessage(err))) {
         markDisconnectRef.current();
+      }
+      if (isSudoCancelledError(err)) return;
+      const attemptedPath = lastRemoteListTargetRef.current;
+      if (
+        attemptedPath &&
+        !sudoReadDirsRef.current.has(attemptedPath) &&
+        isSftpPermissionDeniedError(err)
+      ) {
+        setActionSudoPrompt({
+          title: t("sftp.sudo_prompt_title"),
+          description: t("sftp.sudo_list_dir_desc"),
+          targetPath: attemptedPath,
+          onConfirm: async () => {
+            try {
+              const res = await sftpApi.sftpListDir(tab.tabId, attemptedPath, true);
+              sudoReadDirsRef.current.add(normalizeSudoDirKey(res.path));
+              sudoReadDirsRef.current.add(attemptedPath);
+              void remote.loadDir(res.path);
+            } catch (retryErr) {
+              if (!isSudoCancelledError(retryErr)) {
+                notifyError(retryErr);
+              }
+            }
+          },
+        });
+        return;
       }
       notifyError(err);
     },
@@ -149,6 +194,8 @@ export const SftpPane: React.FC<SftpPaneProps> = ({
     remoteBrowser: remote,
     localBrowser: local,
     onError: notifyError,
+    onRequestSudoPrompt: setActionSudoPrompt,
+    t,
   });
 
   const isSplit = mode === "split";
@@ -184,6 +231,7 @@ export const SftpPane: React.FC<SftpPaneProps> = ({
     remote,
     local,
     notifyError,
+    onRequestSudoPrompt: setActionSudoPrompt,
     onConfirmDelete,
   });
 
@@ -198,6 +246,8 @@ export const SftpPane: React.FC<SftpPaneProps> = ({
 
   const hasSftpModal =
     transfers.conflicts.length > 0 ||
+    transfers.sudoPrompts.length > 0 ||
+    actionSudoPrompt !== null ||
     entryActions.nameModal !== null ||
     entryActions.chmodItem !== null ||
     transfers.pendingTransfer !== null;
@@ -225,6 +275,7 @@ export const SftpPane: React.FC<SftpPaneProps> = ({
     onStatus: conn.handleStatus,
     onProgress: transfers.handleProgress,
     onConflict: transfers.handleConflict,
+    onTransferSudo: transfers.handleTransferSudo,
     onNativeDrop: requestUpload,
   });
 
@@ -391,6 +442,7 @@ export const SftpPane: React.FC<SftpPaneProps> = ({
         onToggleExpand={() => transfers.setQueueOpen((v) => !v)}
         onPause={transfers.pauseTransfer}
         onResume={transfers.resumeTransfer}
+        onRetrySudo={transfers.retryTransferSudo}
         onCancel={transfers.cancelTransfer}
         onClearFinished={transfers.clearFinished}
         onContextMenuQueue={(job, hasFinished, e) =>
@@ -408,6 +460,7 @@ export const SftpPane: React.FC<SftpPaneProps> = ({
               t,
               onPause: transfers.pauseTransfer,
               onResume: transfers.resumeTransfer,
+              onRetrySudo: transfers.retryTransferSudo,
               onCancel: transfers.cancelTransfer,
               onClearFinished: transfers.clearFinished,
               onToggleExpand: () => transfers.setQueueOpen((v) => !v),
@@ -427,6 +480,24 @@ export const SftpPane: React.FC<SftpPaneProps> = ({
         onConfirmTransfer={transfers.confirmPendingTransfer}
         activeConflict={transfers.conflicts[0] ?? null}
         onResolveConflict={transfers.resolveConflict}
+        activeTransferSudo={transfers.sudoPrompts[0] ?? null}
+        onResolveTransferSudo={transfers.resolveTransferSudo}
+        actionSudoPrompt={actionSudoPrompt}
+        actionSudoBusy={actionSudoBusy}
+        onCancelActionSudo={() => {
+          if (!actionSudoBusy) setActionSudoPrompt(null);
+        }}
+        onConfirmActionSudo={async () => {
+          if (!actionSudoPrompt || actionSudoBusy) return;
+          const current = actionSudoPrompt;
+          setActionSudoBusy(true);
+          try {
+            await current.onConfirm();
+          } finally {
+            setActionSudoBusy(false);
+            setActionSudoPrompt(null);
+          }
+        }}
         nameModal={entryActions.nameModal}
         onCancelNameModal={() => entryActions.setNameModal(null)}
         onSubmitNameModal={entryActions.handleNameSubmit}

@@ -250,6 +250,34 @@ export const SFTP_AND_EDITOR_ERROR_MATCHERS: ErrorMatcher[] = [
     params: (m) => ({ detail: m[1] }),
   },
   {
+    pattern: /^Sudo authentication cancelled$/i,
+    key: "errors.sftp_sudo_cancelled",
+  },
+  {
+    pattern: /^Invalid sudo password after 3 attempts$/i,
+    key: "errors.sftp_sudo_exhausted",
+  },
+  {
+    pattern: /^Sudo is not installed on the remote host$/i,
+    key: "errors.sftp_sudo_not_installed",
+  },
+  {
+    pattern: /^User is not allowed to run sudo on this host$/i,
+    key: "errors.sftp_sudo_not_allowed",
+  },
+  {
+    pattern: /^Remote sudo requires a TTY/i,
+    key: "errors.sftp_sudo_requiretty",
+  },
+  {
+    pattern: /^Remote host does not provide an sftp-server binary for sudo SFTP$/i,
+    key: "errors.sftp_sudo_no_sftp_server",
+  },
+  {
+    pattern: /^Timed out while verifying sudo access$/i,
+    key: "errors.sftp_sudo_timeout",
+  },
+  {
     pattern: /^Invalid POSIX mode:/i,
     key: "errors.sftp_invalid_posix_mode",
   },
