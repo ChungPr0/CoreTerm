@@ -7,7 +7,7 @@ import {
   TOAST_COPY_MS,
 } from "@/shared/defaults";
 import { useI18n } from "@/shared/i18n";
-import { ActionModal, FindBar, ReconnectBanner, useAlert } from "@/shared/ui";
+import { ActionModal, FindBar, ReconnectBanner, sanitizeTooltipText, useAlert } from "@/shared/ui";
 import { copyText, readText } from "@/shared/utils/clipboard";
 import { getEditableInput } from "@/shared/utils/editableTarget";
 import { useSettingsStore } from "@/modules/settings/useSettingsStore";
@@ -776,8 +776,11 @@ export const FileEditorPane: React.FC<FileEditorPaneProps> = ({
               ? t("editor.sudo_unlock_desc")
               : t("editor.sudo_save_desc")}
           </p>
-          <div className="truncate rounded border border-[#21262d] bg-[#161b22] px-2.5 py-1.5 font-mono text-[11px] text-amber-300">
-            {file.path}
+          <div
+            className="truncate rounded border border-[#21262d] bg-[#161b22] px-2.5 py-1.5 font-mono text-[11px] text-amber-300"
+            data-tooltip={file.path}
+          >
+            {sanitizeTooltipText(file.path)}
           </div>
         </div>
       </ActionModal>

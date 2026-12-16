@@ -23,6 +23,15 @@ const SUDO_OK_MARKER: &str = "__CT_SUDO_OK__";
 const NO_SFTP_SERVER_MARKER: &str = "__CT_NO_SFTP_SERVER__";
 const SUDO_VERIFY_TIMEOUT_SECS: u64 = 15;
 const SUDO_FILE_IO_TIMEOUT_SECS: u64 = 30;
+const SUDO_MAX_STDERR_BYTES: usize = 64 * 1024;
+const SUDO_MAX_PROBE_STDOUT_BYTES: usize = 64 * 1024;
+
+fn push_capped(buf: &mut Vec<u8>, data: &[u8], limit: usize) {
+    if buf.len() < limit {
+        let take = (limit - buf.len()).min(data.len());
+        buf.extend_from_slice(&data[..take]);
+    }
+}
 
 const SFTP_SERVER_LAUNCH_SH: &str = concat!(
     "for p in ",
@@ -165,8 +174,12 @@ async fn run_sudo_probe(
                 }
                 msg = channel.wait() => {
                     match msg {
-                        Some(ChannelMsg::Data { data }) => stdout.extend_from_slice(&data),
-                        Some(ChannelMsg::ExtendedData { data, .. }) => stderr.extend_from_slice(&data),
+                        Some(ChannelMsg::Data { data }) => {
+                            push_capped(&mut stdout, &data, SUDO_MAX_PROBE_STDOUT_BYTES);
+                        }
+                        Some(ChannelMsg::ExtendedData { data, .. }) => {
+                            push_capped(&mut stderr, &data, SUDO_MAX_STDERR_BYTES);
+                        }
                         Some(ChannelMsg::ExitStatus { exit_status }) => exit_code = Some(exit_status),
                         Some(ChannelMsg::Eof) | Some(ChannelMsg::Close) | None => break,
                         _ => {}
@@ -370,8 +383,12 @@ async fn probe_sftp_server_available(
                 _ = cancel_token.cancelled() => break,
                 msg = channel.wait() => {
                     match msg {
-                        Some(ChannelMsg::Data { data }) => stdout.extend_from_slice(&data),
-                        Some(ChannelMsg::ExtendedData { data, .. }) => stderr.extend_from_slice(&data),
+                        Some(ChannelMsg::Data { data }) => {
+                            push_capped(&mut stdout, &data, SUDO_MAX_PROBE_STDOUT_BYTES);
+                        }
+                        Some(ChannelMsg::ExtendedData { data, .. }) => {
+                            push_capped(&mut stderr, &data, SUDO_MAX_STDERR_BYTES);
+                        }
                         Some(ChannelMsg::Eof) | Some(ChannelMsg::Close) | None => break,
                         _ => {}
                     }
@@ -458,7 +475,9 @@ pub async fn sudo_shell_read_file(
     let mut channel = open_ssh_channel(handle, &ctx.cancel_token).await?;
     let quoted_path = posix_single_quote(path);
     let inner = format!(
-        "if [ -d {p} ]; then echo '__CT_IS_DIR__' >&2; exit 21; fi; cat -- {p}",
+        "if [ -d {p} ]; then echo '__CT_IS_DIR__' >&2; exit 21; fi; \
+         if [ -L {p} ] || [ ! -f {p} ]; then echo '__CT_NOT_REGULAR__' >&2; exit 22; fi; \
+         cat -- {p}",
         p = quoted_path
     );
     let cmd = build_sudo_exec_cmd(cred.is_some(), &inner);
@@ -488,12 +507,11 @@ pub async fn sudo_shell_read_file(
                 msg = channel.wait() => {
                     match msg {
                         Some(ChannelMsg::Data { data }) => {
-                            if stdout.len() < limit {
-                                let take = (limit - stdout.len()).min(data.len());
-                                stdout.extend_from_slice(&data[..take]);
-                            }
+                            push_capped(&mut stdout, &data, limit);
                         }
-                        Some(ChannelMsg::ExtendedData { data, .. }) => stderr.extend_from_slice(&data),
+                        Some(ChannelMsg::ExtendedData { data, .. }) => {
+                            push_capped(&mut stderr, &data, SUDO_MAX_STDERR_BYTES);
+                        }
                         Some(ChannelMsg::ExitStatus { exit_status }) => exit_code = Some(exit_status),
                         Some(ChannelMsg::Eof) | Some(ChannelMsg::Close) | None => break,
                         _ => {}
@@ -516,6 +534,11 @@ pub async fn sudo_shell_read_file(
     if err_str.contains("__CT_IS_DIR__") {
         return Err(CoreError::Validation("Cannot edit a directory".to_string()));
     }
+    if err_str.contains("__CT_NOT_REGULAR__") {
+        return Err(CoreError::Validation(
+            "Only regular files can be opened in the text editor".to_string(),
+        ));
+    }
     if exit_code.unwrap_or(0) != 0 {
         let clean = err_str.replace(SUDO_PROMPT_MARKER, "").trim().to_string();
         return Err(CoreError::Sftp(if clean.is_empty() {
@@ -537,7 +560,12 @@ pub async fn sudo_shell_write_file(
     let cred = resolve_sudo_credential(handle, ctx).await?;
     let mut channel = open_ssh_channel(handle, &ctx.cancel_token).await?;
     let quoted_path = posix_single_quote(path);
-    let inner = format!("cat > {quoted_path}");
+    let inner = format!(
+        "if [ -d {p} ]; then echo '__CT_IS_DIR__' >&2; exit 21; fi; \
+         if [ -L {p} ] || ( [ -e {p} ] && [ ! -f {p} ] ); then echo '__CT_NOT_REGULAR__' >&2; exit 22; fi; \
+         umask 077; cat > {p}",
+        p = quoted_path
+    );
     let cmd = build_sudo_exec_cmd(cred.is_some(), &inner);
     channel
         .exec(true, cmd)
@@ -571,7 +599,9 @@ pub async fn sudo_shell_write_file(
                 }
                 msg = channel.wait() => {
                     match msg {
-                        Some(ChannelMsg::ExtendedData { data, .. }) => stderr.extend_from_slice(&data),
+                        Some(ChannelMsg::ExtendedData { data, .. }) => {
+                            push_capped(&mut stderr, &data, SUDO_MAX_STDERR_BYTES);
+                        }
                         Some(ChannelMsg::ExitStatus { exit_status }) => exit_code = Some(exit_status),
                         Some(ChannelMsg::Eof) | Some(ChannelMsg::Close) | None => break,
                         _ => {}
@@ -591,7 +621,16 @@ pub async fn sudo_shell_write_file(
     }
 
     if exit_code.unwrap_or(0) != 0 {
-        let clean = String::from_utf8_lossy(&stderr)
+        let raw_err = String::from_utf8_lossy(&stderr);
+        if raw_err.contains("__CT_IS_DIR__") {
+            return Err(CoreError::Validation("Cannot edit a directory".to_string()));
+        }
+        if raw_err.contains("__CT_NOT_REGULAR__") {
+            return Err(CoreError::Validation(
+                "Only regular files can be opened in the text editor".to_string(),
+            ));
+        }
+        let clean = raw_err
             .replace(SUDO_PROMPT_MARKER, "")
             .trim()
             .to_string();
@@ -640,5 +679,14 @@ mod tests {
             classify_sudo_stderr("sudo: sorry, you must have a tty to run sudo (requiretty)", Some(1), false),
             SudoAuthOutcome::NotAllowed(_)
         ));
+    }
+
+    #[test]
+    fn push_capped_enforces_strict_upper_bound() {
+        let mut buf = Vec::new();
+        push_capped(&mut buf, b"hello", 8);
+        push_capped(&mut buf, b" world!", 8);
+        push_capped(&mut buf, b"ignored", 8);
+        assert_eq!(buf, b"hello wo");
     }
 }

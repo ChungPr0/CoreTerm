@@ -43,6 +43,7 @@ pub struct RemoteSftpClient {
     pub drives: Vec<LocalDriveDto>,
     pub(super) handle: AsyncMutex<Option<client::Handle<RusshClientHandler>>>,
     pub(super) sudo_ctx: SudoSessionContext,
+    pub(super) sudo_auth_gate: AsyncMutex<()>,
     sudo_backend: AsyncMutex<Option<SudoBackendState>>,
 }
 
@@ -222,6 +223,7 @@ impl RemoteSftpClient {
             drives,
             handle: AsyncMutex::new(Some(session)),
             sudo_ctx,
+            sudo_auth_gate: AsyncMutex::new(()),
             sudo_backend: AsyncMutex::new(None),
         })
     }

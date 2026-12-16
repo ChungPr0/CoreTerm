@@ -18,6 +18,7 @@ impl RemoteSftpClient {
         let normalized = normalize_remote_path(path);
         if use_sudo {
             if let SudoBackendState::ShellOnly = self.ensure_sudo_backend().await? {
+                let _auth_guard = self.sudo_auth_gate.lock().await;
                 let bytes = sudo_shell_read_file(
                     &self.handle,
                     &self.sudo_ctx,
@@ -112,6 +113,7 @@ impl RemoteSftpClient {
 
         if use_sudo {
             if let SudoBackendState::ShellOnly = self.ensure_sudo_backend().await? {
+                let _auth_guard = self.sudo_auth_gate.lock().await;
                 sudo_shell_write_file(&self.handle, &self.sudo_ctx, &normalized, raw_bytes).await?;
                 return Ok(FileWriteResultDto {
                     path: normalized,
