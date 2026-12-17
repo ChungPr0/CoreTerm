@@ -3,7 +3,9 @@ use tauri::State;
 
 use crate::ipc::commands::AppState;
 use crate::ipc::error::{AppError, AppResult};
-use crate::mcp::{ApprovalDecision, McpActivityEntryDto, McpStatusDto, McpTunnelDto};
+use crate::mcp::{
+    ApprovalDecision, McpActivityEntryDto, McpClientInfoDto, McpStatusDto, McpTunnelDto,
+};
 
 #[tauri::command]
 pub async fn mcp_get_status(state: State<'_, AppState>) -> AppResult<McpStatusDto> {
@@ -16,6 +18,33 @@ pub async fn mcp_set_enabled(
     enabled: bool,
 ) -> AppResult<McpStatusDto> {
     state.mcp.set_enabled(enabled).map_err(AppError::Internal)
+}
+
+#[tauri::command(rename_all = "snake_case")]
+pub async fn mcp_set_http_config(
+    state: State<'_, AppState>,
+    enabled: bool,
+    port: u16,
+) -> AppResult<McpStatusDto> {
+    state
+        .mcp
+        .set_http_config(enabled, port)
+        .map_err(AppError::Internal)
+}
+
+#[tauri::command]
+pub async fn mcp_regenerate_http_token(state: State<'_, AppState>) -> AppResult<McpStatusDto> {
+    state
+        .mcp
+        .regenerate_http_token()
+        .map_err(AppError::Internal)
+}
+
+#[tauri::command]
+pub async fn mcp_clear_disconnected_clients(
+    state: State<'_, AppState>,
+) -> AppResult<Vec<McpClientInfoDto>> {
+    Ok(state.mcp.clear_disconnected_clients())
 }
 
 #[tauri::command(rename_all = "snake_case")]

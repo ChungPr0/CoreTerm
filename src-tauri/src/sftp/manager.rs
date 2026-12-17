@@ -95,9 +95,14 @@ impl SftpSessionManager {
         for tab_id in mcp_keys {
             if let Some((_, slot)) = self.sessions.remove(&tab_id) {
                 let app_clone = app.clone();
-                tokio::spawn(async move {
+                let fut = async move {
                     Self::teardown_entry(&app_clone, &tab_id, &slot.entry, false).await;
-                });
+                };
+                if let Ok(handle) = tokio::runtime::Handle::try_current() {
+                    handle.spawn(fut);
+                } else {
+                    tauri::async_runtime::spawn(fut);
+                }
             }
         }
     }

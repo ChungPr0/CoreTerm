@@ -7,11 +7,20 @@ export type McpApprovalDecision =
   | "allow_session_for_host"
   | "deny";
 
+export type McpActivityStatus = "SUCCESS" | "REDACTED" | "DENIED" | "ERROR";
+
 export interface McpClientInfoDto {
   client_id: string;
+  client_name: string;
+  client_version: string | null;
+  protocol_version: string | null;
+  transport: string;
   pid: number | null;
   process_name: string | null;
+  connected: boolean;
   connected_at_ms: number;
+  disconnected_at_ms: number | null;
+  call_count: number;
 }
 
 export interface McpTunnelDto {
@@ -30,6 +39,12 @@ export interface McpStatusDto {
   running: boolean;
   pipe_name: string;
   executable_path: string;
+  http_enabled: boolean;
+  http_running: boolean;
+  http_port: number;
+  http_url: string;
+  http_sse_url: string;
+  http_token: string;
   connected_clients: McpClientInfoDto[];
   pending_approvals: number;
   trusted_hosts: string[];
@@ -53,12 +68,16 @@ export interface McpApprovalRequestDto {
 export interface McpActivityEntryDto {
   id: string;
   timestamp_ms: number;
+  client_id: string | null;
   client_name: string | null;
+  client_version: string | null;
   tool_name: string;
-  host_label: string | null;
+  target: string | null;
   summary: string;
-  status: string;
+  status: McpActivityStatus | string;
   duration_ms: number;
+  request_json: string;
+  response_json: string;
   detail: string | null;
 }
 
@@ -73,6 +92,11 @@ export interface McpTabQueryEventDto {
 export const mcpApi = {
   getStatus: () => invoke<McpStatusDto>("mcp_get_status"),
   setEnabled: (enabled: boolean) => invoke<McpStatusDto>("mcp_set_enabled", { enabled }),
+  setHttpConfig: (enabled: boolean, port: number) =>
+    invoke<McpStatusDto>("mcp_set_http_config", { enabled, port }),
+  regenerateHttpToken: () => invoke<McpStatusDto>("mcp_regenerate_http_token"),
+  clearDisconnectedClients: () =>
+    invoke<McpClientInfoDto[]>("mcp_clear_disconnected_clients"),
   resolveApproval: (requestId: string, decision: McpApprovalDecision) =>
     invoke<boolean>("mcp_resolve_approval", { request_id: requestId, decision }),
   resolveTabQuery: (requestId: string, payload: unknown) =>
@@ -89,6 +113,8 @@ export const mcpApi = {
     listen<string>("mcp:approval_resolved", (e) => cb(e.payload)),
   onActivity: (cb: (entry: McpActivityEntryDto) => void): Promise<UnlistenFn> =>
     listen<McpActivityEntryDto>("mcp:activity", (e) => cb(e.payload)),
+  onClientsUpdated: (cb: (clients: McpClientInfoDto[]) => void): Promise<UnlistenFn> =>
+    listen<McpClientInfoDto[]>("mcp:clients_updated", (e) => cb(e.payload)),
   onTabQuery: (cb: (query: McpTabQueryEventDto) => void): Promise<UnlistenFn> =>
     listen<McpTabQueryEventDto>("mcp:tab_query", (e) => cb(e.payload)),
 };

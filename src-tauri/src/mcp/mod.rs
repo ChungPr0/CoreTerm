@@ -1,5 +1,6 @@
 pub mod approval;
 pub mod bridge;
+pub mod http_server;
 pub mod pipe_security;
 pub mod policy;
 pub mod protocol;

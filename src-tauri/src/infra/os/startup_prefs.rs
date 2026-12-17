@@ -7,12 +7,22 @@ fn default_new_instance_behavior() -> String {
     "attach".to_string()
 }
 
+fn default_mcp_http_port() -> u16 {
+    38450
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StartupPrefs {
     #[serde(default = "default_new_instance_behavior")]
     pub new_instance_behavior: String,
     #[serde(default)]
     pub mcp_enabled: bool,
+    #[serde(default)]
+    pub mcp_http_enabled: bool,
+    #[serde(default = "default_mcp_http_port")]
+    pub mcp_http_port: u16,
+    #[serde(default)]
+    pub mcp_http_token: Option<String>,
 }
 
 impl Default for StartupPrefs {
@@ -20,6 +30,9 @@ impl Default for StartupPrefs {
         Self {
             new_instance_behavior: default_new_instance_behavior(),
             mcp_enabled: false,
+            mcp_http_enabled: false,
+            mcp_http_port: default_mcp_http_port(),
+            mcp_http_token: None,
         }
     }
 }
@@ -79,6 +92,23 @@ pub fn write_mcp_enabled(dir: &Path, enabled: bool) -> Result<(), String> {
     save_startup_prefs(dir, &prefs)
 }
 
+pub fn write_mcp_http_prefs(
+    dir: &Path,
+    http_enabled: bool,
+    http_port: u16,
+    http_token: Option<String>,
+) -> Result<(), String> {
+    let mut prefs = read_startup_prefs_from_dir(dir);
+    prefs.mcp_http_enabled = http_enabled;
+    prefs.mcp_http_port = if http_port == 0 {
+        default_mcp_http_port()
+    } else {
+        http_port
+    };
+    prefs.mcp_http_token = http_token;
+    save_startup_prefs(dir, &prefs)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -88,37 +118,29 @@ mod tests {
         let dir = tempfile::tempdir().expect("temp dir");
         assert_eq!(
             read_startup_prefs_from_dir(dir.path()),
-            StartupPrefs {
-                new_instance_behavior: "attach".to_string(),
-                mcp_enabled: false,
-            }
+            StartupPrefs::default()
         );
 
         write_startup_prefs(dir.path(), "new_window").expect("write new_window");
         assert_eq!(
-            read_startup_prefs_from_dir(dir.path()),
-            StartupPrefs {
-                new_instance_behavior: "new_window".to_string(),
-                mcp_enabled: false,
-            }
+            read_startup_prefs_from_dir(dir.path()).new_instance_behavior,
+            "new_window"
         );
 
         write_mcp_enabled(dir.path(), true).expect("write mcp_enabled");
-        assert_eq!(
-            read_startup_prefs_from_dir(dir.path()),
-            StartupPrefs {
-                new_instance_behavior: "new_window".to_string(),
-                mcp_enabled: true,
-            }
-        );
+        assert!(read_startup_prefs_from_dir(dir.path()).mcp_enabled);
+
+        write_mcp_http_prefs(dir.path(), true, 39100, Some("tok123".to_string()))
+            .expect("write http prefs");
+        let after_http = read_startup_prefs_from_dir(dir.path());
+        assert!(after_http.mcp_http_enabled);
+        assert_eq!(after_http.mcp_http_port, 39100);
+        assert_eq!(after_http.mcp_http_token.as_deref(), Some("tok123"));
 
         write_startup_prefs(dir.path(), "invalid_value").expect("normalize invalid value");
-        assert_eq!(
-            read_startup_prefs_from_dir(dir.path()),
-            StartupPrefs {
-                new_instance_behavior: "attach".to_string(),
-                mcp_enabled: true,
-            }
-        );
+        let after = read_startup_prefs_from_dir(dir.path());
+        assert_eq!(after.new_instance_behavior, "attach");
+        assert!(after.mcp_enabled);
+        assert!(after.mcp_http_enabled);
     }
 }

@@ -21,3 +21,4 @@ pub const EVENT_MCP_APPROVAL_REQUEST: &str = "mcp:approval_request";
 pub const EVENT_MCP_APPROVAL_RESOLVED: &str = "mcp:approval_resolved";
 pub const EVENT_MCP_ACTIVITY: &str = "mcp:activity";
 pub const EVENT_MCP_TAB_QUERY: &str = "mcp:tab_query";
+pub const EVENT_MCP_CLIENTS_UPDATED: &str = "mcp:clients_updated";

@@ -301,12 +301,7 @@ fn classify_single_readonly_command(tokens: &[String]) -> RiskLevel {
         "docker" => classify_docker_subcommand(args),
         "docker-compose" => classify_docker_compose_subcommand(args),
 
-        "systemctl" => match args.first().map(String::as_str) {
-            Some("status" | "list-units" | "list-unit-files" | "is-active" | "is-enabled" | "is-failed" | "show" | "cat") => {
-                RiskLevel::AutoReadOnly
-            }
-            _ => RiskLevel::ApprovalRequired,
-        },
+        "systemctl" => classify_systemctl_subcommand(args),
 
         "journalctl" => {
             if args.iter().any(|a| {
@@ -342,6 +337,46 @@ fn classify_single_readonly_command(tokens: &[String]) -> RiskLevel {
             }
         }
 
+        _ => RiskLevel::ApprovalRequired,
+    }
+}
+
+fn classify_systemctl_subcommand(args: &[String]) -> RiskLevel {
+    // Allow read-only display/scope flags before the systemctl subcommand.
+    let mut i = 0;
+    while i < args.len() {
+        let a = args[i].as_str();
+        match a {
+            "--no-pager" | "--user" | "--system" | "-l" | "--full" | "--plain"
+            | "--no-legend" | "-q" | "--quiet" | "-a" | "--all" | "--failed" => {
+                i += 1;
+            }
+            "-n" | "--lines" | "-o" | "--output" | "-t" | "--type" | "--state" => {
+                i += 2;
+            }
+            _ if a.starts_with("--lines=")
+                || a.starts_with("--output=")
+                || a.starts_with("--type=")
+                || a.starts_with("--state=") =>
+            {
+                i += 1;
+            }
+            _ => break,
+        }
+    }
+    match args.get(i).map(String::as_str) {
+        Some(
+            "status"
+            | "list-units"
+            | "list-unit-files"
+            | "list-timers"
+            | "list-sockets"
+            | "is-active"
+            | "is-enabled"
+            | "is-failed"
+            | "show"
+            | "cat",
+        ) => RiskLevel::AutoReadOnly,
         _ => RiskLevel::ApprovalRequired,
     }
 }
@@ -413,6 +448,18 @@ mod tests {
         assert_eq!(
             classify_ssh_command("systemctl status docker", false),
             RiskLevel::AutoReadOnly
+        );
+        assert_eq!(
+            classify_ssh_command("systemctl --no-pager -l status docker", false),
+            RiskLevel::AutoReadOnly
+        );
+        assert_eq!(
+            classify_ssh_command("systemctl --user is-active bookhub", false),
+            RiskLevel::AutoReadOnly
+        );
+        assert_eq!(
+            classify_ssh_command("systemctl --no-pager restart docker", false),
+            RiskLevel::ApprovalRequired
         );
         assert_eq!(
             classify_ssh_command("cat /srv/app/docker-compose.yml", false),

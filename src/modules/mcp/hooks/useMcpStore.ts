@@ -5,6 +5,7 @@ import {
   type McpActivityEntryDto,
   type McpApprovalDecision,
   type McpApprovalRequestDto,
+  type McpClientInfoDto,
   type McpStatusDto,
 } from "../api/mcpApi";
 
@@ -14,6 +15,9 @@ interface McpStoreState {
   pendingApprovals: McpApprovalRequestDto[];
   isDrawerOpen: boolean;
   refreshStatus: () => Promise<void>;
+  setHttpConfig: (enabled: boolean, port: number) => Promise<McpStatusDto>;
+  regenerateHttpToken: () => Promise<McpStatusDto>;
+  clearDisconnectedClients: () => Promise<void>;
   refreshActivity: () => Promise<void>;
   setEnabled: (enabled: boolean) => Promise<McpStatusDto>;
   resolveApproval: (requestId: string, decision: McpApprovalDecision) => Promise<void>;
@@ -25,6 +29,7 @@ interface McpStoreState {
   pushApproval: (req: McpApprovalRequestDto) => void;
   removeApproval: (requestId: string) => void;
   pushActivity: (entry: McpActivityEntryDto) => void;
+  setClients: (clients: McpClientInfoDto[]) => void;
 }
 
 export const useMcpStore = create<McpStoreState>((set, get) => ({
@@ -40,6 +45,23 @@ export const useMcpStore = create<McpStoreState>((set, get) => ({
     } catch {
       // Ignore outside Tauri runtime (e.g. unit tests)
     }
+  },
+
+  setHttpConfig: async (enabled: boolean, port: number) => {
+    const status = await mcpApi.setHttpConfig(enabled, port);
+    set({ status });
+    return status;
+  },
+
+  regenerateHttpToken: async () => {
+    const status = await mcpApi.regenerateHttpToken();
+    set({ status });
+    return status;
+  },
+
+  clearDisconnectedClients: async () => {
+    const clients = await mcpApi.clearDisconnectedClients();
+    set((s) => (s.status ? { status: { ...s.status, connected_clients: clients } } : s));
   },
 
   refreshActivity: async () => {
@@ -111,9 +133,12 @@ export const useMcpStore = create<McpStoreState>((set, get) => ({
     set((s) => ({
       activity: [entry, ...s.activity].slice(0, 100),
     })),
+
+  setClients: (clients) =>
+    set((s) => (s.status ? { status: { ...s.status, connected_clients: clients } } : s)),
 }));
 
-/** Subscribes to live MCP backend events (approvals, activity) and syncs initial status. */
+/** Subscribes to live MCP backend events (approvals, activity, clients) and syncs initial status. */
 export function useMcpEvents(): void {
   useEffect(() => {
     let disposed = false;
@@ -130,6 +155,7 @@ export function useMcpEvents(): void {
         useMcpStore.getState().pushActivity(entry);
         void useMcpStore.getState().refreshStatus();
       }),
+      mcpApi.onClientsUpdated((clients) => useMcpStore.getState().setClients(clients)),
     ])
       .then((fns) => {
         if (disposed) {

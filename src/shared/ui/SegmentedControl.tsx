@@ -12,6 +12,7 @@ export interface SegmentedControlProps<T extends string = string> {
   onChange: (value: T) => void;
   options: Array<SegmentOption<T>>;
   size?: "sm" | "md";
+  fullWidth?: boolean;
   className?: string;
   disabled?: boolean;
   "aria-label"?: string;
@@ -22,6 +23,7 @@ export function SegmentedControl<T extends string = string>({
   onChange,
   options,
   size = "md",
+  fullWidth = true,
   className = "",
   disabled = false,
   "aria-label": ariaLabel,
@@ -63,7 +65,7 @@ export function SegmentedControl<T extends string = string>({
     <div
       role="radiogroup"
       aria-label={ariaLabel}
-      className={`flex items-center w-full bg-ct-subtle rounded-ct-md border border-ct-border ${containerSizeClasses} ${className}`}
+      className={`${fullWidth ? "flex w-full" : "inline-flex w-auto"} items-center bg-ct-subtle rounded-ct-md border border-ct-border ${containerSizeClasses} ${className}`}
     >
       {options.map((opt, idx) => {
         const isSelected = opt.value === value;
@@ -91,7 +93,7 @@ export function SegmentedControl<T extends string = string>({
                 moveSelection(idx, -1);
               }
             }}
-            className={`flex-1 inline-flex items-center justify-center font-medium transition-all duration-150 select-none cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-ct-ring disabled:opacity-40 disabled:cursor-not-allowed ${itemSizeClasses} ${
+            className={`${fullWidth ? "flex-1" : "shrink-0 whitespace-nowrap"} inline-flex items-center justify-center font-medium transition-all duration-150 select-none cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-ct-ring disabled:opacity-40 disabled:cursor-not-allowed ${itemSizeClasses} ${
               isSelected
                 ? "bg-ct-accent text-ct-accent-on font-medium shadow-ct-sm"
                 : "text-ct-fg-muted hover:text-ct-fg hover:bg-ct-hover"

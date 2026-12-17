@@ -1,7 +1,8 @@
 import React from "react";
-import { AlertTriangle, EyeOff, ShieldAlert, ShieldCheck, X } from "lucide-react";
+import { AlertTriangle, Copy, EyeOff, ShieldAlert, ShieldCheck, X } from "lucide-react";
 import { useI18n } from "@/shared/i18n";
-import { Button, IconButton, ModalShell } from "@/shared/ui";
+import { Button, IconButton, ModalShell, useAlert } from "@/shared/ui";
+import { copyText } from "@/shared/utils/clipboard";
 import type { McpApprovalDecision, McpApprovalRequestDto } from "../api/mcpApi";
 
 interface McpApprovalModalProps {
@@ -16,6 +17,7 @@ export const McpApprovalModal: React.FC<McpApprovalModalProps> = ({
   onResolve,
 }) => {
   const { t } = useI18n();
+  const alert = useAlert();
   if (!request) return null;
 
   const isDestructive = request.risk_level === "destructive";
@@ -95,9 +97,25 @@ export const McpApprovalModal: React.FC<McpApprovalModalProps> = ({
 
         <div className="text-xs font-medium text-ct-fg break-words">{request.summary}</div>
 
-        <pre className="p-3 rounded-ct-md bg-ct-app border border-ct-border text-[11px] font-mono text-ct-fg-secondary max-h-56 overflow-auto whitespace-pre-wrap break-all select-text">
-          {request.detail}
-        </pre>
+        <div className="rounded-ct-md border border-ct-border bg-ct-app overflow-hidden">
+          <div className="h-7 px-2.5 border-b border-ct-border bg-ct-panel/60 flex items-center justify-between">
+            <span className="text-[10px] font-mono uppercase tracking-wider text-ct-fg-muted">
+              {request.tool_name.replace(/^coreterm_/, "")}
+            </span>
+            <IconButton
+              size="xs"
+              onClick={async () => {
+                await copyText(request.detail);
+                alert.success(t("mcp.console_copied_payload"));
+              }}
+              title={t("common.copy")}
+              icon={<Copy className="w-3 h-3" />}
+            />
+          </div>
+          <pre className="p-3 text-[11px] font-mono text-ct-fg-secondary max-h-56 overflow-auto whitespace-pre-wrap break-all select-text">
+            {request.detail}
+          </pre>
+        </div>
       </div>
 
       <div className="px-4 py-3 border-t border-ct-border bg-ct-elevated/40 flex flex-wrap items-center justify-end gap-2">
@@ -105,6 +123,7 @@ export const McpApprovalModal: React.FC<McpApprovalModalProps> = ({
           key={`${request.request_id}:deny`}
           variant="ghost"
           size="sm"
+          className="text-ct-danger-fg hover:text-ct-danger-fg hover:bg-ct-danger-soft"
           onClick={() => onResolve(request.request_id, "deny")}
         >
           {t("mcp.approval_deny")}

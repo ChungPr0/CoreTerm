@@ -226,8 +226,23 @@ pub struct ToolExecContext<'a> {
     pub approvals: &'a McpApprovalCoordinator,
     pub tabs: &'a McpTabBridge,
     pub tunnels: &'a McpTunnelManager,
+    pub client_id: Option<&'a str>,
     pub client_pid: Option<u32>,
     pub client_name: Option<&'a str>,
+    pub client_version: Option<&'a str>,
+}
+
+const MAX_ACTIVITY_PAYLOAD_BYTES: usize = 32 * 1024;
+
+fn cap_utf8(input: &str, max_bytes: usize) -> String {
+    if input.len() <= max_bytes {
+        return input.to_string();
+    }
+    let mut end = max_bytes;
+    while end > 0 && !input.is_char_boundary(end) {
+        end -= 1;
+    }
+    format!("{}\n… [truncated {} bytes]", &input[..end], input.len() - end)
 }
 
 pub async fn execute_tool_call(
@@ -236,7 +251,12 @@ pub async fn execute_tool_call(
     ctx: &ToolExecContext<'_>,
 ) -> Result<Value, String> {
     let started = std::time::Instant::now();
-    let (host_label, summary, res) = match name {
+    let request_json = cap_utf8(
+        &serde_json::to_string_pretty(args).unwrap_or_else(|_| args.to_string()),
+        MAX_ACTIVITY_PAYLOAD_BYTES,
+    );
+
+    let (target, summary, res) = match name {
         "coreterm_status" => (None, "Check MCP status".to_string(), handle_status(ctx)),
         "coreterm_list_tabs" => handle_list_tabs(ctx).await,
         "coreterm_read_tab_output" => handle_read_tab_output(args, ctx).await,
@@ -255,24 +275,42 @@ pub async fn execute_tool_call(
         unknown => return Err(format!("Unknown tool: {unknown}")),
     };
 
-    let (status_str, detail) = match &res {
-        Ok(val) if val.get("isError").and_then(Value::as_bool) == Some(true) => {
-            let msg = val["content"][0]["text"].as_str().map(ToString::to_string);
-            ("error", msg)
+    let (status_str, response_json, detail) = match &res {
+        Ok(val) => {
+            let text = val["content"][0]["text"].as_str().unwrap_or("");
+            let capped = cap_utf8(text, MAX_ACTIVITY_PAYLOAD_BYTES);
+            if val.get("isError").and_then(Value::as_bool) == Some(true) {
+                let st = if text.to_ascii_lowercase().contains("denied by user") {
+                    "DENIED"
+                } else {
+                    "ERROR"
+                };
+                (st, capped, Some(text.to_string()))
+            } else {
+                let redacted = serde_json::from_str::<Value>(text)
+                    .ok()
+                    .and_then(|v| v.get("redacted_secrets").and_then(Value::as_u64))
+                    .unwrap_or(0)
+                    > 0;
+                (if redacted { "REDACTED" } else { "SUCCESS" }, capped, None)
+            }
         }
-        Ok(_) => ("ok", None),
-        Err(e) => ("error", Some(e.clone())),
+        Err(e) => ("ERROR", e.clone(), Some(e.clone())),
     };
 
     ctx.approvals.record_activity(McpActivityEntryDto {
         id: uuid::Uuid::new_v4().to_string(),
         timestamp_ms: McpApprovalCoordinator::now_ms(),
+        client_id: ctx.client_id.map(ToString::to_string),
         client_name: ctx.client_name.map(ToString::to_string),
+        client_version: ctx.client_version.map(ToString::to_string),
         tool_name: name.to_string(),
-        host_label,
+        target,
         summary,
         status: status_str.to_string(),
         duration_ms: started.elapsed().as_millis() as u64,
+        request_json,
+        response_json,
         detail,
     });
 

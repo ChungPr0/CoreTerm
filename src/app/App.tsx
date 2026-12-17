@@ -16,8 +16,8 @@ import { setElementInert } from "@/shared/utils/focusTrap";
 import { formatLocalizedError } from "@/shared/utils/formatError";
 import { HostSidebar, useHostProfiles, type DeletePromptState, type HostFullConfigDto } from "@/modules/hosts";
 import {
-  McpActivityDrawer,
   McpApprovalModal,
+  McpServicesConsole,
   useMcpEvents,
   useMcpStore,
   useMcpTabBridge,
@@ -834,11 +834,13 @@ export const App: React.FC = () => {
 
         <UpdateModal onRequestRestartAndInstall={requestRestartForUpdate} />
 
-        <McpActivityDrawer
-          isOpen={isMcpDrawerOpen}
-          onClose={() => setMcpDrawerOpen(false)}
-          onOpenSettings={() => openSettings("mcp")}
-        />
+        {isMcpDrawerOpen && (
+          <McpServicesConsole
+            onClose={() => setMcpDrawerOpen(false)}
+            onOpenSettings={() => openSettings("mcp")}
+            onShowMenu={openMenu}
+          />
+        )}
 
         <McpApprovalModal
           request={mcpPendingApprovals[0] ?? null}

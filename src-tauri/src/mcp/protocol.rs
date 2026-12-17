@@ -65,6 +65,34 @@ pub fn negotiate_protocol_version(requested: Option<&str>) -> &'static str {
     }
 }
 
+pub struct InitializeHandshake {
+    pub client_name: Option<String>,
+    pub client_version: Option<String>,
+    pub protocol_version: String,
+}
+
+pub fn extract_initialize_handshake(params: &Value) -> InitializeHandshake {
+    let requested = params.get("protocolVersion").and_then(Value::as_str);
+    let info = params.get("clientInfo");
+    let client_name = info
+        .and_then(|c| c.get("name"))
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(ToString::to_string);
+    let client_version = info
+        .and_then(|c| c.get("version"))
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(ToString::to_string);
+    InitializeHandshake {
+        client_name,
+        client_version,
+        protocol_version: negotiate_protocol_version(requested).to_string(),
+    }
+}
+
 pub fn build_initialize_result(params: &Value) -> Value {
     let requested = params.get("protocolVersion").and_then(Value::as_str);
     json!({
@@ -227,8 +255,10 @@ mod tests {
             approvals: &approvals,
             tabs: &tabs,
             tunnels: &tunnels,
+            client_id: Some("c-1"),
             client_pid: Some(1234),
-            client_name: Some("claude.exe"),
+            client_name: Some("claude-code"),
+            client_version: Some("1.0.0"),
         };
 
         let init = dispatch_rpc_line(
@@ -258,8 +288,10 @@ mod tests {
             approvals: &approvals,
             tabs: &tabs,
             tunnels: &tunnels,
+            client_id: Some("c-2"),
             client_pid: Some(42),
-            client_name: Some("cursor.exe"),
+            client_name: Some("cursor"),
+            client_version: Some("0.49.0"),
         };
 
         let list = dispatch_rpc_line(
@@ -285,9 +317,13 @@ mod tests {
         let call_res = call.result.expect("call result");
         assert_eq!(call_res["isError"], false);
         let text = call_res["content"][0]["text"].as_str().expect("text");
-        assert!(text.contains("cursor.exe"));
+        assert!(text.contains("cursor"));
         assert!(text.contains("\"host_count\": 0"));
-        assert_eq!(approvals.list_activity().len(), 1);
+        let act = approvals.list_activity();
+        assert_eq!(act.len(), 1);
+        assert_eq!(act[0].status, "SUCCESS");
+        assert_eq!(act[0].client_version.as_deref(), Some("0.49.0"));
+        assert!(!act[0].response_json.is_empty());
     }
 
     #[test]

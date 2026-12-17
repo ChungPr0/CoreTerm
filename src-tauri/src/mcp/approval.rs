@@ -47,12 +47,17 @@ pub struct McpApprovalRequestDto {
 pub struct McpActivityEntryDto {
     pub id: String,
     pub timestamp_ms: u64,
+    pub client_id: Option<String>,
     pub client_name: Option<String>,
+    pub client_version: Option<String>,
     pub tool_name: String,
-    pub host_label: Option<String>,
+    pub target: Option<String>,
     pub summary: String,
+    /// `"SUCCESS"` | `"REDACTED"` | `"DENIED"` | `"ERROR"`
     pub status: String,
     pub duration_ms: u64,
+    pub request_json: String,
+    pub response_json: String,
     pub detail: Option<String>,
 }
 
