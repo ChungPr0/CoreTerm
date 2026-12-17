@@ -38,19 +38,67 @@ struct SessionSlot {
     entry: Arc<TabSessionEntry>,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct SftpSessionManager {
-    sessions: DashMap<String, SessionSlot>,
-    next_gen: AtomicU64,
+    sessions: Arc<DashMap<String, SessionSlot>>,
+    next_gen: Arc<AtomicU64>,
     tab_secrets: TabSecretStore,
 }
 
 impl SftpSessionManager {
     pub fn new(tab_secrets: TabSecretStore) -> Self {
         Self {
-            sessions: DashMap::new(),
-            next_gen: AtomicU64::new(0),
+            sessions: Arc::new(DashMap::new()),
+            next_gen: Arc::new(AtomicU64::new(0)),
             tab_secrets,
+        }
+    }
+
+    pub fn mcp_tab_id(host_id: &str) -> String {
+        format!("mcp:{}", host_id.trim())
+    }
+
+    /// Returns a cached connected MCP `RemoteSftpClient` for `host_id`, or connects a fresh one.
+    pub async fn get_or_connect_mcp_client(
+        &self,
+        app: &AppHandle,
+        hosts: &HostService,
+        keys: &KeyService,
+        host_id: &str,
+        force_reconnect: bool,
+    ) -> CoreResult<Arc<RemoteSftpClient>> {
+        let tab_id = Self::mcp_tab_id(host_id);
+        if !force_reconnect {
+            if let Some(slot) = self.sessions.get(&tab_id) {
+                if let TabSessionEntry::Connected { client, .. } = slot.entry.as_ref() {
+                    return Ok(Arc::clone(client));
+                }
+            }
+        }
+        self.connect(app, hosts, keys, &tab_id, host_id).await?;
+        self.sessions
+            .get(&tab_id)
+            .and_then(|slot| match slot.entry.as_ref() {
+                TabSessionEntry::Connected { client, .. } => Some(Arc::clone(client)),
+                TabSessionEntry::Connecting { .. } => None,
+            })
+            .ok_or_else(|| CoreError::Sftp("MCP SFTP session is not connected".to_string()))
+    }
+
+    pub fn disconnect_mcp_sessions(&self, app: &AppHandle) {
+        let mcp_keys: Vec<String> = self
+            .sessions
+            .iter()
+            .filter(|e| e.key().starts_with("mcp:"))
+            .map(|e| e.key().clone())
+            .collect();
+        for tab_id in mcp_keys {
+            if let Some((_, slot)) = self.sessions.remove(&tab_id) {
+                let app_clone = app.clone();
+                tokio::spawn(async move {
+                    Self::teardown_entry(&app_clone, &tab_id, &slot.entry, false).await;
+                });
+            }
         }
     }
 

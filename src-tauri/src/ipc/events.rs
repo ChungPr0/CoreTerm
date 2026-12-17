@@ -17,3 +17,7 @@ pub const EVENT_OPEN_FILE: &str = "open-file";
 pub const EVENT_OPEN_NEW_TAB: &str = "open-new-tab";
 pub const EVENT_WINDOW_CLOSE_REQUESTED: &str = "window:close_requested";
 pub const EVENT_UPDATER_PROGRESS: &str = "updater:progress";
+pub const EVENT_MCP_APPROVAL_REQUEST: &str = "mcp:approval_request";
+pub const EVENT_MCP_APPROVAL_RESOLVED: &str = "mcp:approval_resolved";
+pub const EVENT_MCP_ACTIVITY: &str = "mcp:activity";
+pub const EVENT_MCP_TAB_QUERY: &str = "mcp:tab_query";

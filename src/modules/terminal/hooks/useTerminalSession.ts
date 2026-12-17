@@ -31,6 +31,10 @@ import {
   waitNextFrame,
 } from "./terminalHelpers";
 import {
+  registerTerminalInstance,
+  unregisterTerminalInstance,
+} from "./terminalBufferRegistry";
+import {
   createOsc8LinkHandler,
   createTerminalUrlLinkProvider,
   evaluateTerminalPaste,
@@ -313,6 +317,7 @@ export function useTerminalSession({
     term.loadAddon(searchAddon);
     term.open(container);
     terminalRef.current = term;
+    registerTerminalInstance(tab.tabId, term);
     fitAddonRef.current = fitAddon;
     searchAddonRef.current = searchAddon;
     webglAddonRef.current = null;
@@ -532,6 +537,7 @@ export function useTerminalSession({
       onBinaryDisposable.dispose();
       webglAddonRef.current?.dispose();
       webglAddonRef.current = null;
+      unregisterTerminalInstance(tab.tabId, term);
       term.dispose();
       terminalRef.current = null;
       fitAddonRef.current = null;

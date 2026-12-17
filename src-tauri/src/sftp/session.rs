@@ -33,7 +33,9 @@ use super::auth::{
     authenticate_session, PendingPromptSlots, RusshClientHandler, SftpAuthContext,
 };
 pub use super::error_map::{fmt_sftp_err, map_russh_error, map_sftp_error};
-use super::sudo::{spawn_sudo_backend, SudoBackendState, SudoSessionContext};
+use super::sudo::{
+    exec_ssh_command, spawn_sudo_backend, SshExecOutput, SudoBackendState, SudoSessionContext,
+};
 use super::win_drives::discover_remote_windows_drives;
 
 /// Active SSH/SFTP client connection backing one tab's file operations.
@@ -255,6 +257,63 @@ impl RemoteSftpClient {
                 "Remote host does not provide an sftp-server binary for sudo SFTP".to_string(),
             )),
         }
+    }
+
+    pub async fn exec_command(
+        &self,
+        command: &str,
+        cwd: Option<&str>,
+        use_sudo: bool,
+        timeout_sec: u64,
+        max_output_bytes: usize,
+    ) -> CoreResult<SshExecOutput> {
+        if use_sudo {
+            let _auth_guard = self.sudo_auth_gate.lock().await;
+            exec_ssh_command(
+                &self.handle,
+                &self.sudo_ctx,
+                command,
+                cwd,
+                true,
+                timeout_sec,
+                max_output_bytes,
+            )
+            .await
+        } else {
+            exec_ssh_command(
+                &self.handle,
+                &self.sudo_ctx,
+                command,
+                cwd,
+                false,
+                timeout_sec,
+                max_output_bytes,
+            )
+            .await
+        }
+    }
+
+    /// Opens a `direct-tcpip` forwarded TCP channel over the active `russh` session.
+    pub async fn open_direct_tcpip(
+        &self,
+        target_host: &str,
+        target_port: u16,
+        originator_ip: &str,
+        originator_port: u16,
+    ) -> CoreResult<russh::Channel<russh::client::Msg>> {
+        let guard = self.handle.lock().await;
+        let handle = guard
+            .as_ref()
+            .ok_or_else(|| CoreError::Sftp("SSH session handle is disconnected".to_string()))?;
+        handle
+            .channel_open_direct_tcpip(
+                target_host.to_string(),
+                u32::from(target_port),
+                originator_ip.to_string(),
+                u32::from(originator_port),
+            )
+            .await
+            .map_err(|e| map_russh_error("Failed to open SSH port forward channel", e))
     }
 
     pub async fn disconnect(&self) {

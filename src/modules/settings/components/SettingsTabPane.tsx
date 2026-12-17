@@ -6,6 +6,7 @@ import {
   Keyboard,
   MousePointerClick,
   Palette,
+  Plug,
   Rocket,
   RotateCcw,
   Search,
@@ -39,6 +40,7 @@ import {
 } from "@/modules/terminal/hooks/useShellsStore";
 import { useTabsStore } from "@/modules/workspace/hooks/useTabsStore";
 import { windowApi } from "@/modules/workspace/api/windowApi";
+import { McpSettingsSection } from "@/modules/mcp";
 import { useSettingsStore } from "../useSettingsStore";
 import { ActionsSettingsSection } from "./ActionsSettingsSection";
 import { AppearanceSettingsSection } from "./AppearanceSettingsSection";
@@ -84,6 +86,7 @@ const CATEGORIES: CategoryDef[] = [
   { id: "ssh", labelKey: "settings.cat_ssh", icon: <Shield className="w-3.5 h-3.5" />, group: "tools" },
   { id: "sftp", labelKey: "settings.cat_sftp", icon: <FolderSync className="w-3.5 h-3.5" />, group: "tools" },
   { id: "editor", labelKey: "settings.cat_editor", icon: <FileCode2 className="w-3.5 h-3.5" />, group: "tools" },
+  { id: "mcp", labelKey: "settings.cat_mcp", icon: <Plug className="w-3.5 h-3.5" />, group: "tools" },
 ];
 
 export const SettingsTabPane: React.FC<SettingsTabPaneProps> = ({
@@ -367,6 +370,19 @@ export const SettingsTabPane: React.FC<SettingsTabPaneProps> = ({
       )
     ) {
       matched.add("editor");
+    }
+    if (
+      matchesSettingsQuery(
+        q,
+        t("settings.cat_mcp"),
+        t("mcp.title"),
+        t("mcp.enable_title"),
+        t("mcp.config_title"),
+        t("mcp.session_trust_title"),
+        "mcp ai agent claude cursor pipe stdio"
+      )
+    ) {
+      matched.add("mcp");
     }
     return matched;
   }, [
@@ -702,6 +718,10 @@ export const SettingsTabPane: React.FC<SettingsTabPaneProps> = ({
                       })
                     }
                   />
+                )}
+
+                {(isSearching || activeCategory === "mcp") && (
+                  <McpSettingsSection query={searchQuery} />
                 )}
               </>
             )}

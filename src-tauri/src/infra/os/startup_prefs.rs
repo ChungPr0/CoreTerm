@@ -11,12 +11,15 @@ fn default_new_instance_behavior() -> String {
 pub struct StartupPrefs {
     #[serde(default = "default_new_instance_behavior")]
     pub new_instance_behavior: String,
+    #[serde(default)]
+    pub mcp_enabled: bool,
 }
 
 impl Default for StartupPrefs {
     fn default() -> Self {
         Self {
             new_instance_behavior: default_new_instance_behavior(),
+            mcp_enabled: false,
         }
     }
 }
@@ -50,20 +53,30 @@ pub fn read_startup_prefs_early() -> StartupPrefs {
     read_startup_prefs_from_dir(&dir)
 }
 
+fn save_startup_prefs(dir: &Path, prefs: &StartupPrefs) -> Result<(), String> {
+    std::fs::create_dir_all(dir).map_err(|e| format!("Failed to create app data dir: {e}"))?;
+    let json =
+        serde_json::to_vec(prefs).map_err(|e| format!("Failed to serialize startup prefs: {e}"))?;
+    std::fs::write(dir.join(PREFS_FILE_NAME), json)
+        .map_err(|e| format!("Failed to write startup prefs: {e}"))?;
+    Ok(())
+}
+
 pub fn write_startup_prefs(dir: &Path, new_instance_behavior: &str) -> Result<(), String> {
     let normalized = if new_instance_behavior == "new_window" {
         "new_window".to_string()
     } else {
         "attach".to_string()
     };
-    std::fs::create_dir_all(dir).map_err(|e| format!("Failed to create app data dir: {e}"))?;
-    let prefs = StartupPrefs {
-        new_instance_behavior: normalized,
-    };
-    let json = serde_json::to_vec(&prefs).map_err(|e| format!("Failed to serialize startup prefs: {e}"))?;
-    std::fs::write(dir.join(PREFS_FILE_NAME), json)
-        .map_err(|e| format!("Failed to write startup prefs: {e}"))?;
-    Ok(())
+    let mut prefs = read_startup_prefs_from_dir(dir);
+    prefs.new_instance_behavior = normalized;
+    save_startup_prefs(dir, &prefs)
+}
+
+pub fn write_mcp_enabled(dir: &Path, enabled: bool) -> Result<(), String> {
+    let mut prefs = read_startup_prefs_from_dir(dir);
+    prefs.mcp_enabled = enabled;
+    save_startup_prefs(dir, &prefs)
 }
 
 #[cfg(test)]
@@ -77,6 +90,7 @@ mod tests {
             read_startup_prefs_from_dir(dir.path()),
             StartupPrefs {
                 new_instance_behavior: "attach".to_string(),
+                mcp_enabled: false,
             }
         );
 
@@ -85,6 +99,16 @@ mod tests {
             read_startup_prefs_from_dir(dir.path()),
             StartupPrefs {
                 new_instance_behavior: "new_window".to_string(),
+                mcp_enabled: false,
+            }
+        );
+
+        write_mcp_enabled(dir.path(), true).expect("write mcp_enabled");
+        assert_eq!(
+            read_startup_prefs_from_dir(dir.path()),
+            StartupPrefs {
+                new_instance_behavior: "new_window".to_string(),
+                mcp_enabled: true,
             }
         );
 
@@ -93,6 +117,7 @@ mod tests {
             read_startup_prefs_from_dir(dir.path()),
             StartupPrefs {
                 new_instance_behavior: "attach".to_string(),
+                mcp_enabled: true,
             }
         );
     }

@@ -643,6 +643,119 @@ pub async fn sudo_shell_write_file(
     Ok(())
 }
 
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub struct SshExecOutput {
+    pub exit_code: i32,
+    pub stdout: String,
+    pub stderr: String,
+    pub truncated: bool,
+    pub duration_ms: u64,
+}
+
+/// Executes a non-interactive SSH command over `russh` with bounded stdout/stderr, timeout,
+/// optional working directory, and optional `sudo` password injection via CoreTerm's sudo resolver.
+pub async fn exec_ssh_command(
+    handle: &AsyncMutex<Option<client::Handle<RusshClientHandler>>>,
+    sudo_ctx: &SudoSessionContext,
+    command: &str,
+    cwd: Option<&str>,
+    use_sudo: bool,
+    timeout_sec: u64,
+    max_output_bytes: usize,
+) -> CoreResult<SshExecOutput> {
+    let started = std::time::Instant::now();
+    let effective_cmd = match cwd.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(dir) => format!("cd {} && {}", posix_single_quote(dir), command),
+        None => command.to_string(),
+    };
+
+    let sudo_password = if use_sudo {
+        resolve_sudo_credential(handle, sudo_ctx).await?
+    } else {
+        None
+    };
+
+    let wire_cmd = if use_sudo {
+        build_sudo_exec_cmd(sudo_password.is_some(), &effective_cmd)
+    } else {
+        effective_cmd
+    };
+
+    let mut channel = open_ssh_channel(handle, &sudo_ctx.cancel_token).await?;
+    channel
+        .exec(true, wire_cmd)
+        .await
+        .map_err(|e| map_russh_error("Failed to execute remote SSH command", e))?;
+
+    if let Some(ref pw) = sudo_password {
+        let line = Zeroizing::new(format!("{}\n", pw.as_str()));
+        let _ = channel.data(line.as_bytes()).await;
+        let _ = channel.eof().await;
+    } else {
+        let _ = channel.eof().await;
+    }
+
+    let mut stdout_buf = Vec::new();
+    let mut stderr_buf = Vec::new();
+    let mut truncated = false;
+    let mut exit_code: Option<u32> = None;
+
+    let collect_fut = async {
+        while let Some(msg) = channel.wait().await {
+            match msg {
+                ChannelMsg::Data { data } => {
+                    if stdout_buf.len() + data.len() > max_output_bytes {
+                        truncated = true;
+                    }
+                    push_capped(&mut stdout_buf, &data, max_output_bytes);
+                }
+                ChannelMsg::ExtendedData { data, ext: 1 } => {
+                    if stderr_buf.len() + data.len() > max_output_bytes {
+                        truncated = true;
+                    }
+                    push_capped(&mut stderr_buf, &data, max_output_bytes);
+                }
+                ChannelMsg::ExitStatus { exit_status } => {
+                    exit_code = Some(exit_status);
+                }
+                ChannelMsg::Eof | ChannelMsg::Close => {}
+                _ => {}
+            }
+        }
+    };
+
+    let wait_res = tokio::select! {
+        _ = sudo_ctx.cancel_token.cancelled() => {
+            let _ = channel.close().await;
+            return Err(CoreError::Sftp("SSH command cancelled".to_string()));
+        }
+        res = tokio::time::timeout(Duration::from_secs(timeout_sec.clamp(1, 300)), collect_fut) => res,
+    };
+
+    if wait_res.is_err() {
+        let _ = channel.close().await;
+        return Err(CoreError::Sftp(format!(
+            "SSH command timed out after {}s",
+            timeout_sec.clamp(1, 300)
+        )));
+    }
+
+    let stdout = String::from_utf8_lossy(&stdout_buf).into_owned();
+    let mut stderr = String::from_utf8_lossy(&stderr_buf).into_owned();
+    if use_sudo {
+        stderr = stderr.replace(SUDO_PROMPT_MARKER, "").trim_start().to_string();
+    }
+
+    Ok(SshExecOutput {
+        exit_code: exit_code.map(|c| c as i32).unwrap_or(-1),
+        stdout,
+        stderr,
+        truncated,
+        duration_ms: started.elapsed().as_millis() as u64,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

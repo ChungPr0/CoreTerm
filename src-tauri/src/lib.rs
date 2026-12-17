@@ -4,6 +4,7 @@ pub mod hosts;
 pub mod infra;
 pub mod ipc;
 pub mod keys;
+pub mod mcp;
 pub mod pty;
 pub mod sftp;
 pub mod ssh;
@@ -32,7 +33,9 @@ use crate::ipc::commands::{
     host_move_group, host_update, key_delete, key_generate, key_get_default, key_import, key_list,
     key_set_default, local_create_dir, local_create_file, local_delete, local_home_dir,
     local_list_dir, local_list_drives, local_read_file, local_rename, local_set_hidden,
-    local_write_file,
+    local_write_file, mcp_clear_activity, mcp_clear_session_trust, mcp_close_tunnel,
+    mcp_get_status, mcp_list_activity, mcp_list_tunnels, mcp_resolve_approval,
+    mcp_resolve_tab_query, mcp_set_enabled,
     port_check_available, port_forward_delete, port_forward_probe, port_forward_toggle,
     port_forward_upsert, session_clear_pty, session_connect, session_disconnect, session_reconnect,
     session_resize_pty, session_submit_host_key, session_submit_secret, session_write_stdin,
@@ -54,6 +57,7 @@ use crate::ipc::events::{
     EVENT_OPEN_DIRECTORY, EVENT_OPEN_FILE, EVENT_OPEN_NEW_TAB, EVENT_WINDOW_CLOSE_REQUESTED,
 };
 use crate::keys::KeyService;
+use crate::mcp::McpService;
 use crate::pty::PtySessionManager;
 use crate::sftp::SftpSessionManager;
 use crate::updater::UpdaterService;
@@ -180,6 +184,17 @@ pub fn run() {
             });
             let sftp_manager = SftpSessionManager::new(tab_secrets.clone());
             let updater = UpdaterService::new(&app_data_dir);
+            let mcp = McpService::new(
+                app_data_dir.clone(),
+                hosts.clone(),
+                keys.clone(),
+                sftp_manager.clone(),
+                pty_manager.tunnel_registry().clone(),
+                Some(app.handle().clone()),
+            );
+            if !force_new_window {
+                mcp.start_if_enabled();
+            }
 
             if let Some(main_win) = app.get_webview_window("main") {
                 crate::infra::os::configure_main_window(&main_win);
@@ -216,6 +231,7 @@ pub fn run() {
                 pty_manager,
                 sftp_manager,
                 updater,
+                mcp,
                 launch_dir,
                 launch_files,
                 is_secondary_window: force_new_window,
@@ -301,6 +317,15 @@ pub fn run() {
             updater_check,
             updater_download,
             updater_install,
+            mcp_get_status,
+            mcp_set_enabled,
+            mcp_resolve_approval,
+            mcp_resolve_tab_query,
+            mcp_list_activity,
+            mcp_clear_activity,
+            mcp_clear_session_trust,
+            mcp_list_tunnels,
+            mcp_close_tunnel,
             clipboard_read_text,
             clipboard_write_text,
             window_set_launch_size,
@@ -329,6 +354,7 @@ pub fn run() {
     app.run(|app_handle, event| {
         if let RunEvent::ExitRequested { .. } | RunEvent::Exit = event {
             if let Some(state) = app_handle.try_state::<AppState>() {
+                state.mcp.stop();
                 state.pty_manager.shutdown_all();
                 state.sftp_manager.shutdown_all();
                 state.tab_secrets.clear_all();

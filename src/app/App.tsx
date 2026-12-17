@@ -15,6 +15,13 @@ import { useAlert, useContextMenu } from "@/shared/ui";
 import { setElementInert } from "@/shared/utils/focusTrap";
 import { formatLocalizedError } from "@/shared/utils/formatError";
 import { HostSidebar, useHostProfiles, type DeletePromptState, type HostFullConfigDto } from "@/modules/hosts";
+import {
+  McpActivityDrawer,
+  McpApprovalModal,
+  useMcpEvents,
+  useMcpStore,
+  useMcpTabBridge,
+} from "@/modules/mcp";
 import { SftpSplitContainer } from "@/modules/sftp";
 import {
   resolveDefaultShell,
@@ -46,6 +53,12 @@ const PRELOADERS = [...APP_PRELOADERS, loadContextMenu, loadSettingsTabPane];
 
 export const App: React.FC = () => {
   const { t } = useI18n();
+  useMcpTabBridge();
+  useMcpEvents();
+  const isMcpDrawerOpen = useMcpStore((s) => s.isDrawerOpen);
+  const setMcpDrawerOpen = useMcpStore((s) => s.setDrawerOpen);
+  const mcpPendingApprovals = useMcpStore((s) => s.pendingApprovals);
+  const resolveMcpApproval = useMcpStore((s) => s.resolveApproval);
   const alert = useAlert();
   const { menu: contextMenu, setMenu: setContextMenu, openMenu, closeMenu } = useContextMenu();
 
@@ -275,6 +288,7 @@ export const App: React.FC = () => {
     hosts.isHostModalOpen ||
     isVaultOpen ||
     isUpdateModalOpen ||
+    mcpPendingApprovals.length > 0 ||
     hosts.isGroupModalOpen ||
     !!sessions.authPrompt ||
     !!sessions.hostKeyPrompt ||
@@ -819,6 +833,18 @@ export const App: React.FC = () => {
         />
 
         <UpdateModal onRequestRestartAndInstall={requestRestartForUpdate} />
+
+        <McpActivityDrawer
+          isOpen={isMcpDrawerOpen}
+          onClose={() => setMcpDrawerOpen(false)}
+          onOpenSettings={() => openSettings("mcp")}
+        />
+
+        <McpApprovalModal
+          request={mcpPendingApprovals[0] ?? null}
+          queueCount={mcpPendingApprovals.length}
+          onResolve={resolveMcpApproval}
+        />
       </div>
 
       {contextMenu && (

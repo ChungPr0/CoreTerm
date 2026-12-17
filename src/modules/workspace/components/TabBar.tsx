@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ArrowUpCircle, Menu, RefreshCw, Shield } from "lucide-react";
+import { ArrowUpCircle, Menu, Plug, RefreshCw, Shield } from "lucide-react";
 import type {
   SettingsCategoryId,
   ShellProfile,
@@ -7,6 +7,7 @@ import type {
 } from "@/shared/types/ipc";
 import type { HostProfileSummaryDto } from "@/modules/hosts";
 import type { KeybindingOverrides, TabWidthMode } from "@/modules/settings";
+import { useMcpStore } from "@/modules/mcp";
 import { useUpdaterStore } from "@/modules/updater";
 import { useI18n } from "@/shared/i18n";
 import { Button, IconButton } from "@/shared/ui";
@@ -99,6 +100,9 @@ export const TabBar: React.FC<TabBarProps> = ({
   const latestUpdate = useUpdaterStore((s) => s.latest);
   const updateProgress = useUpdaterStore((s) => s.progress);
   const openUpdateModal = useUpdaterStore((s) => s.openModal);
+  const mcpStatus = useMcpStore((s) => s.status);
+  const mcpPendingCount = useMcpStore((s) => s.pendingApprovals.length);
+  const toggleMcpDrawer = useMcpStore((s) => s.toggleDrawer);
 
   const {
     draggingTabId,
@@ -238,6 +242,36 @@ export const TabBar: React.FC<TabBarProps> = ({
           className="flex-1 h-full min-w-[44px]"
         />
       </div>
+
+      {(mcpStatus?.enabled || mcpPendingCount > 0) && (
+        <Button
+          key={mcpPendingCount > 0 ? "mcp-pending" : "mcp-active"}
+          variant="outline"
+          size="xs"
+          tabIndex={-1}
+          disabled={isModalOpen}
+          onClick={toggleMcpDrawer}
+          title={
+            mcpPendingCount > 0
+              ? t("mcp.badge_tooltip_pending", { count: mcpPendingCount })
+              : t("mcp.badge_tooltip_on", {
+                  clients: mcpStatus?.connected_clients.length ?? 0,
+                  tunnels: mcpStatus?.active_tunnels.length ?? 0,
+                })
+          }
+          data-tooltip-placement="bottom"
+          leftIcon={<Plug className="w-3 h-3" />}
+          className={`mr-2 h-6 min-w-[54px] px-2 text-[10px] font-semibold tabular-nums ${
+            mcpPendingCount > 0
+              ? "bg-ct-warning-soft border-ct-warning-border text-ct-warning-fg animate-pulse"
+              : "bg-ct-accent-soft border-ct-accent-border text-ct-accent-fg hover:bg-ct-accent-soft-hover"
+          }`}
+        >
+          {mcpPendingCount > 0
+            ? t("mcp.badge_pending", { count: mcpPendingCount })
+            : t("mcp.badge_label")}
+        </Button>
+      )}
 
       {(updatePhase === "available" ||
         updatePhase === "downloading" ||

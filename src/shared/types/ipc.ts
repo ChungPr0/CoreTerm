@@ -13,7 +13,8 @@ export type SettingsCategoryId =
   | "shells"
   | "ssh"
   | "sftp"
-  | "editor";
+  | "editor"
+  | "mcp";
 
 export interface ShellProfile {
   id: string;

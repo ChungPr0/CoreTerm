@@ -1,0 +1,125 @@
+use std::io::{self, BufRead, BufReader, Write};
+
+use super::pipe_security::default_mcp_pipe_name;
+use super::protocol::dispatch_offline_rpc_line;
+
+pub const MCP_BRIDGE_FLAG: &str = "--mcp";
+
+/// Runs the lightweight `coreterm.exe --mcp` stdio JSON-RPC 2.0 relay.
+///
+/// Connects lazily to the active CoreTerm GUI Named Pipe so MCP clients can start
+/// before CoreTerm GUI is opened and immediately work once MCP is enabled.
+#[cfg(windows)]
+pub fn run_mcp_stdio_bridge() -> i32 {
+    let pipe_name = default_mcp_pipe_name();
+    let stdin = io::stdin();
+    let stdout = io::stdout();
+    let mut stdin_lock = stdin.lock();
+    let mut stdout_lock = stdout.lock();
+
+    let mut pipe: Option<BufReader<std::fs::File>> = try_open_pipe(&pipe_name);
+    let mut line = String::new();
+
+    loop {
+        line.clear();
+        match stdin_lock.read_line(&mut line) {
+            Ok(0) => break,
+            Ok(_) => {}
+            Err(_) => return 1,
+        }
+
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+
+        let is_notification = is_jsonrpc_notification(trimmed);
+
+        // Try forwarding to the live CoreTerm GUI pipe (reconnecting lazily if needed).
+        let mut forwarded = false;
+        for attempt in 0..2 {
+            if pipe.is_none() {
+                pipe = try_open_pipe(&pipe_name);
+            }
+            let Some(ref mut p) = pipe else {
+                break;
+            };
+
+            let mut payload = String::with_capacity(trimmed.len() + 1);
+            payload.push_str(trimmed);
+            payload.push('\n');
+
+            if p.get_mut().write_all(payload.as_bytes()).is_err() || p.get_mut().flush().is_err() {
+                pipe = None;
+                if attempt == 0 {
+                    continue;
+                }
+                break;
+            }
+
+            if is_notification {
+                forwarded = true;
+                break;
+            }
+
+            let mut resp_line = String::new();
+            match p.read_line(&mut resp_line) {
+                Ok(0) | Err(_) => {
+                    pipe = None;
+                    if attempt == 0 {
+                        continue;
+                    }
+                    break;
+                }
+                Ok(_) => {
+                    if stdout_lock.write_all(resp_line.as_bytes()).is_err()
+                        || stdout_lock.flush().is_err()
+                    {
+                        return 0;
+                    }
+                    forwarded = true;
+                    break;
+                }
+            }
+        }
+
+        if !forwarded {
+            if let Some(offline_resp) = dispatch_offline_rpc_line(trimmed) {
+                if let Ok(mut out) = serde_json::to_string(&offline_resp) {
+                    out.push('\n');
+                    if stdout_lock.write_all(out.as_bytes()).is_err()
+                        || stdout_lock.flush().is_err()
+                    {
+                        return 0;
+                    }
+                }
+            }
+        }
+    }
+
+    0
+}
+
+#[cfg(not(windows))]
+pub fn run_mcp_stdio_bridge() -> i32 {
+    eprintln!("CoreTerm MCP stdio bridge is currently supported on Windows only.");
+    1
+}
+
+#[cfg(windows)]
+fn try_open_pipe(pipe_name: &str) -> Option<BufReader<std::fs::File>> {
+    use std::fs::OpenOptions;
+    OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(pipe_name)
+        .ok()
+        .map(BufReader::new)
+}
+
+fn is_jsonrpc_notification(line: &str) -> bool {
+    serde_json::from_str::<serde_json::Value>(line)
+        .ok()
+        .map(|v| v.get("id").is_none())
+        .unwrap_or(false)
+}

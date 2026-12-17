@@ -73,6 +73,7 @@ const CATEGORY_KEYS: Record<SettingsCategoryId, Array<keyof AppSettingsValues>> 
     "editorHighlightActiveLine",
     "editorTabSize",
   ],
+  mcp: [],
 };
 
 interface SettingsStoreState {
