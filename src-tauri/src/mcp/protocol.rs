@@ -136,9 +136,7 @@ pub async fn dispatch_rpc_line(
     };
 
     if req.jsonrpc.as_deref() != Some("2.0") {
-        if req.id.is_none() {
-            return None;
-        }
+        req.id.as_ref()?;
         return Some(JsonRpcResponse::err(
             req.id,
             -32600,
@@ -146,9 +144,7 @@ pub async fn dispatch_rpc_line(
         ));
     }
 
-    if req.id.is_none() {
-        return None;
-    }
+    req.id.as_ref()?;
 
     let id = req.id.clone();
     let resp = match req.method.as_str() {
@@ -192,9 +188,7 @@ pub fn dispatch_offline_rpc_line(line: &str) -> Option<JsonRpcResponse> {
         }
     };
 
-    if req.id.is_none() {
-        return None;
-    }
+    req.id.as_ref()?;
 
     let id = req.id.clone();
     let resp = match req.method.as_str() {

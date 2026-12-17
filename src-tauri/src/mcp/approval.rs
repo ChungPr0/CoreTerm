@@ -162,6 +162,7 @@ impl McpApprovalCoordinator {
 
     /// Requests approval from the CoreTerm GUI user if required by `risk`.
     /// Auto-allows `AutoReadOnly` and session-trusted `ApprovalRequired` calls.
+    #[allow(clippy::too_many_arguments)]
     pub async fn check_or_request(
         &self,
         risk: RiskLevel,

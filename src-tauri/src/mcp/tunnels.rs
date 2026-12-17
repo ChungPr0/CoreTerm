@@ -57,6 +57,7 @@ impl McpTunnelManager {
         items
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub async fn open_local_tunnel(
         &self,
         client: Arc<RemoteSftpClient>,
