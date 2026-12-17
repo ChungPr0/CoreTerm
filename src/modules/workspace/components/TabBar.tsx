@@ -169,6 +169,7 @@ export const TabBar: React.FC<TabBarProps> = ({
       >
         <div
           ref={stripRef}
+          role="tablist"
           onWheel={handleStripWheel}
           onClick={(e) => {
             if (e.target === e.currentTarget && !isModalOpen) onBlankSpaceClick?.();

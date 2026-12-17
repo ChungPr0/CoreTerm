@@ -215,8 +215,10 @@ export const HostSidebar: React.FC<HostSidebarProps> = ({
           e.stopPropagation();
           onContextMenuSidebar(e);
         }}
-        className={`absolute inset-y-0 left-0 z-40 w-72 bg-ct-panel border-r border-ct-border shadow-ct-modal flex flex-col select-none transition-transform duration-200 ease-out ${
-          isOpen ? "translate-x-0" : "-translate-x-full pointer-events-none"
+        className={`absolute inset-y-0 left-0 z-40 w-72 bg-ct-panel border-r border-ct-border flex flex-col select-none transition-transform duration-200 ease-out ${
+          isOpen
+            ? "translate-x-0 shadow-ct-modal"
+            : "-translate-x-full pointer-events-none shadow-none"
         }`}
       >
         <div className="h-11 px-3 border-b border-ct-border flex items-center justify-between gap-2 shrink-0">

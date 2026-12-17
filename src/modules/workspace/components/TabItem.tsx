@@ -208,88 +208,109 @@ export const TabItem: React.FC<TabItemProps> = ({
         />
       )}
 
-      <span className="relative inline-flex h-4 w-4 items-center justify-center shrink-0">
-        {isSettings ? (
-          <Settings className="w-3.5 h-3.5 text-ct-accent-fg" />
-        ) : isExplorer ? (
-          <FolderOpen className="w-3.5 h-3.5 text-ct-accent-fg" />
-        ) : isEditor ? (
-          <FileText className="w-3.5 h-3.5 text-ct-fg-secondary" />
-        ) : isLocal ? (
-          <ShellIcon
-            profile={tab.shellProfile}
-            isAdmin={Boolean(tab.isAdmin && (isCompact || isIconOnly))}
-          />
-        ) : tab.tabKind === "sftp" ? (
-          <FolderSync className="w-3.5 h-3.5 text-ct-accent-fg" />
-        ) : (
-          <Server className="w-3.5 h-3.5 text-ct-success-fg" />
-        )}
-        {((!isLocal && !isEditor && !isSettings && !isExplorer) || isRemoteEditor) && (
-          <span
-            data-tooltip={isRemoteEditor ? status.label : undefined}
-            data-tooltip-placement="bottom"
-            className={`absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full ring-[1.5px] ${
-              isActive || isDragged ? "ring-ct-app" : "ring-ct-titlebar"
-            } ${status.dotClass}`}
-          />
-        )}
-        {isIconOnly && isEditor && tab.editorFile?.dirty && !isRemoteEditor && (
-          <span
-            data-tooltip={t("editor.unsaved")}
-            data-tooltip-placement="bottom"
-            className="absolute -bottom-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-ct-warning"
-          />
-        )}
-      </span>
-
-      {!isIconOnly && (
-        <>
-          {isRenaming ? (
-            <input
-              ref={renameInputRef}
-              type="text"
-              value={renameDraft}
-              onChange={(e) => setRenameDraft(e.target.value)}
-              onPointerDown={(e) => e.stopPropagation()}
-              onMouseDown={(e) => e.stopPropagation()}
-              onClick={(e) => e.stopPropagation()}
-              onContextMenu={(e) => e.stopPropagation()}
-              onBlur={() => {
-                if (escCancelledRef.current) return;
-                onCommitRename?.(renameDraft);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  onCommitRename?.(renameDraft);
-                } else if (e.key === "Escape") {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  escCancelledRef.current = true;
-                  onCancelRename?.();
-                }
-              }}
-              className="flex-1 min-w-0 h-5 px-1.5 rounded-ct-xs bg-ct-input border border-ct-accent text-xs font-medium text-ct-fg outline-none select-text"
+      <div
+        role="tab"
+        aria-selected={isActive}
+        aria-label={displayTitle}
+        onKeyDown={(e) => {
+          if (isRenaming || e.target !== e.currentTarget) return;
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            onSelect();
+          }
+        }}
+        className={`flex items-center gap-1.5 min-w-0 h-full ${
+          isIconOnly ? "justify-center" : "flex-1"
+        }`}
+      >
+        <span className="relative inline-flex h-4 w-4 items-center justify-center shrink-0">
+          {isSettings ? (
+            <Settings className="w-3.5 h-3.5 text-ct-accent-fg" />
+          ) : isExplorer ? (
+            <FolderOpen className="w-3.5 h-3.5 text-ct-accent-fg" />
+          ) : isEditor ? (
+            <FileText className="w-3.5 h-3.5 text-ct-fg-secondary" />
+          ) : isLocal ? (
+            <ShellIcon
+              profile={tab.shellProfile}
+              isAdmin={Boolean(tab.isAdmin && (isCompact || isIconOnly))}
             />
+          ) : tab.tabKind === "sftp" ? (
+            <FolderSync className="w-3.5 h-3.5 text-ct-accent-fg" />
           ) : (
-            <span className="truncate font-medium flex-1 min-w-0">{displayTitle}</span>
+            <Server className="w-3.5 h-3.5 text-ct-success-fg" />
           )}
-
-          {isEditor && tab.editorFile?.dirty && (
+          {((!isLocal && !isEditor && !isSettings && !isExplorer) || isRemoteEditor) && (
+            <span
+              data-tooltip={isRemoteEditor ? status.label : undefined}
+              data-tooltip-placement="bottom"
+              className={`absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full ring-[1.5px] ${
+                isActive || isDragged ? "ring-ct-app" : "ring-ct-titlebar"
+              } ${status.dotClass}`}
+            />
+          )}
+          {isIconOnly && isEditor && tab.editorFile?.dirty && !isRemoteEditor && (
             <span
               data-tooltip={t("editor.unsaved")}
               data-tooltip-placement="bottom"
-              className="h-1.5 w-1.5 shrink-0 rounded-full bg-ct-warning"
+              className="absolute -bottom-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-ct-warning"
             />
           )}
+        </span>
 
-          {!isEditor && !isSettings && !isExplorer && tab.isAdmin && !isCompact && (
-            <span className="px-1.5 py-0.5 rounded-ct-xs bg-ct-warning-soft border border-ct-warning-border text-[9px] font-semibold leading-none text-ct-warning-fg shrink-0">
-              {t("app.admin_badge")}
-            </span>
-          )}
+        {!isIconOnly && (
+          <>
+            {isRenaming ? (
+              <input
+                ref={renameInputRef}
+                type="text"
+                value={renameDraft}
+                onChange={(e) => setRenameDraft(e.target.value)}
+                onPointerDown={(e) => e.stopPropagation()}
+                onMouseDown={(e) => e.stopPropagation()}
+                onClick={(e) => e.stopPropagation()}
+                onContextMenu={(e) => e.stopPropagation()}
+                onBlur={() => {
+                  if (escCancelledRef.current) return;
+                  onCommitRename?.(renameDraft);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onCommitRename?.(renameDraft);
+                  } else if (e.key === "Escape") {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    escCancelledRef.current = true;
+                    onCancelRename?.();
+                  }
+                }}
+                className="flex-1 min-w-0 h-5 px-1.5 rounded-ct-xs bg-ct-input border border-ct-accent text-xs font-medium text-ct-fg outline-none select-text"
+              />
+            ) : (
+              <span className="truncate font-medium flex-1 min-w-0">{displayTitle}</span>
+            )}
+
+            {isEditor && tab.editorFile?.dirty && (
+              <span
+                data-tooltip={t("editor.unsaved")}
+                data-tooltip-placement="bottom"
+                className="h-1.5 w-1.5 shrink-0 rounded-full bg-ct-warning"
+              />
+            )}
+
+            {!isEditor && !isSettings && !isExplorer && tab.isAdmin && !isCompact && (
+              <span className="px-1.5 py-0.5 rounded-ct-xs bg-ct-warning-soft border border-ct-warning-border text-[9px] font-semibold leading-none text-ct-warning-fg shrink-0">
+                {t("app.admin_badge")}
+              </span>
+            )}
+          </>
+        )}
+      </div>
+
+      {!isIconOnly && (
+        <>
 
           {!isEditor && !isSettings && !isExplorer && tab.tabKind !== "sftp" && onToggleSftp && (
             <IconButton
