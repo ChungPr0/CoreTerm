@@ -123,7 +123,7 @@ export const McpApprovalModal: React.FC<McpApprovalModalProps> = ({
           key={`${request.request_id}:deny`}
           variant="ghost"
           size="sm"
-          className="text-ct-danger-fg hover:text-ct-danger-fg hover:bg-ct-danger-soft"
+          className="!text-ct-danger-fg hover:!text-ct-danger-fg hover:!bg-ct-danger-soft"
           onClick={() => onResolve(request.request_id, "deny")}
         >
           {t("mcp.approval_deny")}
