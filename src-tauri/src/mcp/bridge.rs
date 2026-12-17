@@ -18,6 +18,7 @@ pub fn run_mcp_stdio_bridge() -> i32 {
     let mut stdout_lock = stdout.lock();
 
     let mut pipe: Option<BufReader<std::fs::File>> = try_open_pipe(&pipe_name);
+    let mut cached_initialize: Option<String> = None;
     let mut line = String::new();
 
     loop {
@@ -33,6 +34,10 @@ pub fn run_mcp_stdio_bridge() -> i32 {
             continue;
         }
 
+        let is_init = is_jsonrpc_initialize(trimmed);
+        if is_init {
+            cached_initialize = Some(trimmed.to_string());
+        }
         let is_notification = is_jsonrpc_notification(trimmed);
 
         // Try forwarding to the live CoreTerm GUI pipe (reconnecting lazily if needed).
@@ -40,6 +45,16 @@ pub fn run_mcp_stdio_bridge() -> i32 {
         for attempt in 0..2 {
             if pipe.is_none() {
                 pipe = try_open_pipe(&pipe_name);
+                // Replay cached `initialize` after GUI restart / late startup so CoreTerm
+                // captures the real AI client name & version instead of `coreterm.exe`.
+                if !is_init {
+                    if let (Some(ref mut p), Some(ref init_line)) = (&mut pipe, &cached_initialize)
+                    {
+                        if !replay_initialize(p, init_line) {
+                            pipe = None;
+                        }
+                    }
+                }
             }
             let Some(ref mut p) = pipe else {
                 break;
@@ -115,6 +130,25 @@ fn try_open_pipe(pipe_name: &str) -> Option<BufReader<std::fs::File>> {
         .open(pipe_name)
         .ok()
         .map(BufReader::new)
+}
+
+#[cfg(windows)]
+fn replay_initialize(pipe: &mut BufReader<std::fs::File>, init_line: &str) -> bool {
+    let mut payload = String::with_capacity(init_line.len() + 1);
+    payload.push_str(init_line);
+    payload.push('\n');
+    if pipe.get_mut().write_all(payload.as_bytes()).is_err() || pipe.get_mut().flush().is_err() {
+        return false;
+    }
+    let mut discard = String::new();
+    matches!(pipe.read_line(&mut discard), Ok(n) if n > 0)
+}
+
+fn is_jsonrpc_initialize(line: &str) -> bool {
+    serde_json::from_str::<serde_json::Value>(line)
+        .ok()
+        .and_then(|v| v.get("method").and_then(|m| m.as_str()).map(|m| m == "initialize"))
+        .unwrap_or(false)
 }
 
 fn is_jsonrpc_notification(line: &str) -> bool {

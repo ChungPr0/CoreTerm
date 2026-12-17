@@ -95,7 +95,10 @@ export const McpApprovalModal: React.FC<McpApprovalModalProps> = ({
           </div>
         )}
 
-        <div className="text-xs font-medium text-ct-fg break-words">{request.summary}</div>
+        {request.summary.trim() &&
+          request.summary.trim() !== request.detail.trim() && (
+            <div className="text-xs font-medium text-ct-fg break-words">{request.summary}</div>
+          )}
 
         <div className="rounded-ct-md border border-ct-border bg-ct-app overflow-hidden">
           <div className="h-7 px-2.5 border-b border-ct-border bg-ct-panel/60 flex items-center justify-between">
@@ -121,9 +124,9 @@ export const McpApprovalModal: React.FC<McpApprovalModalProps> = ({
       <div className="px-4 py-3 border-t border-ct-border bg-ct-elevated/40 flex flex-wrap items-center justify-end gap-2">
         <Button
           key={`${request.request_id}:deny`}
-          variant="ghost"
+          variant="secondary"
           size="sm"
-          className="!text-ct-danger-fg hover:!text-ct-danger-fg hover:!bg-ct-danger-soft"
+          className="!text-ct-danger-fg hover:!text-ct-danger-fg hover:!bg-ct-danger-soft hover:!border-ct-danger-border"
           onClick={() => onResolve(request.request_id, "deny")}
         >
           {t("mcp.approval_deny")}
