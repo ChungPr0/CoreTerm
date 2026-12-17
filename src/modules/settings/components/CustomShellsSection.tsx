@@ -306,7 +306,7 @@ export const CustomShellsSection: React.FC<CustomShellsSectionProps> = ({
               <Button
                 variant="secondary"
                 size="md"
-                onClick={() => void pickExe()}
+                onClick={pickExe}
                 className="shrink-0"
                 leftIcon={<FolderOpen className="w-3.5 h-3.5 text-ct-accent-fg" />}
               >

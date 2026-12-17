@@ -1,6 +1,7 @@
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { BUTTON_MIN_SPIN_MS } from "@/shared/defaults";
 import {
   ActionModal,
   Button,
@@ -13,6 +14,7 @@ import {
   Switch,
 } from "../index";
 import {
+  createAsyncClickController,
   isPromiseLike,
   syncLockedButtonDimensions,
   type DimensionLockState,
@@ -139,6 +141,56 @@ describe("Shared UI Form Components", () => {
       expect(isPromiseLike({})).toBe(false);
       expect(isPromiseLike(Promise.resolve())).toBe(true);
       expect(isPromiseLike({ then: () => {} })).toBe(true);
+    });
+
+    it("suppresses duplicate async clicks, enforces minimum spin duration, and cleans up on dispose", async () => {
+      vi.useFakeTimers();
+      try {
+        const states: boolean[] = [];
+        const controller = createAsyncClickController((p) => states.push(p), BUTTON_MIN_SPIN_MS);
+        let calls = 0;
+        let resolveFirst: (() => void) | null = null;
+
+        // Synchronous handler does not enter spinner state
+        expect(controller.run(() => { calls += 1; })).toBe(false);
+        expect(calls).toBe(1);
+        expect(states).toEqual([]);
+
+        // First async click locks immediately; second click while pending is ignored
+        expect(
+          controller.run(() => {
+            calls += 1;
+            return new Promise<void>((resolve) => {
+              resolveFirst = resolve;
+            });
+          })
+        ).toBe(true);
+        expect(controller.run(() => { calls += 1; return Promise.resolve(); })).toBe(false);
+        expect(calls).toBe(2);
+        expect(states).toEqual([true]);
+
+        // Resolve quickly (< BUTTON_MIN_SPIN_MS): stays busy until minimum spin window elapses
+        resolveFirst!();
+        await Promise.resolve();
+        await Promise.resolve();
+        expect(states).toEqual([true]);
+
+        vi.advanceTimersByTime(BUTTON_MIN_SPIN_MS - 1);
+        expect(states).toEqual([true]);
+
+        vi.advanceTimersByTime(1);
+        expect(states).toEqual([true, false]);
+
+        // Dispose cancels pending cooldown timer without firing late state updates
+        controller.run(() => Promise.resolve());
+        await Promise.resolve();
+        await Promise.resolve();
+        controller.dispose();
+        vi.advanceTimersByTime(BUTTON_MIN_SPIN_MS * 2);
+        expect(states).toEqual([true, false, true]);
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 

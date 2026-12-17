@@ -174,6 +174,7 @@ export const ActionModal: React.FC<ActionModalProps> = ({
         </Button>
       )}
       <Button
+        key={confirmLabel ?? "__default_confirm__"}
         type={hasForm ? "submit" : "button"}
         variant={confirmVariant}
         size="sm"

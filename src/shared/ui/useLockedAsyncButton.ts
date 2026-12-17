@@ -97,6 +97,67 @@ export function syncLockedButtonDimensions(
   return false;
 }
 
+export interface AsyncClickController {
+  run: (invoke: () => unknown) => boolean;
+  dispose: () => void;
+}
+
+/**
+ * Coordinates single-flight async click execution with a minimum spinner duration
+ * so fast promises do not flicker and duplicate clicks are ignored until release.
+ */
+export function createAsyncClickController(
+  onPendingChange: (pending: boolean) => void,
+  minSpinMs: number = BUTTON_MIN_SPIN_MS
+): AsyncClickController {
+  let locked = false;
+  let disposed = false;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+
+  return {
+    run(invoke) {
+      if (locked || disposed) return false;
+      const result = invoke();
+      if (!isPromiseLike(result)) return false;
+
+      locked = true;
+      const startedAt = Date.now();
+      onPendingChange(true);
+
+      const finish = () => {
+        if (disposed) {
+          locked = false;
+          return;
+        }
+        const remaining = Math.max(0, minSpinMs - (Date.now() - startedAt));
+        const release = () => {
+          timer = null;
+          locked = false;
+          if (!disposed) {
+            onPendingChange(false);
+          }
+        };
+        if (remaining > 0) {
+          timer = setTimeout(release, remaining);
+        } else {
+          release();
+        }
+      };
+
+      Promise.resolve(result).then(finish, finish);
+      return true;
+    },
+    dispose() {
+      disposed = true;
+      locked = false;
+      if (timer !== null) {
+        clearTimeout(timer);
+        timer = null;
+      }
+    },
+  };
+}
+
 export interface UseLockedAsyncButtonOptions {
   disabled?: boolean;
   loading?: boolean;
@@ -130,20 +191,30 @@ export function useLockedAsyncButton({
 
   const [asyncPending, setAsyncPending] = useState(false);
   const [propCooldown, setPropCooldown] = useState(false);
-  const pendingLockRef = useRef(false);
   const mountedRef = useRef(true);
-  const asyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const asyncControllerRef = useRef<AsyncClickController | null>(null);
   const propTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const propLoadingStartRef = useRef<number | null>(loading ? Date.now() : null);
 
+  if (!asyncControllerRef.current) {
+    asyncControllerRef.current = createAsyncClickController((pending) => {
+      if (mountedRef.current) {
+        setAsyncPending(pending);
+      }
+    });
+  }
+
   useEffect(() => {
     mountedRef.current = true;
+    const controller = createAsyncClickController((pending) => {
+      if (mountedRef.current) {
+        setAsyncPending(pending);
+      }
+    });
+    asyncControllerRef.current = controller;
     return () => {
       mountedRef.current = false;
-      if (asyncTimerRef.current !== null) {
-        clearTimeout(asyncTimerRef.current);
-        asyncTimerRef.current = null;
-      }
+      controller.dispose();
       if (propTimerRef.current !== null) {
         clearTimeout(propTimerRef.current);
         propTimerRef.current = null;
@@ -228,40 +299,13 @@ export function useLockedAsyncButton({
 
   const handleClick = useCallback<React.MouseEventHandler<HTMLButtonElement>>(
     (e) => {
-      if (disabled || loading || propCooldown || asyncPending || pendingLockRef.current) {
+      if (disabled || loading || propCooldown || asyncPending) {
         e.preventDefault();
         e.stopPropagation();
         return;
       }
       if (!onClick) return;
-
-      const result = onClick(e);
-      if (!isPromiseLike(result)) {
-        return;
-      }
-
-      pendingLockRef.current = true;
-      const startedAt = Date.now();
-      setAsyncPending(true);
-
-      const finish = () => {
-        const elapsed = Date.now() - startedAt;
-        const remaining = Math.max(0, BUTTON_MIN_SPIN_MS - elapsed);
-        const release = () => {
-          asyncTimerRef.current = null;
-          pendingLockRef.current = false;
-          if (mountedRef.current) {
-            setAsyncPending(false);
-          }
-        };
-        if (remaining > 0) {
-          asyncTimerRef.current = setTimeout(release, remaining);
-        } else {
-          release();
-        }
-      };
-
-      Promise.resolve(result).then(finish, finish);
+      asyncControllerRef.current?.run(() => onClick(e));
     },
     [disabled, loading, propCooldown, asyncPending, onClick]
   );

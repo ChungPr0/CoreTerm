@@ -1,3 +1,6 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   EDITOR_PALETTES,
@@ -94,5 +97,65 @@ describe("Theme Engine & Design Palettes", () => {
     expect(Object.keys(EDITOR_PALETTES.dark.syntax).sort()).toEqual(
       Object.keys(EDITOR_PALETTES.light.syntax).sort()
     );
+  });
+
+  it("boot-theme.js resolves saved themeMode, system matchMedia, and malformed JSON safely", () => {
+    const scriptPath = path.resolve(
+      path.dirname(fileURLToPath(import.meta.url)),
+      "../../../../public/boot-theme.js"
+    );
+    const scriptSource = fs.readFileSync(scriptPath, "utf8");
+
+    const runBoot = (storedRaw: string | null, prefersDark: boolean) => {
+      const classes = new Set<string>();
+      const attrs: Record<string, string> = {};
+      const root = {
+        style: { colorScheme: "" },
+        setAttribute: (k: string, v: string) => {
+          attrs[k] = v;
+        },
+        classList: {
+          add: (c: string) => classes.add(c),
+          remove: (c: string) => classes.delete(c),
+        },
+      };
+      const win = {
+        localStorage: { getItem: () => storedRaw },
+        matchMedia: () => ({ matches: prefersDark }),
+      };
+      const doc = { documentElement: root };
+      new Function("window", "document", scriptSource)(win, doc);
+      return {
+        theme: attrs["data-theme"],
+        hasDarkClass: classes.has("dark"),
+        colorScheme: root.style.colorScheme,
+      };
+    };
+
+    expect(runBoot(JSON.stringify({ themeMode: "light" }), true)).toEqual({
+      theme: "light",
+      hasDarkClass: false,
+      colorScheme: "light",
+    });
+    expect(runBoot(JSON.stringify({ themeMode: "dark" }), false)).toEqual({
+      theme: "dark",
+      hasDarkClass: true,
+      colorScheme: "dark",
+    });
+    expect(runBoot(JSON.stringify({ themeMode: "system" }), false)).toEqual({
+      theme: "light",
+      hasDarkClass: false,
+      colorScheme: "light",
+    });
+    expect(runBoot("{bad-json", false)).toEqual({
+      theme: "light",
+      hasDarkClass: false,
+      colorScheme: "light",
+    });
+    expect(runBoot(null, true)).toEqual({
+      theme: "dark",
+      hasDarkClass: true,
+      colorScheme: "dark",
+    });
   });
 });
