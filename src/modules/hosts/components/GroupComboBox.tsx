@@ -1,7 +1,7 @@
 import React, { useRef } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import { useI18n } from "@/shared/i18n";
-import { IconButton, Input, PopoverMenu } from "@/shared/ui";
+import { IconButton, Input, MenuItemButton, PopoverMenu } from "@/shared/ui";
 
 interface GroupComboBoxProps {
   value: string;
@@ -75,14 +75,14 @@ export const GroupComboBox: React.FC<GroupComboBoxProps> = ({
         rightIcon={
           <IconButton
             size="xs"
-            tone="sky"
+            tone="accent"
             tabIndex={-1}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => onOpenChange(!isOpen)}
             icon={
               <ChevronDown
                 className={`w-3.5 h-3.5 transition-transform duration-150 ${
-                  isOpen ? "rotate-180 text-sky-400" : ""
+                  isOpen ? "rotate-180 text-ct-accent-fg" : ""
                 }`}
               />
             }
@@ -97,32 +97,26 @@ export const GroupComboBox: React.FC<GroupComboBoxProps> = ({
         portal
         matchAnchorWidth
         maxHeightPx={192}
-        className="z-[90] rounded-lg bg-slate-900 border border-slate-700/90 shadow-2xl py-1 overflow-y-auto select-none"
+        className="z-[90] rounded-ct-lg bg-ct-elevated border border-ct-border shadow-ct-popover p-1 overflow-y-auto select-none"
       >
         {existingGroups.map((g, idx) => {
           const isSelected = g.trim().toLowerCase() === value.trim().toLowerCase();
           return (
-            <button
+            <MenuItemButton
               key={g}
               ref={(el) => {
                 optionElsRef.current[idx] = el;
               }}
-              type="button"
-              tabIndex={-1}
+              active={isSelected}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => {
                 onChange(g);
                 onOpenChange(false);
               }}
-              className={`w-full pl-3 pr-[7px] py-1.5 flex items-center justify-between gap-2 text-left transition-colors ${
-                isSelected
-                  ? "bg-sky-500/15 text-sky-300 font-medium"
-                  : "text-slate-200 hover:bg-slate-800"
-              }`}
             >
               <span className="truncate">{g}</span>
-              {isSelected && <Check className="w-3.5 h-3.5 text-sky-400 shrink-0" />}
-            </button>
+              {isSelected && <Check className="w-3.5 h-3.5 text-ct-accent-fg shrink-0" />}
+            </MenuItemButton>
           );
         })}
       </PopoverMenu>

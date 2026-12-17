@@ -52,7 +52,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
     const handleStep = (direction: 1 | -1) => {
       if (disabled) return;
       const el = internalRef.current;
-      const rawVal = rest.value !== undefined ? rest.value : (el ? el.value : "");
+      const rawVal = rest.value !== undefined ? rest.value : el ? el.value : "";
       const currentVal = rawVal !== "" && rawVal !== undefined ? Number(rawVal) : 0;
       const step = rest.step !== undefined ? Number(rest.step) : 1;
       const min = rest.min !== undefined ? Number(rest.min) : -Infinity;
@@ -90,12 +90,12 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
 
     const variantClasses =
       variant === "surface"
-        ? "bg-slate-900 border-slate-800"
-        : "bg-slate-950 border-slate-800";
+        ? "bg-ct-surface border-ct-border"
+        : "bg-ct-input border-ct-border";
 
     const errorClasses = error
-      ? "border-rose-500/80 focus:border-rose-500 focus:ring-1 focus:ring-rose-500/30"
-      : "focus:border-sky-500 focus:ring-1 focus:ring-sky-500/30";
+      ? "border-ct-danger focus:border-ct-danger focus:ring-1 focus:ring-ct-danger-border"
+      : "focus:border-ct-accent focus:ring-1 focus:ring-ct-ring";
 
     const hasLeftIcon = Boolean(leftIcon);
     const hasRightIcon = Boolean(rightIcon);
@@ -111,20 +111,20 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
         }`}
       >
         {hasLeftIcon && (
-          <div className="absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none flex items-center text-slate-500">
+          <div className="absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none flex items-center text-ct-fg-subtle">
             {leftIcon}
           </div>
         )}
         <input
           ref={setRef}
           disabled={disabled}
-          className={`w-full rounded-lg border text-slate-100 placeholder:text-slate-500 transition-colors focus:outline-none hover:border-slate-700 disabled:opacity-50 disabled:cursor-not-allowed disabled:bg-slate-950/60 ${sizeClasses} ${variantClasses} ${errorClasses} ${
+          className={`w-full rounded-ct-md border text-ct-fg placeholder:text-ct-fg-subtle transition-colors focus:outline-none hover:border-ct-border-strong disabled:opacity-50 disabled:cursor-not-allowed disabled:bg-ct-subtle ${sizeClasses} ${variantClasses} ${errorClasses} ${
             hasLeftIcon ? "pl-8" : ""
           } ${showNumberStepper ? "pr-6" : hasRightIcon ? "pr-8" : ""} ${inputClassName} ${className}`}
           {...rest}
         />
         {hasRightIcon && (
-          <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center text-slate-400">
+          <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center text-ct-fg-muted">
             {rightIcon}
           </div>
         )}
@@ -133,18 +133,26 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             <button
               type="button"
               tabIndex={-1}
-              disabled={disabled || (rest.max !== undefined && Number(rest.value ?? internalRef.current?.value) >= Number(rest.max))}
+              disabled={
+                disabled ||
+                (rest.max !== undefined &&
+                  Number(rest.value ?? internalRef.current?.value) >= Number(rest.max))
+              }
               onClick={() => handleStep(1)}
-              className="w-full flex-1 flex items-center justify-center text-slate-400 hover:text-sky-300 disabled:opacity-20 disabled:hover:text-slate-400 transition-colors cursor-pointer"
+              className="w-full flex-1 flex items-center justify-center text-ct-fg-muted hover:text-ct-accent-fg disabled:opacity-25 disabled:hover:text-ct-fg-muted transition-colors cursor-pointer"
             >
               <ChevronUp className="w-3 h-3" />
             </button>
             <button
               type="button"
               tabIndex={-1}
-              disabled={disabled || (rest.min !== undefined && Number(rest.value ?? internalRef.current?.value) <= Number(rest.min))}
+              disabled={
+                disabled ||
+                (rest.min !== undefined &&
+                  Number(rest.value ?? internalRef.current?.value) <= Number(rest.min))
+              }
               onClick={() => handleStep(-1)}
-              className="w-full flex-1 flex items-center justify-center text-slate-400 hover:text-sky-300 disabled:opacity-20 disabled:hover:text-slate-400 transition-colors cursor-pointer"
+              className="w-full flex-1 flex items-center justify-center text-ct-fg-muted hover:text-ct-accent-fg disabled:opacity-25 disabled:hover:text-ct-fg-muted transition-colors cursor-pointer"
             >
               <ChevronDown className="w-3 h-3" />
             </button>
@@ -160,15 +168,15 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
     return (
       <div className={`space-y-1 ${widthClass} ${containerClassName}`}>
         {(label || labelExtra) && (
-          <div className="flex items-center justify-between text-slate-300 font-medium">
+          <div className="flex items-center justify-between text-ct-fg-secondary font-medium">
             {label && <label className="block">{label}</label>}
             {labelExtra && <div>{labelExtra}</div>}
           </div>
         )}
         {inputElement}
-        {error && <p className="text-[11px] text-rose-400">{error}</p>}
+        {error && <p className="text-[11px] text-ct-danger-fg">{error}</p>}
         {helperText && !error && (
-          <p className="text-[11px] text-slate-500">{helperText}</p>
+          <p className="text-[11px] text-ct-fg-muted">{helperText}</p>
         )}
       </div>
     );

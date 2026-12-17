@@ -55,10 +55,10 @@ export const HostPortForwardSection: React.FC<HostPortForwardSectionProps> = ({
   }, [forwards]);
 
   return (
-    <div className="p-3.5 rounded-lg bg-slate-950/70 border border-slate-800/80 space-y-3">
+    <div className="p-3.5 rounded-ct-lg bg-ct-panel border border-ct-border space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-slate-200 font-semibold text-sm whitespace-nowrap">
-          <Network className="w-4 h-4 text-emerald-400 shrink-0" />
+        <div className="flex items-center gap-2 text-ct-fg font-semibold text-sm whitespace-nowrap">
+          <Network className="w-4 h-4 text-ct-success-fg shrink-0" />
           <span>{t("forward.title")}</span>
         </div>
 
@@ -69,12 +69,10 @@ export const HostPortForwardSection: React.FC<HostPortForwardSectionProps> = ({
               size="xs"
               type="button"
               onClick={handleProbeAll}
-              disabled={isProbingAll}
+              loading={isProbingAll}
               title={t("forward.check_all")}
-              leftIcon={
-                <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${isProbingAll ? "animate-spin" : ""}`} />
-              }
-              className="text-sky-400 hover:text-sky-300"
+              leftIcon={<RefreshCw className="w-3.5 h-3.5 shrink-0" />}
+              className="text-ct-accent-fg hover:text-ct-accent-fg"
             >
               {t("forward.check_all")}
             </Button>
@@ -85,8 +83,8 @@ export const HostPortForwardSection: React.FC<HostPortForwardSectionProps> = ({
             size="sm"
             type="button"
             onClick={onOpenAddRule}
-            leftIcon={<Plus className="w-3.5 h-3.5 text-emerald-400" />}
-            className="text-emerald-400 hover:text-emerald-300 border-slate-700/80"
+            leftIcon={<Plus className="w-3.5 h-3.5 text-ct-success-fg" />}
+            className="text-ct-success-fg hover:text-ct-success-fg border-ct-border"
           >
             {t("forward.add")}
           </Button>
@@ -94,9 +92,9 @@ export const HostPortForwardSection: React.FC<HostPortForwardSectionProps> = ({
       </div>
 
       {forwards.length === 0 ? (
-        <div className="py-5 px-3 rounded-lg border border-dashed border-slate-800 flex flex-col items-center justify-center text-center text-slate-500 space-y-2 bg-slate-900/30">
-          <Network className="w-7 h-7 text-slate-600 stroke-[1.5]" />
-          <p className="text-xs text-slate-400">{t("forward.empty")}</p>
+        <div className="py-5 px-3 rounded-ct-lg border border-dashed border-ct-border flex flex-col items-center justify-center text-center text-ct-fg-subtle space-y-2 bg-ct-surface">
+          <Network className="w-7 h-7 text-ct-fg-subtle stroke-[1.5]" />
+          <p className="text-xs text-ct-fg-muted">{t("forward.empty")}</p>
         </div>
       ) : (
         <div className="space-y-2">
@@ -107,10 +105,10 @@ export const HostPortForwardSection: React.FC<HostPortForwardSectionProps> = ({
             return (
               <div
                 key={pf.id ?? idx}
-                className={`p-2.5 rounded-lg border transition-all ${
+                className={`p-2.5 rounded-ct-lg border transition-all ${
                   conflictWith
-                    ? "bg-rose-950/20 border-rose-800/60"
-                    : "bg-slate-900/90 border-slate-800 hover:border-slate-700"
+                    ? "bg-ct-danger-soft border-ct-danger-border"
+                    : "bg-ct-surface border-ct-border hover:border-ct-border-strong"
                 } flex flex-col gap-1.5`}
               >
                 <div className="flex items-center justify-between gap-3">
@@ -123,20 +121,20 @@ export const HostPortForwardSection: React.FC<HostPortForwardSectionProps> = ({
                     />
 
                     <span
-                      className={`px-1.5 py-0.5 rounded text-[10px] font-mono uppercase font-semibold border shrink-0 ${
+                      className={`px-1.5 py-0.5 rounded-ct-xs text-[10px] font-mono uppercase font-semibold border shrink-0 ${
                         pf.forward_type === "LOCAL"
-                          ? "bg-emerald-950/80 text-emerald-400 border-emerald-800/60"
+                          ? "bg-ct-success-soft text-ct-success-fg border-ct-success-border"
                           : pf.forward_type === "REMOTE"
-                          ? "bg-purple-950/80 text-purple-400 border-purple-800/60"
-                          : "bg-amber-950/80 text-amber-400 border-amber-800/60"
+                          ? "bg-ct-purple-soft text-ct-purple-fg border-ct-purple-border"
+                          : "bg-ct-warning-soft text-ct-warning-fg border-ct-warning-border"
                       }`}
                     >
                       {pf.forward_type}
                     </span>
 
                     <div className="flex items-center gap-2 truncate text-xs">
-                      <span className="font-medium text-slate-200 truncate">{pf.label}</span>
-                      <span className="text-slate-400 font-mono text-[11px] truncate">
+                      <span className="font-medium text-ct-fg truncate">{pf.label}</span>
+                      <span className="text-ct-fg-muted font-mono text-[11px] truncate">
                         {pf.bind_address}:{pf.bind_port}
                         {pf.forward_type !== "DYNAMIC"
                           ? ` → ${pf.target_host}:${pf.target_port}`
@@ -166,10 +164,10 @@ export const HostPortForwardSection: React.FC<HostPortForwardSectionProps> = ({
                         <span
                           className={`w-2 h-2 rounded-full ${
                             probeInfo.status === "AVAILABLE"
-                              ? "bg-emerald-400 animate-pulse"
+                              ? "bg-ct-success animate-pulse"
                               : probeInfo.status === "SHARED_WITH_ACTIVE_TAB"
-                              ? "bg-sky-400"
-                              : "bg-rose-400"
+                              ? "bg-ct-accent"
+                              : "bg-ct-danger"
                           }`}
                         />
                       </span>
@@ -186,7 +184,7 @@ export const HostPortForwardSection: React.FC<HostPortForwardSectionProps> = ({
                     <IconButton
                       size="sm"
                       tabIndex={0}
-                      tone="rose"
+                      tone="danger"
                       title={t("common.delete")}
                       onClick={() => onRequestDeleteRule(idx)}
                       icon={<Trash2 className="w-3.5 h-3.5" />}
@@ -195,7 +193,7 @@ export const HostPortForwardSection: React.FC<HostPortForwardSectionProps> = ({
                 </div>
 
                 {conflictWith && pf.is_enabled && (
-                  <div className="flex items-center gap-1.5 text-[11px] text-rose-400 pl-8">
+                  <div className="flex items-center gap-1.5 text-[11px] text-ct-danger-fg pl-8">
                     <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                     <span>
                       {t("forward.duplicate_port_warning", {

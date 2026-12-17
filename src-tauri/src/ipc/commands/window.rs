@@ -146,7 +146,11 @@ pub async fn window_present(
     launch_mode: Option<String>,
     center_on_launch: Option<bool>,
     always_on_top: Option<bool>,
+    is_dark: Option<bool>,
 ) -> AppResult<()> {
+    if let Some(dark) = is_dark {
+        os::window::apply_window_theme(&window, dark);
+    }
     if cols.is_some() || rows.is_some() || width.is_some() || height.is_some() {
         apply_launch_size(
             &window,
@@ -207,6 +211,15 @@ pub async fn window_set_always_on_top(
     enabled: bool,
 ) -> AppResult<()> {
     let _ = window.set_always_on_top(enabled);
+    Ok(())
+}
+
+#[tauri::command(rename_all = "snake_case")]
+pub async fn window_set_theme(
+    window: tauri::WebviewWindow,
+    is_dark: bool,
+) -> AppResult<()> {
+    os::window::apply_window_theme(&window, is_dark);
     Ok(())
 }
 

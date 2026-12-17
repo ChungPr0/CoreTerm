@@ -75,7 +75,7 @@ export const SftpSplitContainer: React.FC<SftpSplitContainerProps> = ({
     return (
       <div
         style={{ display: isActive ? "flex" : "none" }}
-        className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#090d16]"
+        className="flex min-h-0 flex-1 flex-col overflow-hidden bg-ct-app"
       >
         <Suspense fallback={null}>
           <LocalExplorerPane
@@ -100,7 +100,7 @@ export const SftpSplitContainer: React.FC<SftpSplitContainerProps> = ({
     return (
       <div
         style={{ display: isActive ? "flex" : "none" }}
-        className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#090d16]"
+        className="flex min-h-0 flex-1 flex-col overflow-hidden bg-ct-app"
       >
         <Suspense fallback={null}>
           <SftpPane
@@ -133,7 +133,7 @@ export const SftpSplitContainer: React.FC<SftpSplitContainerProps> = ({
   return (
     <div
       style={{ display: isActive ? "flex" : "none" }}
-      className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#090d16]"
+      className="flex min-h-0 flex-1 flex-col overflow-hidden bg-ct-app"
     >
       <div
         className="flex min-h-0 flex-col overflow-hidden"
@@ -164,9 +164,9 @@ export const SftpSplitContainer: React.FC<SftpSplitContainerProps> = ({
               })
             );
           }}
-          className="flex h-1.5 shrink-0 cursor-row-resize items-center justify-center border-y border-slate-800 bg-slate-800/80 transition-colors hover:bg-sky-500/70"
+          className="group flex h-1.5 shrink-0 cursor-row-resize items-center justify-center border-y border-ct-border bg-ct-panel transition-colors hover:border-ct-accent hover:bg-ct-accent-soft"
         >
-          <div className="h-0.5 w-8 rounded-full bg-slate-500/60" />
+          <div className="h-0.5 w-8 rounded-full bg-ct-border-strong group-hover:bg-ct-accent transition-colors" />
         </div>
       )}
 

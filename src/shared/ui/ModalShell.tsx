@@ -43,9 +43,9 @@ export const ModalShell: React.FC<ModalShellProps> = ({
   closeOnEscape = true,
   positionClassName = "absolute inset-0",
   zIndexClass = "z-50",
-  backdropClassName = "bg-slate-950/80 backdrop-blur-sm",
+  backdropClassName = "bg-ct-backdrop backdrop-blur-sm",
   containerClassName = "items-center justify-center p-3 sm:p-4",
-  panelClassName = "bg-slate-900 border border-slate-800 rounded-xl shadow-2xl w-full max-w-md overflow-hidden select-none",
+  panelClassName = "bg-ct-surface border border-ct-border text-ct-fg rounded-ct-xl shadow-ct-modal w-full max-w-md overflow-hidden select-none",
   children,
 }) => {
   const panelRef = useRef<HTMLDivElement | null>(null);

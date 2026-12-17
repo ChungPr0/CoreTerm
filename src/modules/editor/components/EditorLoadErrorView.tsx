@@ -91,8 +91,8 @@ export const EditorLoadErrorView: React.FC<EditorLoadErrorViewProps> = ({
       }
     >
       <div className="space-y-1.5 leading-relaxed">
-        <p className="text-xs font-medium text-rose-300 break-words select-text">{loadError}</p>
-        <p className="text-xs text-slate-400">
+        <p className="text-xs font-medium text-ct-danger-fg break-words select-text">{loadError}</p>
+        <p className="text-xs text-ct-fg-muted">
           {loadErrDisconnected
             ? t("editor.load_err_sftp_desc")
             : loadErrPermissionDenied

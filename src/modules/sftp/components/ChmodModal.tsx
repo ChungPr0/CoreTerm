@@ -91,20 +91,20 @@ export const ChmodModal: React.FC<ChmodModalProps> = ({
       confirmDisabled={submitting || busy || octalText.length === 0}
       onConfirm={handleSubmit}
     >
-      <div className="border border-[#21262d] rounded-lg overflow-hidden bg-[#161b22]">
+      <div className="border border-ct-border rounded-ct-md overflow-hidden bg-ct-subtle">
         <table className="w-full text-left border-collapse">
           <thead>
-            <tr className="border-b border-[#21262d] text-[11px] text-[#8b949e]">
+            <tr className="border-b border-ct-border text-[11px] text-ct-fg-muted">
               <th className="py-2 px-3 font-medium" />
               <th className="py-2 px-2 text-center font-medium whitespace-nowrap">{t("sftp.chmod_read")}</th>
               <th className="py-2 px-2 text-center font-medium whitespace-nowrap">{t("sftp.chmod_write")}</th>
               <th className="py-2 px-2 text-center font-medium whitespace-nowrap">{t("sftp.chmod_exec")}</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#21262d]">
+          <tbody className="divide-y divide-ct-border-subtle">
             {BIT_ROWS.map((row) => (
               <tr key={row.labelKey}>
-                <td className="py-2 px-3 text-[#e6edf3] font-medium whitespace-nowrap">{t(row.labelKey)}</td>
+                <td className="py-2 px-3 text-ct-fg font-medium whitespace-nowrap">{t(row.labelKey)}</td>
                 {[4, 2, 1].map((perm) => {
                   const bit = perm << row.shift;
                   return (
@@ -123,8 +123,8 @@ export const ChmodModal: React.FC<ChmodModalProps> = ({
         </table>
       </div>
 
-      <div className="flex items-center justify-between gap-3 rounded border border-[#21262d] bg-[#161b22] px-3 py-2">
-        <label className="text-[#8b949e] text-[11px] font-medium whitespace-nowrap">
+      <div className="flex items-center justify-between gap-3 rounded-ct-md border border-ct-border bg-ct-subtle px-3 py-2">
+        <label className="text-ct-fg-muted text-[11px] font-medium whitespace-nowrap">
           {t("sftp.chmod_octal")}
         </label>
         <Input
@@ -133,7 +133,8 @@ export const ChmodModal: React.FC<ChmodModalProps> = ({
           onChange={(e) => handleOctalChange(e.target.value)}
           placeholder="0755"
           maxLength={4}
-          className="font-mono text-center tracking-wider h-7 text-xs bg-[#0d1117] border-[#30363d] text-[#e6edf3]"
+          inputSize="sm"
+          className="font-mono text-center tracking-wider"
           containerClassName="w-24 shrink-0"
         />
       </div>

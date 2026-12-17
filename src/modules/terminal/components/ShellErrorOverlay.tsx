@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React from "react";
 import {
   AlertCircle,
   FolderOpen,
@@ -8,6 +8,7 @@ import {
   Settings,
   Terminal as TerminalIcon,
 } from "lucide-react";
+import { UI_Z_INDEX } from "@/shared/defaults";
 import type { ShellProfile, TerminalTabItem } from "@/shared/types/ipc";
 import { useI18n } from "@/shared/i18n";
 import { Button } from "@/shared/ui";
@@ -37,8 +38,6 @@ export const ShellErrorOverlay: React.FC<ShellErrorOverlayProps> = ({
   onContextMenu,
 }) => {
   const { t } = useI18n();
-  const [isPickingShell, setIsPickingShell] = useState(false);
-  const [isRescanning, setIsRescanning] = useState(false);
 
   const altShells = availableShells
     .filter((s) => s.id !== tab.shellProfile?.id)
@@ -47,21 +46,21 @@ export const ShellErrorOverlay: React.FC<ShellErrorOverlayProps> = ({
   return (
     <div
       onContextMenu={onContextMenu}
-      className="absolute inset-0 z-20 flex items-center justify-center p-4 bg-[#090d16]/85 backdrop-blur-sm select-none"
+      className={`absolute inset-0 ${UI_Z_INDEX.overlay} flex items-center justify-center p-4 bg-ct-backdrop backdrop-blur-sm select-none`}
     >
-      <div className="w-full max-w-md rounded-xl border border-slate-800 bg-slate-900/95 p-5 shadow-2xl space-y-3.5 text-xs">
+      <div className="w-full max-w-md rounded-ct-xl border border-ct-border bg-ct-surface p-5 shadow-ct-modal space-y-3.5 text-xs">
         <div className="flex items-start gap-2.5">
-          <AlertCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
+          <AlertCircle className="w-5 h-5 text-ct-danger-fg shrink-0 mt-0.5" />
           <div className="space-y-1 min-w-0">
-            <h3 className="text-sm font-semibold text-slate-100">
+            <h3 className="text-sm font-semibold text-ct-fg">
               {t("terminal.shell_err_title")}
             </h3>
             {tab.errorMessage && (
-              <p className="text-[11px] font-mono text-rose-300 break-words select-text">
+              <p className="text-[11px] font-mono text-ct-danger-fg break-words select-text">
                 {formatLocalizedError(tab.errorMessage, t)}
               </p>
             )}
-            <p className="text-slate-400 leading-relaxed">
+            <p className="text-ct-fg-muted leading-relaxed">
               {t("terminal.shell_err_desc")}
             </p>
           </div>
@@ -72,14 +71,8 @@ export const ShellErrorOverlay: React.FC<ShellErrorOverlayProps> = ({
             <Button
               variant="primary"
               size="sm"
-              loading={isPickingShell}
               leftIcon={<FolderOpen className="w-3.5 h-3.5" />}
-              onClick={() => {
-                setIsPickingShell(true);
-                Promise.resolve(onPickShell(tab.tabId)).finally(() =>
-                  setIsPickingShell(false)
-                );
-              }}
+              onClick={() => onPickShell(tab.tabId)}
             >
               {t("terminal.pick_shell")}
             </Button>
@@ -91,7 +84,7 @@ export const ShellErrorOverlay: React.FC<ShellErrorOverlayProps> = ({
                 key={alt.id}
                 variant="outline"
                 size="sm"
-                className="text-emerald-300 border-emerald-500/40 hover:bg-emerald-500/20"
+                className="text-ct-success-fg border-ct-success-border hover:bg-ct-success-soft"
                 leftIcon={<TerminalIcon className="w-3.5 h-3.5" />}
                 onClick={() => onSwitchShell(tab.tabId, alt)}
               >
@@ -103,14 +96,8 @@ export const ShellErrorOverlay: React.FC<ShellErrorOverlayProps> = ({
             <Button
               variant="secondary"
               size="sm"
-              loading={isRescanning}
               leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
-              onClick={() => {
-                setIsRescanning(true);
-                Promise.resolve(onRescan(tab.tabId)).finally(() =>
-                  setIsRescanning(false)
-                );
-              }}
+              onClick={() => onRescan(tab.tabId)}
             >
               {t("app.rescan")}
             </Button>
@@ -131,7 +118,7 @@ export const ShellErrorOverlay: React.FC<ShellErrorOverlayProps> = ({
             <Button
               variant="secondary"
               size="sm"
-              leftIcon={<Server className="w-3.5 h-3.5 text-emerald-400" />}
+              leftIcon={<Server className="w-3.5 h-3.5 text-ct-success-fg" />}
               onClick={onOpenSsh}
             >
               {t("terminal.ssh_list")}

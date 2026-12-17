@@ -374,7 +374,7 @@ export const SftpPane: React.FC<SftpPaneProps> = ({
         e.stopPropagation();
         onShowMenu(e.clientX, e.clientY, buildCurrentToolbarMenu());
       }}
-      className="relative flex h-full min-h-0 select-none flex-col bg-ct-panel text-[#c9d1d9]"
+      className="relative flex h-full min-h-0 select-none flex-col bg-ct-panel text-ct-fg"
     >
       <SftpToolbar
         hostLabel={hostLabel}
@@ -508,7 +508,7 @@ export const SftpPane: React.FC<SftpPaneProps> = ({
       />
 
       {conn.connState === "CONNECTING" && (
-        <div className="absolute top-0 left-0 right-0 z-30 h-[2px] overflow-hidden bg-sky-950/30 pointer-events-none">
+        <div className="absolute top-0 left-0 right-0 z-30 h-[2px] overflow-hidden bg-ct-accent-soft pointer-events-none">
           <div className="h-full w-1/3 bg-gradient-to-r from-transparent via-ct-accent to-transparent animate-shimmer" />
         </div>
       )}

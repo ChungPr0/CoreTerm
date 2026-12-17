@@ -69,7 +69,8 @@ export const TabItem: React.FC<TabItemProps> = ({
   const isSettings = tab.tabKind === "settings";
   const isExplorer = tab.tabKind === "explorer";
   const isRemoteEditor = isEditor && tab.editorFile?.kind === "remote";
-  const isLocal = !isEditor && !isSettings && !isExplorer && tab.hostId === LOCAL_HOST_ID;
+  const isLocal =
+    !isEditor && !isSettings && !isExplorer && tab.hostId === LOCAL_HOST_ID;
   const displayTitle = isSettings
     ? t("settings.title")
     : isExplorer && (tab.title === "Explorer" || tab.title === "Files")
@@ -188,48 +189,48 @@ export const TabItem: React.FC<TabItemProps> = ({
       {...cardSlotProps}
       data-tooltip={!cardKind && !disableTip ? titleText : undefined}
       data-tooltip-placement="bottom"
-      className={`group relative flex items-center gap-1.5 h-8 rounded-t-md text-xs font-medium cursor-pointer touch-none select-none border-t border-x ${widthClasses} ${
+      className={`group relative flex items-center gap-1.5 h-8 rounded-t-ct-sm text-xs font-medium cursor-pointer touch-none select-none border-t border-x ${widthClasses} ${
         isDragged
-          ? "z-30 bg-[#0d1424] text-white border-sky-500/60 shadow-[0_8px_22px_rgba(0,0,0,0.75)]"
+          ? "z-30 bg-ct-elevated text-ct-fg border-ct-accent-border shadow-ct-popover"
           : "transition-[background-color,color,border-color] duration-150"
       } ${
         !isDragged &&
         (isActive
-          ? "bg-[#090d16] text-slate-100 border-slate-700/80 shadow-sm z-10"
-          : "bg-slate-900/50 text-slate-400 border-transparent hover:bg-slate-800/70 hover:text-slate-200")
+          ? "bg-ct-app text-ct-fg border-ct-border shadow-ct-sm z-10"
+          : "bg-ct-panel/60 text-ct-fg-muted border-transparent hover:bg-ct-hover hover:text-ct-fg")
       }`}
     >
       {(isActive || isDragged) && (
         <div
-          className={`absolute top-0 left-0 right-0 h-[2px] rounded-t-md ${
-            tab.isAdmin ? "bg-amber-400" : "bg-sky-400"
+          className={`absolute top-0 left-0 right-0 h-[2px] rounded-t-ct-sm ${
+            tab.isAdmin ? "bg-ct-warning" : "bg-ct-accent"
           }`}
         />
       )}
 
       <span className="relative inline-flex h-4 w-4 items-center justify-center shrink-0">
         {isSettings ? (
-          <Settings className="w-3.5 h-3.5 text-sky-400" />
+          <Settings className="w-3.5 h-3.5 text-ct-accent-fg" />
         ) : isExplorer ? (
-          <FolderOpen className="w-3.5 h-3.5 text-sky-400" />
+          <FolderOpen className="w-3.5 h-3.5 text-ct-accent-fg" />
         ) : isEditor ? (
-          <FileText className="w-3.5 h-3.5 text-slate-300" />
+          <FileText className="w-3.5 h-3.5 text-ct-fg-secondary" />
         ) : isLocal ? (
           <ShellIcon
             profile={tab.shellProfile}
             isAdmin={Boolean(tab.isAdmin && (isCompact || isIconOnly))}
           />
         ) : tab.tabKind === "sftp" ? (
-          <FolderSync className="w-3.5 h-3.5 text-sky-400" />
+          <FolderSync className="w-3.5 h-3.5 text-ct-accent-fg" />
         ) : (
-          <Server className="w-3.5 h-3.5 text-emerald-400" />
+          <Server className="w-3.5 h-3.5 text-ct-success-fg" />
         )}
         {((!isLocal && !isEditor && !isSettings && !isExplorer) || isRemoteEditor) && (
           <span
             data-tooltip={isRemoteEditor ? status.label : undefined}
             data-tooltip-placement="bottom"
             className={`absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full ring-[1.5px] ${
-              isActive || isDragged ? "ring-[#090d16]" : "ring-slate-900"
+              isActive || isDragged ? "ring-ct-app" : "ring-ct-titlebar"
             } ${status.dotClass}`}
           />
         )}
@@ -237,7 +238,7 @@ export const TabItem: React.FC<TabItemProps> = ({
           <span
             data-tooltip={t("editor.unsaved")}
             data-tooltip-placement="bottom"
-            className="absolute -bottom-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-slate-300"
+            className="absolute -bottom-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-ct-warning"
           />
         )}
       </span>
@@ -270,7 +271,7 @@ export const TabItem: React.FC<TabItemProps> = ({
                   onCancelRename?.();
                 }
               }}
-              className="flex-1 min-w-0 h-5 px-1.5 rounded bg-slate-950 border border-sky-500/80 text-xs font-medium text-slate-100 outline-none select-text"
+              className="flex-1 min-w-0 h-5 px-1.5 rounded-ct-xs bg-ct-input border border-ct-accent text-xs font-medium text-ct-fg outline-none select-text"
             />
           ) : (
             <span className="truncate font-medium flex-1 min-w-0">{displayTitle}</span>
@@ -280,12 +281,12 @@ export const TabItem: React.FC<TabItemProps> = ({
             <span
               data-tooltip={t("editor.unsaved")}
               data-tooltip-placement="bottom"
-              className="h-1.5 w-1.5 shrink-0 rounded-full bg-slate-300"
+              className="h-1.5 w-1.5 shrink-0 rounded-full bg-ct-warning"
             />
           )}
 
           {!isEditor && !isSettings && !isExplorer && tab.isAdmin && !isCompact && (
-            <span className="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-[9px] font-semibold leading-none text-amber-300 shrink-0">
+            <span className="px-1.5 py-0.5 rounded-ct-xs bg-ct-warning-soft border border-ct-warning-border text-[9px] font-semibold leading-none text-ct-warning-fg shrink-0">
               {t("app.admin_badge")}
             </span>
           )}
@@ -293,7 +294,7 @@ export const TabItem: React.FC<TabItemProps> = ({
           {!isEditor && !isSettings && !isExplorer && tab.tabKind !== "sftp" && onToggleSftp && (
             <IconButton
               size="xs"
-              tone="sky"
+              tone="accent"
               active={tab.sftpOpen}
               onClick={(e) => {
                 e.stopPropagation();
@@ -316,18 +317,18 @@ export const TabItem: React.FC<TabItemProps> = ({
           {((!isLocal && !isEditor && !isSettings && !isExplorer) || isRemoteEditor) && (
             <IconButton
               size="xs"
-              tone={isOffline ? "rose" : "default"}
-              disabled={isConnecting}
+              tone={isOffline ? "danger" : "neutral"}
+              loading={isConnecting}
               onClick={onReconnect}
               title={isConnecting ? t("status.connecting") : t("common.reconnect")}
               data-tooltip-placement="bottom"
-              icon={<RotateCw className={`w-3 h-3 ${isConnecting ? "animate-spin" : ""}`} />}
+              icon={<RotateCw className="w-3 h-3" />}
             />
           )}
 
           <IconButton
             size="xs"
-            tone="rose"
+            tone="danger"
             onClick={onClose}
             title={`${t("common.close")} (${closeShortcut})`}
             data-tooltip-placement="bottom"

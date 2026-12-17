@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "re
 import { FolderOpen, KeyRound, Plus, Search, Server, Settings, Tag } from "lucide-react";
 import type { HostProfileSummaryDto } from "../types";
 import { useI18n } from "@/shared/i18n";
-import { IconButton, Input } from "@/shared/ui";
+import { Button, IconButton, Input } from "@/shared/ui";
 import { getShortcutChord } from "@/shared/utils/shortcuts";
 import { useSettingsStore } from "@/modules/settings/useSettingsStore";
 import { getEditableInput } from "@/shared/utils/editableTarget";
@@ -192,7 +192,7 @@ export const HostSidebar: React.FC<HostSidebarProps> = ({
             e.preventDefault();
             e.stopPropagation();
           }}
-          className="absolute inset-0 z-30 bg-slate-950/60 backdrop-blur-[1px]"
+          className="absolute inset-0 z-30 bg-ct-backdrop backdrop-blur-[1px]"
         />
       )}
 
@@ -205,19 +205,19 @@ export const HostSidebar: React.FC<HostSidebarProps> = ({
           e.stopPropagation();
           onContextMenuSidebar(e);
         }}
-        className={`absolute inset-y-0 left-0 z-40 w-72 bg-slate-900 border-r border-slate-800 shadow-2xl flex flex-col select-none transition-transform duration-200 ease-out ${
+        className={`absolute inset-y-0 left-0 z-40 w-72 bg-ct-panel border-r border-ct-border shadow-ct-modal flex flex-col select-none transition-transform duration-200 ease-out ${
           isOpen ? "translate-x-0" : "-translate-x-full pointer-events-none"
         }`}
       >
-        <div className="h-11 px-3 border-b border-slate-800 flex items-center justify-between gap-2 shrink-0">
+        <div className="h-11 px-3 border-b border-ct-border flex items-center justify-between gap-2 shrink-0">
           <div
             data-tauri-drag-region="deep"
             className="flex items-center gap-2 flex-1 min-w-0 h-full"
           >
-            <div className="w-6 h-6 rounded-md bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-400 shrink-0">
+            <div className="w-6 h-6 rounded-ct-md bg-ct-accent-soft border border-ct-accent-border flex items-center justify-center text-ct-accent-fg shrink-0">
               <Server className="w-3.5 h-3.5" />
             </div>
-            <h1 className="text-xs font-bold tracking-wide text-slate-100 uppercase truncate">
+            <h1 className="text-xs font-bold tracking-wide text-ct-fg uppercase truncate">
               {t("app.title")}
             </h1>
           </div>
@@ -227,7 +227,7 @@ export const HostSidebar: React.FC<HostSidebarProps> = ({
               tabIndex={0}
               onClick={onCreateNew}
               title={t("host.create")}
-              tone="sky"
+              tone="accent"
               size="sm"
               bordered
               icon={<Plus className="w-3.5 h-3.5 stroke-[2.5]" />}
@@ -240,7 +240,7 @@ export const HostSidebar: React.FC<HostSidebarProps> = ({
                   onClose();
                 }}
                 title={t("explorer.nav_label")}
-                tone="sky"
+                tone="accent"
                 size="sm"
                 bordered
                 icon={<FolderOpen className="w-3.5 h-3.5" />}
@@ -250,7 +250,7 @@ export const HostSidebar: React.FC<HostSidebarProps> = ({
               tabIndex={0}
               onClick={onOpenVault}
               title={t("vault.title")}
-              tone="emerald"
+              tone="success"
               size="sm"
               bordered
               icon={<KeyRound className="w-3.5 h-3.5" />}
@@ -267,14 +267,14 @@ export const HostSidebar: React.FC<HostSidebarProps> = ({
           </div>
         </div>
 
-        <div className="p-2.5 border-b border-slate-800/80 space-y-2">
+        <div className="p-2.5 border-b border-ct-border-subtle space-y-2">
           <Input
             ref={searchInputRef}
             type="text"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder={t("host.search")}
-            leftIcon={<Search className="w-3.5 h-3.5 text-slate-500" />}
+            leftIcon={<Search className="w-3.5 h-3.5 text-ct-fg-subtle" />}
             inputSize="sm"
           />
 
@@ -299,35 +299,31 @@ export const HostSidebar: React.FC<HostSidebarProps> = ({
               }}
               className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5"
             >
-              <Tag className="w-3 h-3 text-slate-500 shrink-0 mr-0.5" />
-              <button
-                type="button"
+              <Tag className="w-3 h-3 text-ct-fg-subtle shrink-0 mr-0.5" />
+              <Button
+                variant="outline"
+                size="xs"
+                active={selectedTag === null}
                 data-tag-pill="all"
                 tabIndex={selectedTag === null || !allTags.includes(selectedTag) ? 0 : -1}
                 onClick={() => onSelectTag(null)}
-                className={`px-2 py-0.5 rounded text-[10px] font-medium shrink-0 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/50 ${
-                  selectedTag === null
-                    ? "bg-sky-500/20 text-sky-300 border border-sky-500/40"
-                    : "bg-slate-950 text-slate-400 border border-slate-800 hover:text-slate-200"
-                }`}
+                className="!h-5 !px-2 !text-[10px]"
               >
                 {t("host.all_tags")}
-              </button>
+              </Button>
               {allTags.map((tag) => (
-                <button
+                <Button
                   key={tag}
-                  type="button"
+                  variant="outline"
+                  size="xs"
+                  active={selectedTag === tag}
                   data-tag-pill={tag}
                   tabIndex={selectedTag === tag ? 0 : -1}
                   onClick={() => onSelectTag(selectedTag === tag ? null : tag)}
-                  className={`px-2 py-0.5 rounded text-[10px] font-medium shrink-0 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/50 ${
-                    selectedTag === tag
-                      ? "bg-sky-500/20 text-sky-300 border border-sky-500/40"
-                      : "bg-slate-950 text-slate-400 border border-slate-800 hover:text-slate-200"
-                  }`}
+                  className="!h-5 !px-2 !text-[10px]"
                 >
                   #{tag}
-                </button>
+                </Button>
               ))}
             </div>
           )}
@@ -354,7 +350,7 @@ export const HostSidebar: React.FC<HostSidebarProps> = ({
           onContextMenuGroup={onContextMenuGroup}
         />
 
-        <div className="p-2.5 border-t border-slate-800 text-[11px] text-slate-500">
+        <div className="p-2.5 border-t border-ct-border text-[11px] text-ct-fg-subtle">
           {t("app.total_hosts")}: {profiles.length}
         </div>
       </aside>

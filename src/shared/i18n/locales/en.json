@@ -167,7 +167,11 @@
     "local_shell": "Local",
     "ctrl_admin_hint": "Ctrl+Click / Ctrl+Enter: Administrator",
     "settings_desc": "Open application settings tab",
-    "explorer_desc": "Browse and edit local files"
+    "explorer_desc": "Browse and edit local files",
+    "apply": "Apply",
+    "active_badge": "Active",
+    "theme_cmd": "Theme: {{name}}",
+    "theme_desc": "Switch color theme across UI, editor, and terminal"
   },
   "conflict": {
     "title": "Local Port Conflict",
@@ -213,7 +217,12 @@
     "cat_startup": "Startup",
     "cat_startup_desc": "Windows login launch, session restore, and initial window parameters.",
     "cat_appearance": "Appearance",
-    "cat_appearance_desc": "Window title, topmost pinning, and tab bar layout.",
+    "cat_appearance_desc": "Color theme, window title, topmost pinning, and tab bar layout.",
+    "theme_mode": "Color theme",
+    "theme_mode_desc": "Apply Light, Dark, or follow Windows system theme across UI, editor, and terminal.",
+    "theme_system": "System",
+    "theme_light": "Light",
+    "theme_dark": "Dark",
     "cat_interaction": "Interaction",
     "cat_interaction_desc": "Clipboard actions, mouse controls, clickable links, and safety warnings.",
     "cat_actions": "Actions",

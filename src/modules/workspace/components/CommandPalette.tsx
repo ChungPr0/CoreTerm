@@ -5,13 +5,17 @@ import {
   FolderSync,
   KeyRound,
   Lock,
+  Monitor,
+  Moon,
   Search,
   Server,
   Settings,
+  Sun,
   X,
 } from "lucide-react";
 import type { HostProfileSummaryDto } from "@/modules/hosts";
 import { useSettingsStore } from "@/modules/settings/useSettingsStore";
+import type { ThemeMode } from "@/shared/theme";
 import type { ShellProfile } from "@/shared/types/ipc";
 import { useI18n } from "@/shared/i18n";
 import { Button, IconButton, ModalShell } from "@/shared/ui";
@@ -35,7 +39,8 @@ type PaletteItem =
   | { kind: "shell"; key: string; shell: ShellProfile }
   | { kind: "host"; key: string; host: HostProfileSummaryDto }
   | { kind: "explorer"; key: string }
-  | { kind: "settings"; key: string };
+  | { kind: "settings"; key: string }
+  | { kind: "theme"; key: string; mode: ThemeMode; label: string };
 
 export const CommandPalette: React.FC<CommandPaletteProps> = ({
   isOpen,
@@ -51,6 +56,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 }) => {
   const { t } = useI18n();
   const keybindings = useSettingsStore((s) => s.settings.keybindings);
+  const currentThemeMode = useSettingsStore((s) => s.settings.themeMode);
+  const patchSettings = useSettingsStore((s) => s.patchSettings);
   const settingsShortcut = getShortcutChord("openSettings", keybindings);
   const [query, setQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -110,7 +117,44 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       ? [{ kind: "settings", key: "app:settings" }]
       : [];
 
-    return [...matchedShells, ...matchedHosts, ...matchedExplorer, ...matchedSettings];
+    const themeCandidates: Array<{ mode: ThemeMode; label: string; keywords: string }> = [
+      {
+        mode: "system",
+        label: t("palette.theme_cmd", { name: t("settings.theme_system") }),
+        keywords: "theme appearance system auto giao diện hệ thống tự động màu",
+      },
+      {
+        mode: "light",
+        label: t("palette.theme_cmd", { name: t("settings.theme_light") }),
+        keywords: "theme appearance light bright giao diện sáng trắng màu",
+      },
+      {
+        mode: "dark",
+        label: t("palette.theme_cmd", { name: t("settings.theme_dark") }),
+        keywords: "theme appearance dark night giao diện tối đêm màu",
+      },
+    ];
+    const matchedThemes: PaletteItem[] = themeCandidates
+      .filter(
+        (c) =>
+          !q ||
+          c.label.toLowerCase().includes(q) ||
+          c.keywords.includes(q)
+      )
+      .map((c) => ({
+        kind: "theme",
+        key: `theme:${c.mode}`,
+        mode: c.mode,
+        label: c.label,
+      }));
+
+    return [
+      ...matchedShells,
+      ...matchedHosts,
+      ...matchedExplorer,
+      ...matchedSettings,
+      ...matchedThemes,
+    ];
   }, [profiles, shellProfiles, onSelectShell, onOpenExplorer, onOpenSettings, query, t]);
 
   useEffect(() => {
@@ -131,6 +175,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       onOpenExplorer?.();
     } else if (item.kind === "settings") {
       onOpenSettings?.();
+    } else if (item.kind === "theme") {
+      patchSettings({ themeMode: item.mode });
     } else {
       onSelectHost(item.host);
     }
@@ -164,18 +210,18 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       onClose={onClose}
       closeOnBackdrop
       containerClassName="items-start justify-center pt-8 sm:pt-12 p-3 sm:p-4"
-      panelClassName="bg-slate-900 border border-slate-800 rounded-xl shadow-2xl w-full max-w-lg max-h-full flex flex-col overflow-hidden text-xs select-none"
+      panelClassName="bg-ct-surface border border-ct-border rounded-ct-xl shadow-ct-modal w-full max-w-lg max-h-full flex flex-col overflow-hidden text-xs select-none"
     >
       <div onKeyDown={handleKeyDown} className="flex flex-col min-h-0 flex-1">
-        <div className="px-3.5 py-2.5 border-b border-slate-800 flex items-center gap-2">
-          <Search className="w-4 h-4 text-sky-400 shrink-0" />
+        <div className="px-3.5 py-2.5 border-b border-ct-border-subtle flex items-center gap-2">
+          <Search className="w-4 h-4 text-ct-accent-fg shrink-0" />
           <input
             type="text"
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t("palette.search")}
-            className="w-full bg-transparent text-slate-100 placeholder:text-slate-500 focus:outline-none text-xs"
+            className="w-full bg-transparent text-ct-fg placeholder:text-ct-fg-subtle focus:outline-none text-xs"
           />
           <IconButton
             size="xs"
@@ -187,17 +233,17 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
         <div className="max-h-72 overflow-y-auto py-1.5 pl-1.5 pr-[1px] space-y-1">
           {items.length === 0 ? (
-            <div className="py-8 text-center text-slate-500 flex flex-col items-center gap-1.5">
-              <Server className="w-6 h-6 text-slate-700" />
+            <div className="py-8 text-center text-ct-fg-muted flex flex-col items-center gap-1.5">
+              <Server className="w-6 h-6 text-ct-fg-subtle" />
               <span>{t("palette.empty")}</span>
             </div>
           ) : (
             items.map((item, idx) => {
               const isSelected = idx === selectedIndex;
-              const rowClass = `px-3 py-2 rounded-lg flex items-center justify-between cursor-pointer transition-colors ${
+              const rowClass = `px-3 py-2 rounded-ct-md flex items-center justify-between cursor-pointer transition-colors ${
                 isSelected
-                  ? "bg-sky-500/15 border border-sky-500/40 text-slate-100"
-                  : "bg-transparent border border-transparent text-slate-300 hover:bg-slate-800/70"
+                  ? "bg-ct-accent-soft border border-ct-accent-border text-ct-fg"
+                  : "bg-transparent border border-transparent text-ct-fg-secondary hover:bg-ct-hover"
               }`;
 
               if (item.kind === "shell") {
@@ -211,24 +257,26 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                     className={rowClass}
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="inline-flex items-center justify-center w-5 h-5 rounded bg-slate-800 shrink-0">
+                      <span className="inline-flex items-center justify-center w-5 h-5 rounded-ct-xs bg-ct-subtle shrink-0">
                         <ShellIcon profile={shell} isAdmin={isAppElevated} />
                       </span>
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <span className="font-semibold truncate">{shell.name}</span>
-                          <span className="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] text-slate-400">
+                          <span className="font-semibold truncate text-ct-fg">
+                            {shell.name}
+                          </span>
+                          <span className="px-1.5 py-0.5 rounded-ct-xs bg-ct-subtle text-[10px] text-ct-fg-muted">
                             {t("palette.local_shell")}
                           </span>
                         </div>
-                        <div className="text-[11px] text-slate-500 font-mono truncate">
+                        <div className="text-[11px] text-ct-fg-muted font-mono truncate">
                           {shell.executable}
                           {shell.args.length > 0 ? ` ${shell.args.join(" ")}` : ""}
                         </div>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1 text-[10px] text-sky-400 shrink-0">
+                    <div className="flex items-center gap-1 text-[10px] text-ct-accent-fg shrink-0">
                       <span>{t("palette.open")}</span>
                       <CornerDownLeft className="w-3 h-3" />
                     </div>
@@ -245,23 +293,25 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                     className={rowClass}
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="inline-flex items-center justify-center w-5 h-5 rounded bg-sky-500/15 text-sky-400 shrink-0">
+                      <span className="inline-flex items-center justify-center w-5 h-5 rounded-ct-xs bg-ct-accent-soft text-ct-accent-fg shrink-0">
                         <FolderOpen className="w-3 h-3" />
                       </span>
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <span className="font-semibold truncate">{t("explorer.nav_label")}</span>
-                          <span className="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] text-slate-400">
+                          <span className="font-semibold truncate text-ct-fg">
+                            {t("explorer.nav_label")}
+                          </span>
+                          <span className="px-1.5 py-0.5 rounded-ct-xs bg-ct-subtle text-[10px] text-ct-fg-muted">
                             {t("palette.local_shell")}
                           </span>
                         </div>
-                        <div className="text-[11px] text-slate-500 truncate">
+                        <div className="text-[11px] text-ct-fg-muted truncate">
                           {t("palette.explorer_desc")}
                         </div>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1 text-[10px] text-sky-400 shrink-0">
+                    <div className="flex items-center gap-1 text-[10px] text-ct-accent-fg shrink-0">
                       <span>{t("palette.open")}</span>
                       <CornerDownLeft className="w-3 h-3" />
                     </div>
@@ -278,24 +328,70 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                     className={rowClass}
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="inline-flex items-center justify-center w-5 h-5 rounded bg-sky-500/15 text-sky-400 shrink-0">
+                      <span className="inline-flex items-center justify-center w-5 h-5 rounded-ct-xs bg-ct-accent-soft text-ct-accent-fg shrink-0">
                         <Settings className="w-3 h-3" />
                       </span>
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <span className="font-semibold truncate">{t("settings.title")}</span>
-                          <span className="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] text-slate-400 font-mono">
+                          <span className="font-semibold truncate text-ct-fg">
+                            {t("settings.title")}
+                          </span>
+                          <span className="px-1.5 py-0.5 rounded-ct-xs bg-ct-subtle text-[10px] text-ct-fg-muted font-mono">
                             {settingsShortcut}
                           </span>
                         </div>
-                        <div className="text-[11px] text-slate-500 truncate">
+                        <div className="text-[11px] text-ct-fg-muted truncate">
                           {t("palette.settings_desc")}
                         </div>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1 text-[10px] text-sky-400 shrink-0">
+                    <div className="flex items-center gap-1 text-[10px] text-ct-accent-fg shrink-0">
                       <span>{t("palette.open")}</span>
+                      <CornerDownLeft className="w-3 h-3" />
+                    </div>
+                  </div>
+                );
+              }
+
+              if (item.kind === "theme") {
+                const isCurrent = currentThemeMode === item.mode;
+                const ThemeIcon =
+                  item.mode === "light"
+                    ? Sun
+                    : item.mode === "dark"
+                      ? Moon
+                      : Monitor;
+                return (
+                  <div
+                    key={item.key}
+                    onMouseEnter={() => setSelectedIndex(idx)}
+                    onClick={() => activateItem(item)}
+                    className={rowClass}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="inline-flex items-center justify-center w-5 h-5 rounded-ct-xs bg-ct-accent-soft text-ct-accent-fg shrink-0">
+                        <ThemeIcon className="w-3 h-3" />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-semibold truncate text-ct-fg">
+                            {item.label}
+                          </span>
+                          {isCurrent && (
+                            <span className="px-1.5 py-0.5 rounded-ct-xs bg-ct-success-soft border border-ct-success-border text-[10px] text-ct-success-fg">
+                              {t("palette.active_badge")}
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-ct-fg-muted truncate">
+                          {t("palette.theme_desc")}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1 text-[10px] text-ct-accent-fg shrink-0">
+                      <span>{t("palette.apply")}</span>
                       <CornerDownLeft className="w-3 h-3" />
                     </div>
                   </div>
@@ -312,10 +408,10 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span
-                      className={`inline-flex items-center justify-center w-5 h-5 rounded shrink-0 ${
+                      className={`inline-flex items-center justify-center w-5 h-5 rounded-ct-xs shrink-0 ${
                         host.auth_method === "SSH_KEY"
-                          ? "bg-emerald-500/15 text-emerald-400"
-                          : "bg-amber-500/15 text-amber-400"
+                          ? "bg-ct-success-soft text-ct-success-fg"
+                          : "bg-ct-warning-soft text-ct-warning-fg"
                       }`}
                     >
                       {host.auth_method === "SSH_KEY" ? (
@@ -327,20 +423,22 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
-                        <span className="font-semibold truncate">{host.alias}</span>
-                        <span className="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] text-slate-400">
+                        <span className="font-semibold truncate text-ct-fg">
+                          {host.alias}
+                        </span>
+                        <span className="px-1.5 py-0.5 rounded-ct-xs bg-ct-subtle text-[10px] text-ct-fg-muted">
                           {host.group_name}
                         </span>
                         {host.tags.map((tag) => (
                           <span
                             key={tag}
-                            className="px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-300 text-[10px]"
+                            className="px-1.5 py-0.5 rounded-ct-xs bg-ct-accent-soft text-ct-accent-fg text-[10px]"
                           >
                             #{tag}
                           </span>
                         ))}
                       </div>
-                      <div className="text-[11px] text-slate-400 font-mono truncate">
+                      <div className="text-[11px] text-ct-fg-muted font-mono truncate">
                         {host.username}@{host.host}:{host.port}
                       </div>
                     </div>
@@ -358,13 +456,13 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                           onClose();
                         }}
                         title={t("sftp.open_sftp_tab")}
-                        leftIcon={<FolderSync className="w-3 h-3 text-sky-400" />}
-                        className="h-5 px-1.5 text-[10px] border-slate-700 bg-slate-800 text-sky-300 hover:border-sky-500/40 hover:bg-sky-500/20"
+                        leftIcon={<FolderSync className="w-3 h-3 text-ct-accent-fg" />}
+                        className="h-5 px-1.5 text-[10px] border-ct-accent-border bg-ct-accent-soft text-ct-accent-fg hover:bg-ct-accent-soft-hover"
                       >
                         {t("sftp.title")}
                       </Button>
                     )}
-                    <div className="flex items-center gap-1 text-sky-400">
+                    <div className="flex items-center gap-1 text-ct-accent-fg">
                       <span>{t("palette.connect")}</span>
                       <CornerDownLeft className="w-3 h-3" />
                     </div>
@@ -376,7 +474,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         </div>
 
         {hasShellResults && (
-          <div className="border-t border-slate-800 px-3.5 py-1.5 text-[10px] italic text-slate-400">
+          <div className="border-t border-ct-border-subtle px-3.5 py-1.5 text-[10px] italic text-ct-fg-muted">
             {shellAdminHint}
           </div>
         )}

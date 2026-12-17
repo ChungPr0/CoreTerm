@@ -59,6 +59,7 @@ export const windowApi = {
     launchMode?: LaunchMode;
     centerOnLaunch?: boolean;
     alwaysOnTop?: boolean;
+    isDark?: boolean;
   }): Promise<void> {
     return invoke<void>("window_present", {
       cols: params?.cols ?? null,
@@ -68,7 +69,12 @@ export const windowApi = {
       launch_mode: params?.launchMode ?? null,
       center_on_launch: params?.centerOnLaunch ?? null,
       always_on_top: params?.alwaysOnTop ?? null,
+      is_dark: params?.isDark ?? null,
     });
+  },
+
+  windowSetTheme(isDark: boolean): Promise<void> {
+    return invoke<void>("window_set_theme", { is_dark: isDark });
   },
 
   windowSetAlwaysOnTop(enabled: boolean): Promise<void> {

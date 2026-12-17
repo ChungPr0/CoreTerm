@@ -137,7 +137,7 @@ export const SecretPromptModal: React.FC<SecretPromptModalProps> = ({
       cancelLabel={t("common.cancel")}
       onConfirm={handleSubmit}
     >
-      <div className="rounded border border-[#21262d] bg-[#161b22] p-3.5 space-y-3">
+      <div className="rounded-ct-md border border-ct-border bg-ct-subtle p-3.5 space-y-3">
         <Input
           ref={inputRef}
           type={showSecret ? "text" : "password"}
@@ -183,7 +183,7 @@ export const SecretPromptModal: React.FC<SecretPromptModalProps> = ({
           </div>
         )}
         {isSudoPrompt && (
-          <p className="text-[11px] text-[#8b949e] leading-relaxed">
+          <p className="text-[11px] text-ct-fg-muted leading-relaxed">
             {t("auth.sudo_ram_notice")}
           </p>
         )}

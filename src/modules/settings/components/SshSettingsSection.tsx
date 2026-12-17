@@ -306,7 +306,7 @@ export const SshSettingsSection: React.FC<SshSettingsSectionProps> = ({
             <Button
               variant="secondary"
               size="sm"
-              leftIcon={<KeyRound className="w-3.5 h-3.5 text-emerald-400" />}
+              leftIcon={<KeyRound className="w-3.5 h-3.5 text-ct-success-fg" />}
               onClick={onOpenVault}
             >
               {t("host.open_vault")}

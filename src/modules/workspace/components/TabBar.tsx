@@ -9,7 +9,7 @@ import type { HostProfileSummaryDto } from "@/modules/hosts";
 import type { KeybindingOverrides, TabWidthMode } from "@/modules/settings";
 import { useUpdaterStore } from "@/modules/updater";
 import { useI18n } from "@/shared/i18n";
-import { IconButton } from "@/shared/ui";
+import { Button, IconButton } from "@/shared/ui";
 import { getEditableInput } from "@/shared/utils/editableTarget";
 import { getShortcutChord } from "@/shared/utils/shortcuts";
 import { useTabDrag } from "../hooks/useTabDrag";
@@ -148,7 +148,7 @@ export const TabBar: React.FC<TabBarProps> = ({
         e.stopPropagation();
         onContextMenuTabBar(e);
       }}
-      className="h-9 bg-slate-950 border-b border-slate-800/80 flex items-center select-none shrink-0 relative z-[80]"
+      className="h-9 bg-ct-titlebar border-b border-ct-border flex items-center select-none shrink-0 relative z-[80]"
     >
       <IconButton
         size="md"
@@ -242,12 +242,14 @@ export const TabBar: React.FC<TabBarProps> = ({
         updatePhase === "downloading" ||
         updatePhase === "ready") &&
         latestUpdate?.version && (
-          <button
-            type="button"
+          <Button
+            key={updatePhase}
+            variant="outline"
+            size="xs"
             tabIndex={-1}
             disabled={isModalOpen}
             onClick={openUpdateModal}
-            data-tooltip={
+            title={
               updatePhase === "downloading"
                 ? t("updater.badge_downloading", {
                     percent: updateProgress?.percent ?? 0,
@@ -259,30 +261,29 @@ export const TabBar: React.FC<TabBarProps> = ({
                     })
             }
             data-tooltip-placement="bottom"
-            className={`mr-2 px-2 py-0.5 rounded-md border flex items-center gap-1 text-[10px] font-semibold shrink-0 transition-colors cursor-pointer disabled:opacity-45 disabled:pointer-events-none ${
+            leftIcon={
+              updatePhase === "downloading" ? (
+                <RefreshCw className="w-3 h-3 animate-spin" />
+              ) : (
+                <ArrowUpCircle className="w-3 h-3" />
+              )
+            }
+            className={`mr-2 h-6 min-w-[58px] px-2 text-[10px] font-semibold tabular-nums ${
               updatePhase === "ready"
-                ? "bg-emerald-500/15 border-emerald-500/35 text-emerald-300 hover:bg-emerald-500/25"
-                : "bg-sky-500/15 border-sky-500/35 text-sky-300 hover:bg-sky-500/25"
+                ? "bg-ct-success-soft border-ct-success-border text-ct-success-fg hover:bg-ct-success-soft-hover"
+                : "bg-ct-accent-soft border-ct-accent-border text-ct-accent-fg hover:bg-ct-accent-soft-hover"
             }`}
           >
-            {updatePhase === "downloading" ? (
-              <>
-                <RefreshCw className="w-3 h-3 animate-spin" />
-                <span>{`${updateProgress?.percent ?? 0}%`}</span>
-              </>
-            ) : (
-              <>
-                <ArrowUpCircle className="w-3 h-3" />
-                <span>{`v${latestUpdate.version}`}</span>
-              </>
-            )}
-          </button>
+            {updatePhase === "downloading"
+              ? `${updateProgress?.percent ?? 0}%`
+              : `v${latestUpdate.version}`}
+          </Button>
         )}
 
       {isAppElevated && showAdminShield && (
         <div
           data-tauri-drag-region={!isFullscreen ? "deep" : undefined}
-          className="mr-2 px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/35 flex items-center gap-1 text-[10px] font-semibold text-amber-300 shrink-0"
+          className="mr-2 px-2 py-0.5 rounded-ct-sm bg-ct-warning-soft border border-ct-warning-border flex items-center gap-1 text-[10px] font-semibold text-ct-warning-fg shrink-0"
         >
           <Shield className="w-3 h-3" />
           <span>{t("app.admin_badge")}</span>

@@ -122,7 +122,7 @@ export const ShellsSettingsSection: React.FC<ShellsSettingsSectionProps> = ({
           }
         >
           {systemShells.length === 0 ? (
-            <div className="px-4 py-4 text-center text-[11px] text-slate-500">
+            <div className="px-4 py-4 text-center text-[11px] text-ct-fg-subtle">
               {t("settings.no_shells")}
             </div>
           ) : (
@@ -141,18 +141,18 @@ export const ShellsSettingsSection: React.FC<ShellsSettingsSectionProps> = ({
                     <ShellIcon profile={shell} />
                     <div className="min-w-0">
                       <div className="flex h-5 items-center gap-2">
-                        <span className="text-xs font-medium text-slate-200 truncate">
+                        <span className="text-xs font-medium text-ct-fg truncate">
                           {shell.name}
                         </span>
                         {isDefault && (
-                          <span className="shrink-0 px-1.5 py-0.5 leading-none rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-semibold">
+                          <span className="shrink-0 px-1.5 py-0.5 leading-none rounded-ct-xs bg-ct-success-soft text-ct-success-fg text-[10px] font-semibold">
                             {t("vault.default")}
                           </span>
                         )}
                       </div>
                       <div
                         data-tooltip={detail}
-                        className="h-4 leading-4 text-[11px] font-mono text-slate-500 truncate"
+                        className="h-4 leading-4 text-[11px] font-mono text-ct-fg-subtle truncate"
                       >
                         {detail}
                       </div>

@@ -102,23 +102,23 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
     >
       <div className="space-y-3">
         <div className="space-y-1.5">
-          <div className="flex items-center justify-between text-[11px] font-medium text-slate-400">
+          <div className="flex items-center justify-between text-[11px] font-medium text-ct-fg-muted">
             <span>{t("updater.release_notes")}</span>
             {latest.asset_size ? (
-              <span className="font-mono text-[10px] text-slate-500">
+              <span className="font-mono text-[10px] text-ct-fg-subtle">
                 {fmtSize(latest.asset_size)}
               </span>
             ) : null}
           </div>
-          <div className="max-h-56 overflow-y-auto rounded-lg border border-slate-800 bg-slate-950/80 p-3 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-slate-300 select-text">
+          <div className="max-h-56 overflow-y-auto rounded-ct-lg border border-ct-border bg-ct-panel p-3 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-ct-fg-secondary select-text">
             {latest.release_notes ||
               t("updater.no_release_notes", { version: latest.version })}
           </div>
         </div>
 
         {phase === "downloading" && (
-          <div className="space-y-1.5 rounded-lg border border-sky-500/30 bg-sky-500/5 p-2.5">
-            <div className="flex items-center justify-between text-[11px] text-sky-300">
+          <div className="space-y-1.5 rounded-ct-lg border border-ct-accent-border bg-ct-accent-soft p-2.5">
+            <div className="flex items-center justify-between text-[11px] text-ct-accent-fg">
               <span>{t("updater.downloading_label")}</span>
               <span className="font-mono">
                 {progress && progress.total_bytes > 0
@@ -126,23 +126,23 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
                   : `${pct}%`}
               </span>
             </div>
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-ct-subtle">
               <div
                 style={{ width: `${pct}%` }}
-                className="h-full rounded-full bg-sky-400 transition-[width] duration-150"
+                className="h-full rounded-full bg-ct-accent transition-[width] duration-150"
               />
             </div>
           </div>
         )}
 
         {isPortable && (
-          <p className="text-[11px] text-slate-400 leading-relaxed">
+          <p className="text-[11px] text-ct-fg-muted leading-relaxed">
             {t("updater.portable_hint")}
           </p>
         )}
 
         {!isPortable && isMsi && (
-          <p className="text-[11px] text-slate-400 leading-relaxed">
+          <p className="text-[11px] text-ct-fg-muted leading-relaxed">
             {t("updater.msi_hint")}
           </p>
         )}

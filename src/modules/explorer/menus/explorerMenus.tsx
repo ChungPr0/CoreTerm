@@ -101,7 +101,7 @@ export function buildExplorerToolbarMenu({
     entries.push({
       id: "explorer-toolbar-find",
       label: t("ctx.find"),
-      icon: <Search className="h-3.5 w-3.5 text-sky-400" />,
+      icon: <Search className="h-3.5 w-3.5 text-ct-accent-fg" />,
       shortcut: "Ctrl+F",
       onSelect: onFocusFilter,
     });
@@ -121,7 +121,7 @@ export function buildExplorerToolbarMenu({
     entries.push({
       id: "explorer-toolbar-open-term",
       label: t("files.open_in_terminal"),
-      icon: <Terminal className="h-3.5 w-3.5 text-emerald-400" />,
+      icon: <Terminal className="h-3.5 w-3.5 text-ct-success-fg" />,
       disabled: !cwd,
       onSelect: () => {
         if (cwd) onOpenInTerminal(cwd);
@@ -133,7 +133,7 @@ export function buildExplorerToolbarMenu({
     entries.push({
       id: "explorer-toolbar-open-tab",
       label: t("ctx.explorer_open_tab"),
-      icon: <FolderOpen className="h-3.5 w-3.5 text-sky-400" />,
+      icon: <FolderOpen className="h-3.5 w-3.5 text-ct-accent-fg" />,
       onSelect: onOpenExplorerTab,
     });
   }
@@ -249,7 +249,7 @@ export function buildLocalExplorerMenu({
       entries.push({
         id: "explorer-cwd-open-terminal",
         label: t("files.open_in_terminal"),
-        icon: <Terminal className="h-3.5 w-3.5 text-emerald-400" />,
+        icon: <Terminal className="h-3.5 w-3.5 text-ct-success-fg" />,
         disabled: !cwd,
         onSelect: () => onOpenInTerminal(cwd),
       });
@@ -259,7 +259,7 @@ export function buildLocalExplorerMenu({
       entries.push({
         id: "explorer-open-tab",
         label: t("ctx.explorer_open_tab"),
-        icon: <FolderOpen className="h-3.5 w-3.5 text-sky-400" />,
+        icon: <FolderOpen className="h-3.5 w-3.5 text-ct-accent-fg" />,
         onSelect: onOpenExplorerTab,
       });
     }
@@ -346,7 +346,7 @@ export function buildLocalExplorerMenu({
       entries.push({
         id: "explorer-open-terminal",
         label: t("files.open_in_terminal"),
-        icon: <Terminal className="h-3.5 w-3.5 text-emerald-400" />,
+        icon: <Terminal className="h-3.5 w-3.5 text-ct-success-fg" />,
         onSelect: () => onOpenInTerminal(item.path),
       });
     }
@@ -354,7 +354,7 @@ export function buildLocalExplorerMenu({
     entries.push({
       id: "explorer-edit",
       label: t("ctx.sftp_edit"),
-      icon: <FileCode2 className="h-3.5 w-3.5 text-[#58a6ff]" />,
+      icon: <FileCode2 className="h-3.5 w-3.5 text-ct-accent-fg" />,
       shortcut: "Enter",
       onSelect: () => onEditFile(item),
     });
@@ -362,7 +362,7 @@ export function buildLocalExplorerMenu({
       entries.push({
         id: "explorer-open-terminal",
         label: t("files.open_in_terminal"),
-        icon: <Terminal className="h-3.5 w-3.5 text-emerald-400" />,
+        icon: <Terminal className="h-3.5 w-3.5 text-ct-success-fg" />,
         onSelect: () => onOpenInTerminal(cwd),
       });
     }

@@ -1,6 +1,8 @@
 import React, { forwardRef } from "react";
 import { Check } from "lucide-react";
 
+export type CheckboxTone = "sky" | "accent" | "rose" | "danger" | "emerald" | "success";
+
 export interface CheckboxProps
   extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "size" | "onChange"> {
   checked?: boolean;
@@ -8,7 +10,7 @@ export interface CheckboxProps
   onCheckedChange?: (checked: boolean) => void;
   label?: React.ReactNode;
   description?: React.ReactNode;
-  tone?: "sky" | "rose" | "emerald";
+  tone?: CheckboxTone;
   size?: "sm" | "md";
   containerClassName?: string;
   boxClassName?: string;
@@ -22,7 +24,7 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
       onCheckedChange,
       label,
       description,
-      tone = "sky",
+      tone = "accent",
       size = "md",
       disabled = false,
       className = "",
@@ -38,11 +40,11 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
     const iconSize = isSm ? "w-2.5 h-2.5 stroke-[3]" : "w-3 h-3 stroke-[3]";
 
     const toneClasses =
-      tone === "rose"
-        ? "bg-rose-500 border-rose-500 text-white"
-        : tone === "emerald"
-        ? "bg-emerald-500 border-emerald-500 text-slate-950"
-        : "bg-sky-500 border-sky-500 text-slate-950";
+      tone === "rose" || tone === "danger"
+        ? "bg-ct-danger border-ct-danger text-ct-danger-on"
+        : tone === "emerald" || tone === "success"
+          ? "bg-ct-success border-ct-success text-ct-success-on"
+          : "bg-ct-accent border-ct-accent text-ct-accent-on";
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
       if (disabled) return;
@@ -52,10 +54,10 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
 
     const visualBox = (
       <div
-        className={`relative ${boxSize} rounded border flex items-center justify-center transition-all duration-150 shrink-0 peer-focus-visible:ring-2 peer-focus-visible:ring-sky-500/50 peer-focus-visible:border-sky-500 ${
+        className={`relative ${boxSize} rounded-ct-xs border flex items-center justify-center transition-all duration-150 shrink-0 peer-focus-visible:ring-2 peer-focus-visible:ring-ct-ring peer-focus-visible:border-ct-accent ${
           checked
             ? toneClasses
-            : "bg-slate-950 border-slate-700 hover:border-slate-500 group-hover:border-slate-500"
+            : "bg-ct-input border-ct-border-strong hover:border-ct-accent group-hover:border-ct-accent"
         } ${disabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer"} ${boxClassName}`}
       >
         <Check
@@ -102,12 +104,12 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
         {visualBox}
         <div className="flex flex-col">
           {label && (
-            <span className="text-xs text-slate-200 font-medium group-hover:text-slate-100 transition-colors">
+            <span className="text-xs text-ct-fg font-medium transition-colors">
               {label}
             </span>
           )}
           {description && (
-            <span className="text-[11px] text-slate-400">{description}</span>
+            <span className="text-[11px] text-ct-fg-muted">{description}</span>
           )}
         </div>
       </label>

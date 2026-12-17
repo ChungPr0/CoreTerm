@@ -28,7 +28,7 @@ export const ExplorerToolbar: React.FC<ExplorerToolbarProps> = ({
   return (
     <div
       onContextMenu={onContextMenu}
-      className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-[#21262d] bg-[#161b22] px-3 select-none"
+      className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-ct-border bg-ct-panel px-3 select-none"
     >
       <div
         className="flex min-w-0 flex-1 items-center gap-2 text-xs"
@@ -36,11 +36,11 @@ export const ExplorerToolbar: React.FC<ExplorerToolbarProps> = ({
         data-tooltip-placement="bottom"
       >
         <span
-          className="h-2 w-2 shrink-0 rounded-full bg-sky-400"
+          className="h-2 w-2 shrink-0 rounded-full bg-ct-accent"
           data-tooltip={t("files.local_pane")}
           data-tooltip-placement="bottom"
         />
-        <span className="truncate font-semibold text-[#e6edf3]">{headerTitle}</span>
+        <span className="truncate font-semibold text-ct-fg">{headerTitle}</span>
       </div>
 
       <div className="flex shrink-0 items-center gap-1.5">
@@ -56,7 +56,7 @@ export const ExplorerToolbar: React.FC<ExplorerToolbarProps> = ({
                 ? t("explorer.open_in_terminal_split")
                 : t("explorer.open_in_terminal_tab")
             }
-            leftIcon={<Terminal className="h-3.5 w-3.5 text-emerald-400" />}
+            leftIcon={<Terminal className="h-3.5 w-3.5 text-ct-success-fg" />}
           >
             {t("files.open_in_terminal")}
           </Button>
@@ -67,7 +67,7 @@ export const ExplorerToolbar: React.FC<ExplorerToolbarProps> = ({
             size="xs"
             onClick={onOpenExplorerTab}
             title={t("ctx.explorer_open_tab")}
-            icon={<FolderOpen className="h-3.5 w-3.5 text-sky-400" />}
+            icon={<FolderOpen className="h-3.5 w-3.5 text-ct-accent-fg" />}
           />
         )}
 
@@ -136,17 +136,17 @@ export const ExplorerStatusBar: React.FC<ExplorerStatusBarProps> = ({
   return (
     <div
       onContextMenu={onContextMenu}
-      className="flex h-7 shrink-0 items-center justify-between gap-2 border-t border-[#21262d] bg-[#161b22] px-3 text-[11px] text-[#8b949e] select-none overflow-hidden"
+      className="flex h-7 shrink-0 items-center justify-between gap-2 border-t border-ct-border bg-ct-panel px-3 text-[11px] text-ct-fg-muted select-none overflow-hidden"
     >
       <div className="flex min-w-0 items-center gap-1.5">
         <span className="shrink-0 px-1 tabular-nums">
           {t("explorer.status_items", { dirs: stats.dirCount, files: stats.fileCount })}
         </span>
 
-        <div className="h-3 w-px shrink-0 bg-[#21262d]" />
+        <div className="h-3 w-px shrink-0 bg-ct-border" />
 
         {selected.length > 0 ? (
-          <span className="shrink-0 px-1 tabular-nums text-[#58a6ff]">
+          <span className="shrink-0 px-1 tabular-nums text-ct-accent-fg">
             {t("explorer.status_selected", {
               count: selected.length,
               size: fmtSize(stats.selectedBytes),
@@ -158,8 +158,8 @@ export const ExplorerStatusBar: React.FC<ExplorerStatusBarProps> = ({
 
         {stats.singleSelected && (
           <>
-            <div className="h-3 w-px shrink-0 bg-[#21262d]" />
-            <span className="truncate px-1 text-[#c9d1d9]">
+            <div className="h-3 w-px shrink-0 bg-ct-border" />
+            <span className="truncate px-1 text-ct-fg-secondary">
               {stats.singleSelected.name}
               {stats.singleSelected.isReadonly ? ` · ${t("editor.lock_readonly")}` : ""}
             </span>

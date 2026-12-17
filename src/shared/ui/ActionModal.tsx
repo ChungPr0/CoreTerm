@@ -1,5 +1,6 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Check, Trash2, X } from "lucide-react";
+import { UI_Z_INDEX } from "@/shared/defaults";
 import { useI18n } from "@/shared/i18n";
 import { Button, type ButtonVariant } from "./Button";
 import { IconButton } from "./IconButton";
@@ -38,11 +39,11 @@ export interface ActionModalProps {
 }
 
 const TONE_CLASSES: Record<ActionModalTone, string> = {
-  primary: "bg-[#1f6feb]/20 text-[#58a6ff]",
-  danger: "bg-rose-500/15 text-rose-400",
-  warning: "bg-amber-500/15 text-amber-400",
-  success: "bg-emerald-500/15 text-emerald-400",
-  neutral: "bg-[#21262d] text-[#8b949e]",
+  primary: "bg-ct-accent-soft text-ct-accent-fg border border-ct-accent-border",
+  danger: "bg-ct-danger-soft text-ct-danger-fg border border-ct-danger-border",
+  warning: "bg-ct-warning-soft text-ct-warning-fg border border-ct-warning-border",
+  success: "bg-ct-success-soft text-ct-success-fg border border-ct-success-border",
+  neutral: "bg-ct-subtle text-ct-fg-muted border border-ct-border",
 };
 
 const SIZE_CLASSES: Record<ActionModalSize, string> = {
@@ -60,7 +61,7 @@ export const ActionModal: React.FC<ActionModalProps> = ({
   icon,
   iconTone = "primary",
   size = "md",
-  zIndexClass = "z-[75]",
+  zIndexClass = UI_Z_INDEX.modal,
   panelClassName = "",
   contentClassName = "",
   closeOnBackdrop = true,
@@ -80,9 +81,17 @@ export const ActionModal: React.FC<ActionModalProps> = ({
   formId,
 }) => {
   const { t } = useI18n();
+  const [confirmPending, setConfirmPending] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setConfirmPending(false);
+    }
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
+  const isBusy = busy || confirmPending;
   const hasForm = !!(onSubmit || onConfirm);
 
   const defaultIcon =
@@ -96,36 +105,44 @@ export const ActionModal: React.FC<ActionModalProps> = ({
 
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (busy || confirmDisabled) return;
+    if (isBusy || confirmDisabled) return;
     if (onSubmit) {
       onSubmit(e);
-    } else if (onConfirm) {
-      void onConfirm();
+      return;
+    }
+    if (onConfirm) {
+      const res = onConfirm();
+      if (res && typeof (res as PromiseLike<void>).then === "function") {
+        setConfirmPending(true);
+        Promise.resolve(res).finally(() => setConfirmPending(false));
+      }
     }
   };
 
   const headerContent = (
     <div
       data-tauri-drag-region="deep"
-      className="flex items-start justify-between gap-3 border-b border-[#21262d] px-4 py-3 shrink-0"
+      className="flex items-start justify-between gap-3 border-b border-ct-border-subtle px-4 py-3 shrink-0"
     >
       <div className="flex items-start gap-2.5 min-w-0">
         {icon && (
-          <div className={`mt-0.5 rounded p-1.5 shrink-0 ${TONE_CLASSES[iconTone]}`}>
+          <div className={`mt-0.5 rounded-ct-sm p-1.5 shrink-0 ${TONE_CLASSES[iconTone]}`}>
             {icon}
           </div>
         )}
         <div className="min-w-0">
-          <h3 className="text-sm font-semibold text-[#e6edf3] leading-snug">{title}</h3>
+          <h3 className="text-sm font-semibold text-ct-fg leading-snug">{title}</h3>
           {subtitle && (
-            <p className="mt-0.5 text-xs text-[#8b949e] leading-normal break-words">{subtitle}</p>
+            <p className="mt-0.5 text-xs text-ct-fg-muted leading-normal break-words">
+              {subtitle}
+            </p>
           )}
         </div>
       </div>
 
       {showCloseButton && (
         <IconButton
-          disabled={busy}
+          disabled={isBusy}
           onClick={onClose}
           title={t("common.close")}
           icon={<X className="h-4 w-4" />}
@@ -140,16 +157,16 @@ export const ActionModal: React.FC<ActionModalProps> = ({
   );
 
   const footerContent = footer ? (
-    <div className="flex items-center justify-end gap-2 border-t border-[#21262d] px-4 py-3 shrink-0">
+    <div className="flex items-center justify-end gap-2 border-t border-ct-border-subtle px-4 py-3 shrink-0">
       {footer}
     </div>
   ) : hasForm || confirmLabel ? (
-    <div className="flex items-center justify-end gap-2 border-t border-[#21262d] px-4 py-3 shrink-0">
+    <div className="flex items-center justify-end gap-2 border-t border-ct-border-subtle px-4 py-3 shrink-0">
       {cancelLabel !== null && (
         <Button
           variant="secondary"
           size="sm"
-          disabled={busy}
+          disabled={isBusy}
           autoFocus={cancelAutoFocus}
           onClick={onClose}
         >
@@ -160,8 +177,8 @@ export const ActionModal: React.FC<ActionModalProps> = ({
         type={hasForm ? "submit" : "button"}
         variant={confirmVariant}
         size="sm"
-        disabled={busy || confirmDisabled}
-        loading={busy}
+        disabled={isBusy || confirmDisabled}
+        loading={isBusy}
         autoFocus={confirmAutoFocus}
         leftIcon={resolvedConfirmIcon ?? undefined}
       >
@@ -182,14 +199,14 @@ export const ActionModal: React.FC<ActionModalProps> = ({
     <ModalShell
       isOpen={isOpen}
       onClose={onClose}
-      closeDisabled={busy}
+      closeDisabled={isBusy}
       closeOnBackdrop={closeOnBackdrop}
       closeOnEscape={closeOnEscape}
       positionClassName="fixed inset-0"
       zIndexClass={zIndexClass}
-      backdropClassName="bg-black/75"
+      backdropClassName="bg-ct-backdrop backdrop-blur-sm"
       containerClassName="select-none items-center justify-center p-4"
-      panelClassName={`w-full ${SIZE_CLASSES[size]} rounded-lg border border-[#30363d] bg-[#0d1117] text-[#c9d1d9] shadow-2xl overflow-hidden flex flex-col ${panelClassName}`}
+      panelClassName={`w-full ${SIZE_CLASSES[size]} rounded-ct-xl border border-ct-border bg-ct-surface text-ct-fg shadow-ct-modal overflow-hidden flex flex-col ${panelClassName}`}
     >
       {hasForm ? (
         <form

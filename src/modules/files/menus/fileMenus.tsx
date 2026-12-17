@@ -58,7 +58,7 @@ export function appendFileSurfaceFooterItems(
     entries.push({
       id: `${opts.idPrefix}-settings`,
       label: opts.t("ctx.settings"),
-      icon: <SettingsIcon className="h-3.5 w-3.5 text-slate-300" />,
+      icon: <SettingsIcon className="h-3.5 w-3.5 text-ct-fg-secondary" />,
       shortcut: getShortcutChord("openSettings", kb),
       onSelect: opts.onOpenSettings,
     });
@@ -99,9 +99,9 @@ export function buildColumnHeaderMenu({
     const isCurrent = sortKey === col.key;
     const icon = isCurrent ? (
       sortDir === "asc" ? (
-        <ArrowUp className="h-3.5 w-3.5 text-sky-400" />
+        <ArrowUp className="h-3.5 w-3.5 text-ct-accent-fg" />
       ) : (
-        <ArrowDown className="h-3.5 w-3.5 text-sky-400" />
+        <ArrowDown className="h-3.5 w-3.5 text-ct-accent-fg" />
       )
     ) : (
       <ArrowUpDown className="h-3.5 w-3.5" />

@@ -20,6 +20,7 @@ import {
   SSH_DEFAULT_USERNAME,
   STORAGE_KEY_FULLSCREEN_TABS_MIGRATION,
   STORAGE_KEY_SETTINGS,
+  DEFAULT_THEME_MODE,
   TERMINAL_FONT_PRESETS,
   TERM_FONT_FAMILY_DEFAULT,
   TERM_FONT_SIZE_DEFAULT,
@@ -31,6 +32,7 @@ import type {
   ShellProfile,
   StrictHostKeyChecking,
 } from "@/shared/types/ipc";
+import { parseThemeMode } from "@/shared/theme";
 import { sanitizeKeybindings } from "@/shared/utils/shortcuts";
 import type {
   AppSettingsValues,
@@ -62,6 +64,7 @@ export const DEFAULT_SETTINGS: AppSettingsValues = {
   launchMode: "default",
   centerOnLaunch: false,
 
+  themeMode: DEFAULT_THEME_MODE,
   alwaysOnTop: false,
   useActiveTabTitle: true,
   showAdminShield: true,
@@ -269,6 +272,7 @@ export function sanitizeSettings(raw: unknown): AppSettingsValues {
     launchMode: parseLaunchMode(parsed.launchMode),
     centerOnLaunch: parseBool(parsed.centerOnLaunch, false),
 
+    themeMode: parseThemeMode(parsed.themeMode),
     alwaysOnTop: parseBool(parsed.alwaysOnTop, false),
     useActiveTabTitle: parseBool(parsed.useActiveTabTitle, true),
     showAdminShield: parseBool(parsed.showAdminShield, true),

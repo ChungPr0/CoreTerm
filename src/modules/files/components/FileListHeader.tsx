@@ -16,7 +16,14 @@ import {
   Search,
 } from "lucide-react";
 import { useI18n } from "@/shared/i18n";
-import { IconButton, Input, PopoverMenu } from "@/shared/ui";
+import {
+  BreadcrumbItem,
+  Button,
+  IconButton,
+  Input,
+  MenuItemButton,
+  PopoverMenu,
+} from "@/shared/ui";
 import { getEditableInput } from "@/shared/utils/editableTarget";
 import { splitLocalCrumbs, splitRemoteCrumbs } from "@/shared/utils/path";
 import type { LocalDriveDto } from "../types";
@@ -93,8 +100,8 @@ export const FileListHeader: React.FC<FileListHeaderProps> = ({
 
   const badgeCls =
     kind === "remote"
-      ? "border-emerald-500/35 bg-emerald-500/15 text-emerald-300"
-      : "border-[#388bfd]/35 bg-[#1f6feb]/15 text-[#58a6ff]";
+      ? "border-ct-success-border bg-ct-success-soft text-ct-success-fg"
+      : "border-ct-accent-border bg-ct-accent-soft text-ct-accent-fg";
 
   const openPathEditor = () => {
     setPathDraft(cwd);
@@ -119,16 +126,18 @@ export const FileListHeader: React.FC<FileListHeaderProps> = ({
     onContextMenu(e);
   };
 
+  const driveLabel = activeDrive?.name ?? cwdWinDrive ?? drives?.[0]?.name ?? "";
+
   return (
     <>
       <div
         onContextMenu={handleBarContextMenu}
-        className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b border-[#21262d] bg-[#11161d] px-2.5 py-1.5"
+        className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b border-ct-border bg-ct-panel px-2.5 py-1.5"
       >
         <div className="flex min-w-0 flex-wrap items-center gap-1">
           {title && (
             <span
-              className={`inline-flex h-6 items-center rounded border px-2 text-[11px] font-medium whitespace-nowrap shrink-0 ${badgeCls}`}
+              className={`inline-flex h-6 items-center rounded-ct-sm border px-2 text-[11px] font-medium whitespace-nowrap shrink-0 ${badgeCls}`}
             >
               {title}
             </span>
@@ -136,47 +145,44 @@ export const FileListHeader: React.FC<FileListHeaderProps> = ({
 
           {drives && drives.length > 0 && (
             <div className="relative shrink-0">
-              <button
+              <Button
+                key={driveLabel}
                 ref={driveBtnRef}
-                type="button"
+                variant="outline"
+                size="xs"
                 tabIndex={-1}
                 onClick={() => {
                   onRefreshDrives?.();
                   setDriveMenuOpen((v) => !v);
                 }}
-                className="inline-flex h-6 items-center gap-1 rounded border border-[#30363d] bg-[#0d1117] px-2 text-[11px] text-[#c9d1d9] hover:border-[#388bfd] whitespace-nowrap"
+                leftIcon={<HardDrive className="h-3 w-3 text-ct-fg-muted" />}
+                rightIcon={<ChevronDown className="h-3 w-3 text-ct-fg-muted" />}
               >
-                <HardDrive className="h-3 w-3 text-[#8b949e]" />
-                <span>{activeDrive?.name ?? cwdWinDrive ?? drives[0].name}</span>
-                <ChevronDown className="h-3 w-3 text-[#8b949e]" />
-              </button>
+                {driveLabel}
+              </Button>
 
               <PopoverMenu
                 isOpen={driveMenuOpen}
                 onClose={() => setDriveMenuOpen(false)}
                 anchorRef={driveBtnRef}
-                className="absolute left-0 top-full z-40 mt-1 min-w-[140px] rounded-md border border-[#30363d] bg-[#161b22] py-1 shadow-xl"
+                className="absolute left-0 top-full z-40 mt-1 min-w-[140px] rounded-ct-md border border-ct-border bg-ct-elevated p-1 shadow-ct-popover"
               >
                 {drives.map((d) => {
                   const selected = activeDrive?.path === d.path;
                   return (
-                    <button
+                    <MenuItemButton
                       key={d.path}
-                      type="button"
-                      tabIndex={-1}
+                      compact
+                      active={selected}
                       onClick={() => {
                         setDriveMenuOpen(false);
                         onNavigate(d.path);
                       }}
-                      className={`flex w-full items-center justify-between gap-2 px-2.5 py-1 text-left text-[11px] ${
-                        selected
-                          ? "bg-[#1f6feb]/20 text-[#58a6ff]"
-                          : "text-[#c9d1d9] hover:bg-[#21262d]"
-                      }`}
+                      className="text-[11px]"
                     >
                       <span className="truncate font-mono">{d.name}</span>
                       {selected && <Check className="h-3 w-3 shrink-0" />}
-                    </button>
+                    </MenuItemButton>
                   );
                 })}
               </PopoverMenu>
@@ -216,10 +222,11 @@ export const FileListHeader: React.FC<FileListHeaderProps> = ({
             icon={<Home className="h-3.5 w-3.5" />}
           />
           <IconButton
+            loading={loading}
             onClick={onRefresh}
             title={t("files.refresh")}
             size="sm"
-            icon={<RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin text-[#58a6ff]" : ""}`} />}
+            icon={<RefreshCw className="h-3.5 w-3.5" />}
           />
           {onNewFile && (
             <IconButton
@@ -237,6 +244,7 @@ export const FileListHeader: React.FC<FileListHeaderProps> = ({
           />
           {onToggleHiddenFiles && (
             <IconButton
+              tone="accent"
               active={showHiddenFiles}
               onClick={onToggleHiddenFiles}
               title={
@@ -261,10 +269,14 @@ export const FileListHeader: React.FC<FileListHeaderProps> = ({
 
       <div
         onContextMenu={handleBarContextMenu}
-        className="flex h-[41px] shrink-0 min-w-0 items-center gap-2 border-b border-[#21262d] bg-[#0d1117] px-2.5"
+        className="flex h-[41px] shrink-0 min-w-0 items-center gap-2 border-b border-ct-border bg-ct-surface px-2.5"
       >
         {editingPath ? (
-          <form noValidate onSubmit={submitPathEditor} className="flex h-7 min-w-0 flex-1 items-center">
+          <form
+            noValidate
+            onSubmit={submitPathEditor}
+            className="flex h-7 min-w-0 flex-1 items-center"
+          >
             <Input
               ref={pathInputRef}
               value={pathDraft}
@@ -286,19 +298,19 @@ export const FileListHeader: React.FC<FileListHeaderProps> = ({
               if (e.target === e.currentTarget) openPathEditor();
             }}
             onDoubleClick={openPathEditor}
-            className="no-scrollbar flex h-7 min-w-0 flex-1 cursor-text items-center gap-0.5 overflow-x-auto rounded border border-[#21262d] bg-[#161b22] px-2 font-mono text-xs text-[#c9d1d9]"
+            className="no-scrollbar flex h-7 min-w-0 flex-1 cursor-text items-center gap-0.5 overflow-x-auto rounded-ct-sm border border-ct-border bg-ct-input px-2 font-mono text-xs text-ct-fg-secondary"
           >
             {crumbs.map((c, idx) => (
               <React.Fragment key={c.path}>
-                {idx > 0 && <ChevronRight className="h-3 w-3 shrink-0 text-[#484f58]" />}
-                <button
-                  type="button"
-                  tabIndex={-1}
+                {idx > 0 && (
+                  <ChevronRight className="h-3 w-3 shrink-0 text-ct-fg-subtle" />
+                )}
+                <BreadcrumbItem
+                  active={idx === crumbs.length - 1}
                   onClick={() => onNavigate(c.path)}
-                  className="inline-flex h-5 shrink-0 items-center rounded px-1 hover:bg-[#21262d] hover:text-white"
                 >
                   {c.label}
-                </button>
+                </BreadcrumbItem>
               </React.Fragment>
             ))}
           </div>
@@ -317,7 +329,7 @@ export const FileListHeader: React.FC<FileListHeaderProps> = ({
               }
             }}
             placeholder={t("files.filter_placeholder")}
-            leftIcon={<Search className="h-3 w-3 text-[#6e7681]" />}
+            leftIcon={<Search className="h-3 w-3 text-ct-fg-subtle" />}
             inputSize="sm"
           />
         </div>

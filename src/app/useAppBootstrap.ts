@@ -6,6 +6,7 @@ import {
   EVENT_WINDOW_CLOSE_REQUESTED,
 } from "@/shared/api/ipcEvents";
 import { invoke, listenEvent } from "@/shared/api/tauriClient";
+import { resolveTheme } from "@/shared/theme";
 import { useSettingsStore } from "@/modules/settings";
 import { loadSettings } from "@/modules/settings/settingsStorage";
 import {
@@ -89,6 +90,7 @@ export function useAppBootstrap({
           launchMode: curSettings.launchMode,
           centerOnLaunch: curSettings.centerOnLaunch,
           alwaysOnTop: curSettings.alwaysOnTop,
+          isDark: resolveTheme(curSettings.themeMode) === "dark",
         });
         if (curSettings.defaultImeMode === "alphanumeric") {
           windowApi.windowApplyImeMode("alphanumeric").catch(() => {});

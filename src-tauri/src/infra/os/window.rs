@@ -26,12 +26,89 @@ pub fn is_window_close_allowed() -> bool {
     ALLOW_WINDOW_CLOSE.load(Ordering::SeqCst)
 }
 
+pub(crate) fn parse_apps_use_light_theme(dword: Option<u32>) -> bool {
+    match dword {
+        Some(val) => val == 0,
+        None => true,
+    }
+}
+
+pub fn is_system_dark_mode() -> bool {
+    #[cfg(target_os = "windows")]
+    {
+        use windows_sys::Win32::Foundation::ERROR_SUCCESS;
+        use windows_sys::Win32::System::Registry::{
+            RegCloseKey, RegOpenKeyExW, RegQueryValueExW, HKEY, HKEY_CURRENT_USER, KEY_READ,
+            REG_DWORD,
+        };
+
+        let key_path: Vec<u16> = "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize\0"
+            .encode_utf16()
+            .collect();
+        let value_name: Vec<u16> = "AppsUseLightTheme\0".encode_utf16().collect();
+        let mut hkey: HKEY = std::ptr::null_mut();
+        let open_status = unsafe {
+            RegOpenKeyExW(
+                HKEY_CURRENT_USER,
+                key_path.as_ptr(),
+                0,
+                KEY_READ,
+                &mut hkey,
+            )
+        };
+        if open_status != ERROR_SUCCESS || hkey.is_null() {
+            return parse_apps_use_light_theme(None);
+        }
+
+        let mut data: u32 = 0;
+        let mut data_len = std::mem::size_of::<u32>() as u32;
+        let mut reg_type: u32 = 0;
+        let query_status = unsafe {
+            RegQueryValueExW(
+                hkey,
+                value_name.as_ptr(),
+                std::ptr::null_mut(),
+                &mut reg_type,
+                (&mut data as *mut u32).cast::<u8>(),
+                &mut data_len,
+            )
+        };
+        unsafe {
+            RegCloseKey(hkey);
+        }
+
+        if query_status == ERROR_SUCCESS && reg_type == REG_DWORD {
+            parse_apps_use_light_theme(Some(data))
+        } else {
+            parse_apps_use_light_theme(None)
+        }
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        true
+    }
+}
+
 pub fn configure_main_window(window: &tauri::WebviewWindow) {
-    let _ = window.set_background_color(Some(tauri::window::Color(9, 13, 22, 255)));
+    apply_window_theme(window, is_system_dark_mode());
+}
+
+pub fn apply_window_theme(window: &tauri::WebviewWindow, is_dark: bool) {
+    // Never call `window.set_theme(Some(...))`: in tauri-runtime-wry on Windows,
+    // `set_theme` mutates WebView2's `PreferredColorScheme`, which overrides CSS
+    // `(prefers-color-scheme)` and breaks `themeMode: "system"`.
+    let bg_color = if is_dark {
+        tauri::window::Color(9, 13, 22, 255)
+    } else {
+        tauri::window::Color(248, 250, 252, 255)
+    };
+    let _ = window.set_background_color(Some(bg_color));
 
     #[cfg(target_os = "windows")]
     if let Ok(hwnd) = window.hwnd() {
         use std::ffi::c_void;
+        use std::sync::OnceLock;
         use windows_sys::Win32::Foundation::HWND;
         use windows_sys::Win32::Graphics::Dwm::{
             DwmSetWindowAttribute, DWMWA_BORDER_COLOR, DWMWA_USE_IMMERSIVE_DARK_MODE,
@@ -41,18 +118,35 @@ pub fn configure_main_window(window: &tauri::WebviewWindow) {
             SetClassLongPtrW, GCLP_HBRBACKGROUND,
         };
 
+        // COLORREF uses 0x00BBGGRR:
+        // Dark:  bg #090d16 -> 0x00160D09, border #1e293b -> 0x003B291E
+        // Light: bg #f8fafc -> 0x00FCFAF8, border #cbd5e1 -> 0x00E1D5CB
+        const DARK_BG_COLORREF: u32 = 0x0016_0D09;
+        const LIGHT_BG_COLORREF: u32 = 0x00FC_FAF8;
+        const DARK_BORDER_COLORREF: u32 = 0x003B_291E;
+        const LIGHT_BORDER_COLORREF: u32 = 0x00E1_D5CB;
+
+        static DARK_BRUSH: OnceLock<isize> = OnceLock::new();
+        static LIGHT_BRUSH: OnceLock<isize> = OnceLock::new();
+
         let raw_hwnd = hwnd.0 as HWND;
-        // COLORREF uses 0x00BBGGRR: #090d16 -> 0x00160D09, #1e293b -> 0x003B291E.
-        const APP_BG_COLORREF: u32 = 0x0016_0D09;
-        const BORDER_COLORREF: u32 = 0x003B_291E;
+        let bg_brush = if is_dark {
+            *DARK_BRUSH.get_or_init(|| unsafe { CreateSolidBrush(DARK_BG_COLORREF) as isize })
+        } else {
+            *LIGHT_BRUSH.get_or_init(|| unsafe { CreateSolidBrush(LIGHT_BG_COLORREF) as isize })
+        };
+        let border_colorref = if is_dark {
+            DARK_BORDER_COLORREF
+        } else {
+            LIGHT_BORDER_COLORREF
+        };
 
         unsafe {
-            let bg_brush = CreateSolidBrush(APP_BG_COLORREF);
-            if !bg_brush.is_null() {
-                SetClassLongPtrW(raw_hwnd, GCLP_HBRBACKGROUND, bg_brush as isize);
+            if bg_brush != 0 {
+                SetClassLongPtrW(raw_hwnd, GCLP_HBRBACKGROUND, bg_brush);
             }
 
-            let dark_mode: i32 = 1;
+            let dark_mode: i32 = i32::from(is_dark);
             let _ = DwmSetWindowAttribute(
                 raw_hwnd,
                 DWMWA_USE_IMMERSIVE_DARK_MODE as u32,
@@ -63,7 +157,7 @@ pub fn configure_main_window(window: &tauri::WebviewWindow) {
             let hr = DwmSetWindowAttribute(
                 raw_hwnd,
                 DWMWA_BORDER_COLOR as u32,
-                (&BORDER_COLORREF as *const u32).cast::<c_void>(),
+                (&border_colorref as *const u32).cast::<c_void>(),
                 std::mem::size_of::<u32>() as u32,
             );
             HAS_NATIVE_WINDOW_BORDER.store(hr == 0, Ordering::Relaxed);
@@ -466,7 +560,15 @@ pub fn open_external_url(raw_url: &str) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::validate_http_url;
+    use super::{parse_apps_use_light_theme, validate_http_url};
+
+    #[test]
+    fn maps_windows_apps_use_light_theme_dword_to_dark_mode_flag() {
+        assert!(parse_apps_use_light_theme(Some(0)));
+        assert!(!parse_apps_use_light_theme(Some(1)));
+        assert!(!parse_apps_use_light_theme(Some(2)));
+        assert!(parse_apps_use_light_theme(None));
+    }
 
     #[test]
     fn validates_strict_http_and_https_urls() {

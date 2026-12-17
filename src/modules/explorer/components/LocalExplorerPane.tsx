@@ -317,7 +317,7 @@ export const LocalExplorerPane: React.FC<LocalExplorerPaneProps> = ({
   return (
     <div
       onContextMenu={openChromeMenu}
-      className="relative flex h-full min-h-0 flex-1 select-none flex-col bg-ct-panel text-[#c9d1d9]"
+      className="relative flex h-full min-h-0 flex-1 select-none flex-col bg-ct-panel text-ct-fg"
     >
       <ExplorerToolbar
         mode={mode}

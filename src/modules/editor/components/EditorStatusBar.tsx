@@ -1,11 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Check } from "lucide-react";
+import { UI_Z_INDEX } from "@/shared/defaults";
 import { useI18n } from "@/shared/i18n";
-import { Button, PopoverMenu } from "@/shared/ui";
+import { Button, MenuItemButton, PopoverMenu } from "@/shared/ui";
 import type { EditorCursorPos, EditorLineEnding } from "../types";
 import { getEditorLanguageById } from "../utils/editorLanguage";
 
-const EOL_OPTIONS: Array<{ value: EditorLineEnding; labelKey: "editor.eol_lf" | "editor.eol_crlf" }> = [
+const EOL_OPTIONS: Array<{
+  value: EditorLineEnding;
+  labelKey: "editor.eol_lf" | "editor.eol_crlf";
+}> = [
   { value: "LF", labelKey: "editor.eol_lf" },
   { value: "CRLF", labelKey: "editor.eol_crlf" },
 ];
@@ -47,14 +51,14 @@ export const EditorStatusBar: React.FC<EditorStatusBarProps> = ({
   return (
     <div
       onContextMenu={onContextMenu}
-      className="flex h-7 shrink-0 items-center justify-between gap-2 border-t border-[#21262d] bg-[#161b22] px-3 text-[11px] text-[#8b949e] select-none overflow-hidden"
+      className="flex h-7 shrink-0 items-center justify-between gap-2 border-t border-ct-border bg-ct-panel px-3 text-[11px] text-ct-fg-muted select-none overflow-hidden"
     >
       <div className="flex min-w-0 items-center gap-1.5">
         <span className="w-[126px] shrink-0 px-1 text-left tabular-nums truncate">
           {t("editor.cursor_pos", { line: cursorPos.line, col: cursorPos.col })}
         </span>
 
-        <div className="h-3 w-px shrink-0 bg-[#21262d]" />
+        <div className="h-3 w-px shrink-0 bg-ct-border" />
 
         <span className="w-[152px] shrink-0 px-1 text-left tabular-nums truncate">
           {cursorPos.selLen > 0
@@ -65,12 +69,12 @@ export const EditorStatusBar: React.FC<EditorStatusBarProps> = ({
             : t("editor.chars_count", { count: totalChars })}
         </span>
 
-        <div className="h-3 w-px shrink-0 bg-[#21262d]" />
+        <div className="h-3 w-px shrink-0 bg-ct-border" />
 
         <span
           data-tooltip={activeLang.label}
           data-tooltip-placement="top"
-          className="w-[132px] shrink-0 px-1 text-left truncate cursor-default text-[#8b949e]"
+          className="w-[132px] shrink-0 px-1 text-left truncate cursor-default text-ct-fg-muted"
         >
           {activeLang.label}
         </span>
@@ -79,13 +83,13 @@ export const EditorStatusBar: React.FC<EditorStatusBarProps> = ({
       <div className="flex shrink-0 items-center gap-1.5">
         <span className="w-[48px] shrink-0 text-center tabular-nums">{zoomPercent}%</span>
 
-        <div className="h-3 w-px shrink-0 bg-[#21262d]" />
+        <div className="h-3 w-px shrink-0 bg-ct-border" />
 
         {effectiveReadonly ? (
           <span
             data-tooltip={t("editor.lock_readonly_file")}
             data-tooltip-placement="top"
-            className="w-[116px] shrink-0 px-1 text-center truncate cursor-default text-slate-400"
+            className="w-[116px] shrink-0 px-1 text-center truncate cursor-default text-ct-fg-muted"
           >
             {eol === "CRLF" ? t("editor.eol_crlf") : t("editor.eol_lf")}
           </span>
@@ -101,7 +105,7 @@ export const EditorStatusBar: React.FC<EditorStatusBarProps> = ({
               aria-expanded={eolMenuOpen}
               onClick={() => setEolMenuOpen((prev) => !prev)}
               title={t("editor.toggle_eol")}
-              className="h-5 w-[116px] shrink-0 justify-center px-1.5 font-normal text-slate-400 hover:text-slate-100"
+              className="h-5 w-[116px] shrink-0 justify-center px-1.5 font-normal"
             >
               {eol === "CRLF" ? t("editor.eol_crlf") : t("editor.eol_lf")}
             </Button>
@@ -110,35 +114,31 @@ export const EditorStatusBar: React.FC<EditorStatusBarProps> = ({
               isOpen={eolMenuOpen}
               onClose={() => setEolMenuOpen(false)}
               anchorRef={eolBtnRef}
-              className="z-50 min-w-[144px] rounded-lg border border-[#30363d] bg-[#161b22] py-1 shadow-xl"
+              className={`${UI_Z_INDEX.popover} min-w-[144px] rounded-ct-md border border-ct-border bg-ct-elevated p-1 shadow-ct-popover`}
             >
               {EOL_OPTIONS.map((opt) => {
                 const selected = opt.value === eol;
                 return (
-                  <button
+                  <MenuItemButton
                     key={opt.value}
-                    type="button"
-                    tabIndex={-1}
+                    compact
+                    active={selected}
                     onClick={() => {
                       setEolMenuOpen(false);
                       onSelectEol(opt.value);
                     }}
-                    className={`flex w-full items-center justify-between gap-2 px-2.5 py-1 text-left text-[11px] ${
-                      selected
-                        ? "bg-[#1f6feb]/20 text-[#58a6ff]"
-                        : "text-[#c9d1d9] hover:bg-[#21262d]"
-                    }`}
+                    className="text-[11px]"
                   >
                     <span>{t(opt.labelKey)}</span>
                     {selected && <Check className="h-3 w-3 shrink-0" />}
-                  </button>
+                  </MenuItemButton>
                 );
               })}
             </PopoverMenu>
           </div>
         )}
 
-        <div className="h-3 w-px shrink-0 bg-slate-800" />
+        <div className="h-3 w-px shrink-0 bg-ct-border" />
 
         <span className="w-[48px] shrink-0 text-center">UTF-8</span>
       </div>

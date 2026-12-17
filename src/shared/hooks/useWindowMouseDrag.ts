@@ -21,7 +21,13 @@ export function useWindowMouseDrag() {
     cleanupRef.current?.();
 
     const { cursor, lockUserSelect = false, onMove, onEnd } = opts;
-    document.body.style.cursor = cursor;
+    const themedCursor =
+      cursor === "col-resize"
+        ? "var(--ct-cursor-col-resize)"
+        : cursor === "row-resize"
+          ? "var(--ct-cursor-row-resize)"
+          : cursor;
+    document.body.style.cursor = themedCursor;
     if (lockUserSelect) document.body.style.userSelect = "none";
 
     const stop = () => {

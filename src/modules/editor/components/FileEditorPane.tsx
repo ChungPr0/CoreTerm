@@ -571,10 +571,10 @@ export const FileEditorPane: React.FC<FileEditorPaneProps> = ({
   return (
     <div
       onContextMenu={handleContextMenu}
-      className="relative flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden bg-ct-editor text-slate-200"
+      className="relative flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden bg-ct-editor text-ct-fg"
     >
       {session.isRemoteConnecting && (
-        <div className="pointer-events-none absolute top-0 left-0 right-0 z-30 h-[2px] overflow-hidden bg-sky-950/30">
+        <div className="pointer-events-none absolute top-0 left-0 right-0 z-30 h-[2px] overflow-hidden bg-ct-accent-soft">
           <div className="h-full w-1/3 bg-gradient-to-r from-transparent via-ct-accent to-transparent animate-shimmer" />
         </div>
       )}
@@ -648,8 +648,8 @@ export const FileEditorPane: React.FC<FileEditorPaneProps> = ({
         />
 
         {session.loading && (
-          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-ct-editor text-xs text-slate-400 select-none">
-            <RefreshCw className="h-4 w-4 animate-spin text-slate-400" />
+          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-ct-editor text-xs text-ct-fg-muted select-none">
+            <RefreshCw className="h-4 w-4 animate-spin text-ct-fg-muted" />
             <span>{t("editor.loading")}</span>
           </div>
         )}
@@ -771,13 +771,13 @@ export const FileEditorPane: React.FC<FileEditorPaneProps> = ({
         }}
       >
         <div className="space-y-2 text-xs leading-relaxed">
-          <p className="text-slate-300">
+          <p className="text-ct-fg-secondary">
             {session.pendingSudoAction?.kind === "unlock"
               ? t("editor.sudo_unlock_desc")
               : t("editor.sudo_save_desc")}
           </p>
           <div
-            className="truncate rounded border border-[#21262d] bg-[#161b22] px-2.5 py-1.5 font-mono text-[11px] text-amber-300"
+            className="truncate rounded-ct-sm border border-ct-border bg-ct-subtle px-2.5 py-1.5 font-mono text-[11px] text-ct-warning-fg"
             data-tooltip={file.path}
           >
             {sanitizeTooltipText(file.path)}

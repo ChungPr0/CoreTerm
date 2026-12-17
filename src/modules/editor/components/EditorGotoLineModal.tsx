@@ -74,7 +74,7 @@ export const EditorGotoLineModal: React.FC<EditorGotoLineModalProps> = ({
         value={value}
         onChange={(e) => setValue(e.target.value)}
         placeholder={t("editor.goto_line_placeholder")}
-        leftIcon={<Hash className="h-3.5 w-3.5 text-slate-500" />}
+        leftIcon={<Hash className="h-3.5 w-3.5 text-ct-fg-subtle" />}
         inputClassName="font-mono"
       />
     </ActionModal>

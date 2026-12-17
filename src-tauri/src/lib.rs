@@ -47,8 +47,8 @@ use crate::ipc::commands::{
     window_close, window_get_position, window_get_size, window_is_fullscreen, window_is_maximized,
     window_minimize, window_open_url, window_present, window_restore_focus,
     window_set_always_on_top, window_set_launch_size, window_set_position, window_set_size,
-    window_set_title, window_sys_command, window_toggle_fullscreen, window_toggle_maximize,
-    AppState,
+    window_set_theme, window_set_title, window_sys_command, window_toggle_fullscreen,
+    window_toggle_maximize, AppState,
 };
 use crate::ipc::events::{
     EVENT_OPEN_DIRECTORY, EVENT_OPEN_FILE, EVENT_OPEN_NEW_TAB, EVENT_WINDOW_CLOSE_REQUESTED,
@@ -307,6 +307,7 @@ pub fn run() {
             window_present,
             window_restore_focus,
             window_set_always_on_top,
+            window_set_theme,
             window_toggle_fullscreen,
             window_is_fullscreen,
             window_set_title,

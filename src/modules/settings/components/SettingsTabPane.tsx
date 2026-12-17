@@ -28,6 +28,7 @@ import {
   ConfirmDeleteModal,
   IconButton,
   Input,
+  MenuItemButton,
 } from "@/shared/ui";
 import { getShortcutChord, SHORTCUT_DEFINITIONS } from "@/shared/utils/shortcuts";
 import {
@@ -215,6 +216,12 @@ export const SettingsTabPane: React.FC<SettingsTabPaneProps> = ({
         q,
         t("settings.cat_appearance"),
         t("settings.cat_appearance_desc"),
+        t("settings.group_appearance"),
+        t("settings.theme_mode"),
+        t("settings.theme_mode_desc"),
+        t("settings.theme_system"),
+        t("settings.theme_light"),
+        t("settings.theme_dark"),
         t("settings.group_window"),
         t("settings.group_tabs"),
         t("settings.use_active_tab_title"),
@@ -234,7 +241,7 @@ export const SettingsTabPane: React.FC<SettingsTabPaneProps> = ({
         t("settings.tab_width_compact"),
         t("settings.show_tabs_fullscreen"),
         t("settings.show_tabs_fullscreen_desc"),
-        "appearance window title always on top pin admin shield tab width compact fullscreen"
+        "appearance theme dark light system mode window title always on top pin admin shield tab width compact fullscreen"
       )
     ) {
       matched.add("appearance");
@@ -418,10 +425,10 @@ export const SettingsTabPane: React.FC<SettingsTabPaneProps> = ({
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-1 overflow-hidden bg-[#0c0f14] text-xs text-slate-200 select-none">
+    <div className="flex h-full min-h-0 flex-1 overflow-hidden bg-ct-app text-xs text-ct-fg select-none">
       {/* Category Sidebar with Integrated Search */}
-      <aside className="w-52 sm:w-56 shrink-0 border-r border-[#21262d] bg-[#0d1117] flex flex-col min-h-0">
-        <div className="p-2.5 border-b border-[#21262d]/80 shrink-0">
+      <aside className="w-52 sm:w-56 shrink-0 border-r border-ct-border bg-ct-panel flex flex-col min-h-0">
+        <div className="p-2.5 border-b border-ct-border-subtle shrink-0">
           <Input
             ref={searchInputRef}
             type="text"
@@ -436,7 +443,7 @@ export const SettingsTabPane: React.FC<SettingsTabPaneProps> = ({
               }
             }}
             placeholder={t("settings.search_placeholder")}
-            leftIcon={<Search className="w-3.5 h-3.5 text-slate-500" />}
+            leftIcon={<Search className="w-3.5 h-3.5 text-ct-fg-subtle" />}
             rightIcon={
               searchQuery ? (
                 <IconButton
@@ -458,7 +465,7 @@ export const SettingsTabPane: React.FC<SettingsTabPaneProps> = ({
             const groupCats = CATEGORIES.filter((c) => c.group === groupKey);
             return (
               <div key={groupKey} className="space-y-1">
-                <div className="px-3 pb-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                <div className="px-3 pb-0.5 text-[10px] font-semibold uppercase tracking-wider text-ct-fg-subtle">
                   {t(groupKey === "app" ? "settings.nav_group_app" : "settings.nav_group_tools")}
                 </div>
                 {groupCats.map((cat) => {
@@ -470,9 +477,9 @@ export const SettingsTabPane: React.FC<SettingsTabPaneProps> = ({
                     : (CATEGORIES.find((c) => matchingCategoryIds.has(c.id))?.id ??
                       CATEGORIES[0].id);
                   return (
-                    <button
+                    <MenuItemButton
                       key={cat.id}
-                      type="button"
+                      active={isSelected}
                       data-settings-cat={cat.id}
                       tabIndex={cat.id === focusStopCatId ? 0 : -1}
                       onClick={() => selectCategory(cat.id)}
@@ -494,24 +501,24 @@ export const SettingsTabPane: React.FC<SettingsTabPaneProps> = ({
                           )
                           ?.focus();
                       }}
-                      className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-left text-xs font-medium border transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/50 ${
+                      className={`px-3 py-2 rounded-ct-lg font-medium border ${
                         isSelected
-                          ? "bg-sky-500/15 text-sky-300 border-sky-500/30"
+                          ? "border-ct-accent-border"
                           : isMatchedInSearch
-                            ? "bg-slate-900/80 text-slate-200 border-slate-800 hover:bg-slate-800/80"
-                            : "bg-transparent text-slate-400 border-transparent hover:bg-slate-900/70 hover:text-slate-200"
+                            ? "bg-ct-surface text-ct-fg border-ct-border"
+                            : "border-transparent"
                       }`}
                     >
                       <span className="flex items-center gap-2.5 min-w-0">
-                        <span className={isSelected ? "text-sky-400" : "text-slate-400"}>
+                        <span className={isSelected ? "text-ct-accent-fg" : "text-ct-fg-muted"}>
                           {cat.icon}
                         </span>
                         <span className="truncate">{t(cat.labelKey)}</span>
                       </span>
                       {isMatchedInSearch && (
-                        <span className="h-1.5 w-1.5 rounded-full bg-sky-400 shrink-0" />
+                        <span className="h-1.5 w-1.5 rounded-full bg-ct-accent shrink-0" />
                       )}
-                    </button>
+                    </MenuItemButton>
                   );
                 })}
               </div>
@@ -528,8 +535,8 @@ export const SettingsTabPane: React.FC<SettingsTabPaneProps> = ({
         <div className="mx-auto max-w-3xl space-y-8 pb-6">
             {isSearching && matchingCategoryIds.size === 0 ? (
               <div className="py-16 flex flex-col items-center justify-center gap-3 text-center">
-                <Search className="w-7 h-7 text-slate-600" />
-                <p className="text-slate-400">{t("settings.search_empty")}</p>
+                <Search className="w-7 h-7 text-ct-fg-subtle" />
+                <p className="text-ct-fg-muted">{t("settings.search_empty")}</p>
                 <Button
                   variant="secondary"
                   size="sm"
@@ -733,7 +740,7 @@ export const SettingsTabPane: React.FC<SettingsTabPaneProps> = ({
         confirmIcon={<RotateCcw className="h-3.5 w-3.5" />}
         onConfirm={handleConfirmReset}
       >
-        <p className="text-xs text-slate-300 leading-relaxed">
+        <p className="text-xs text-ct-fg-secondary leading-relaxed">
           {resetPrompt?.scope === "all"
             ? t("settings.reset_all_confirm_desc")
             : t("settings.reset_section_confirm_desc")}

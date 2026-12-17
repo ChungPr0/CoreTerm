@@ -1,3 +1,4 @@
+import type { ThemeMode } from "@/shared/theme";
 import type {
   SettingsCategoryId,
   SftpConflictPolicy,
@@ -6,7 +7,7 @@ import type {
 } from "@/shared/types/ipc";
 import type { KeybindingOverrides } from "@/shared/utils/shortcuts";
 
-export type { KeybindingOverrides, SettingsCategoryId };
+export type { KeybindingOverrides, SettingsCategoryId, ThemeMode };
 
 export type CloseLastTabBehavior = "exit" | "new_local";
 export type UpdateMode = "auto" | "notify" | "off";
@@ -36,6 +37,7 @@ export interface AppSettingsValues {
   centerOnLaunch: boolean;
 
   // Appearance
+  themeMode: ThemeMode;
   alwaysOnTop: boolean;
   useActiveTabTitle: boolean;
   showAdminShield: boolean;

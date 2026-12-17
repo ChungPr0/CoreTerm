@@ -252,7 +252,7 @@ export const SftpBrowserPanels: React.FC<SftpBrowserPanelsProps> = ({
                   tabIndex={-1}
                   disabled={local.selected.length === 0 || !connected}
                   onClick={() => onRequestUpload(local.selected)}
-                  className="border-sky-500/50 bg-sky-500/20 text-sky-300 hover:bg-sky-500/30"
+                  className="border-ct-accent-border bg-ct-accent-soft text-ct-accent-fg hover:bg-ct-accent-soft-hover"
                   leftIcon={<Upload className="h-3 w-3" />}
                 >
                   {t("sftp.upload_selected")}
@@ -278,9 +278,9 @@ export const SftpBrowserPanels: React.FC<SftpBrowserPanelsProps> = ({
                 })
               );
             }}
-            className="group flex w-1.5 shrink-0 cursor-col-resize items-center justify-center border-x border-[#30363d]/70 bg-[#161b22] transition-colors hover:border-[#58a6ff] hover:bg-[#1f6feb]/30"
+            className="group flex w-1.5 shrink-0 cursor-col-resize items-center justify-center border-x border-ct-border bg-ct-panel transition-colors hover:border-ct-accent hover:bg-ct-accent-soft"
           >
-            <div className="h-8 w-0.5 rounded-full bg-[#484f58] transition-colors group-hover:bg-[#58a6ff]" />
+            <div className="h-8 w-0.5 rounded-full bg-ct-border-strong transition-colors group-hover:bg-ct-accent" />
           </div>
         </>
       )}
@@ -307,7 +307,7 @@ export const SftpBrowserPanels: React.FC<SftpBrowserPanelsProps> = ({
                 tabIndex={-1}
                 disabled={remote.selected.length === 0 || !connected}
                 onClick={() => onRequestDownload(remote.selected)}
-                className="border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25"
+                className="border-ct-success-border bg-ct-success-soft text-ct-success-fg hover:bg-ct-success-soft-hover"
                 leftIcon={<Download className="h-3 w-3" />}
               >
                 {t("sftp.download_selected")}

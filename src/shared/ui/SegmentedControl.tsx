@@ -29,16 +29,18 @@ export function SegmentedControl<T extends string = string>({
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const containerSizeClasses = {
-    sm: "p-0.5 gap-1 rounded-lg text-xs",
-    md: "p-1 gap-1 rounded-lg text-xs",
+    sm: "p-0.5 gap-1 rounded-ct-md text-xs",
+    md: "p-1 gap-1 rounded-ct-md text-xs",
   }[size];
 
   const itemSizeClasses = {
-    sm: "py-1 px-2.5 rounded-md gap-1",
-    md: "py-1.5 px-3 rounded-md gap-1.5",
+    sm: "py-1 px-2.5 rounded-ct-sm gap-1",
+    md: "py-1.5 px-3 rounded-ct-sm gap-1.5",
   }[size];
 
-  const activeIdx = options.findIndex((opt) => opt.value === value && !(disabled || opt.disabled));
+  const activeIdx = options.findIndex(
+    (opt) => opt.value === value && !(disabled || opt.disabled)
+  );
   const fallbackIdx =
     activeIdx >= 0
       ? activeIdx
@@ -61,7 +63,7 @@ export function SegmentedControl<T extends string = string>({
     <div
       role="radiogroup"
       aria-label={ariaLabel}
-      className={`flex items-center w-full bg-slate-900/60 rounded-lg border border-slate-800 ${containerSizeClasses} ${className}`}
+      className={`flex items-center w-full bg-ct-subtle rounded-ct-md border border-ct-border ${containerSizeClasses} ${className}`}
     >
       {options.map((opt, idx) => {
         const isSelected = opt.value === value;
@@ -89,10 +91,10 @@ export function SegmentedControl<T extends string = string>({
                 moveSelection(idx, -1);
               }
             }}
-            className={`flex-1 inline-flex items-center justify-center font-medium transition-all duration-150 select-none cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/50 disabled:opacity-40 disabled:cursor-not-allowed ${itemSizeClasses} ${
+            className={`flex-1 inline-flex items-center justify-center font-medium transition-all duration-150 select-none cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-ct-ring disabled:opacity-40 disabled:cursor-not-allowed ${itemSizeClasses} ${
               isSelected
-                ? "bg-sky-500 text-slate-950 font-medium shadow-sm"
-                : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/40"
+                ? "bg-ct-accent text-ct-accent-on font-medium shadow-ct-sm"
+                : "text-ct-fg-muted hover:text-ct-fg hover:bg-ct-hover"
             }`}
           >
             {opt.icon && <span className="shrink-0 flex items-center">{opt.icon}</span>}

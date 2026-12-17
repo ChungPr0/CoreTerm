@@ -58,32 +58,34 @@ export const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
       confirmAutoFocus
       onConfirm={onConfirm}
     >
-      <div className="rounded border border-[#21262d] bg-[#161b22] px-3.5 py-3 space-y-1">
-        <div className="font-semibold text-[#e6edf3] break-words">{itemName}</div>
+      <div className="rounded-ct-md border border-ct-border bg-ct-subtle px-3.5 py-3 space-y-1">
+        <div className="font-semibold text-ct-fg break-words">{itemName}</div>
         {itemDetail && (
-          <div className="text-[11px] text-[#8b949e] font-mono break-all">{itemDetail}</div>
+          <div className="text-[11px] text-ct-fg-muted font-mono break-all">
+            {itemDetail}
+          </div>
         )}
       </div>
 
       {checkboxLabel && (
         <label
-          className={`flex items-center justify-between gap-2 p-2.5 rounded border text-xs select-none transition-colors ${
+          className={`flex items-center justify-between gap-2 p-2.5 rounded-ct-md border text-xs select-none transition-colors ${
             checkboxDisabled
-              ? "bg-[#161b22]/50 border-[#21262d] text-[#484f58] cursor-not-allowed"
+              ? "bg-ct-subtle/60 border-ct-border-subtle text-ct-fg-disabled cursor-not-allowed"
               : checkboxChecked
-              ? "bg-rose-950/30 border-rose-500/40 text-rose-200 cursor-pointer"
-              : "bg-[#161b22] border-[#21262d] text-[#c9d1d9] hover:border-[#30363d] cursor-pointer"
+                ? "bg-ct-danger-soft border-ct-danger-border text-ct-danger-fg cursor-pointer"
+                : "bg-ct-subtle border-ct-border text-ct-fg-secondary hover:border-ct-border-strong cursor-pointer"
           }`}
         >
           <Checkbox
-            tone="rose"
+            tone="danger"
             disabled={checkboxDisabled || isDeleting}
             checked={checkboxChecked}
             onCheckedChange={onCheckboxChange}
             label={checkboxLabel}
           />
           {checkboxDisabled && checkboxDisabledHint && (
-            <span className="text-[10px] text-amber-300/90 font-mono">
+            <span className="text-[10px] text-ct-warning-fg font-mono">
               {checkboxDisabledHint}
             </span>
           )}
@@ -92,17 +94,13 @@ export const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
 
       {note && (
         <div
-          className={`p-2.5 rounded border flex items-start gap-2 text-[11px] ${
+          className={`p-2.5 rounded-ct-md border flex items-start gap-2 text-[11px] ${
             noteTone === "danger"
-              ? "bg-rose-950/40 border-rose-800/60 text-rose-200"
-              : "bg-amber-950/30 border-amber-800/40 text-amber-200"
+              ? "bg-ct-danger-soft border-ct-danger-border text-ct-danger-fg"
+              : "bg-ct-warning-soft border-ct-warning-border text-ct-warning-fg"
           }`}
         >
-          <AlertTriangle
-            className={`w-4 h-4 shrink-0 mt-0.5 ${
-              noteTone === "danger" ? "text-rose-400" : "text-amber-400"
-            }`}
-          />
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
           <span className="leading-snug">{note}</span>
         </div>
       )}

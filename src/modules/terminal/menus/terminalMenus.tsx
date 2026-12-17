@@ -67,7 +67,7 @@ function appendSshSftpItems(
       items.push({
         id: `${prefix}-sftp-open`,
         label: t("ctx.sftp_open_tab"),
-        icon: <FolderSync className="h-3.5 w-3.5 text-emerald-400" />,
+        icon: <FolderSync className="h-3.5 w-3.5 text-ct-success-fg" />,
         onSelect: () => onOpenSftp(profile),
       });
     }
@@ -130,7 +130,7 @@ export function buildTerminalContextItems({
     {
       id: "term-find",
       label: t("ctx.find"),
-      icon: <Search className="h-3.5 w-3.5 text-sky-400" />,
+      icon: <Search className="h-3.5 w-3.5 text-ct-accent-fg" />,
       shortcut: getShortcutChord("termFind", kb),
       onSelect: () => onFindInTab(tab.tabId),
     },
@@ -142,7 +142,7 @@ export function buildTerminalContextItems({
       {
         id: "term-reconnect",
         label: t("common.reconnect"),
-        icon: <RotateCw className="h-3.5 w-3.5 text-sky-400" />,
+        icon: <RotateCw className="h-3.5 w-3.5 text-ct-accent-fg" />,
         disabled: connecting,
         onSelect: () => onReconnectTab(tab.tabId),
       }
@@ -159,7 +159,7 @@ export function buildTerminalContextItems({
       items.push({
         id: "term-explorer-open",
         label: t("ctx.explorer_open_tab"),
-        icon: <FolderOpen className="h-3.5 w-3.5 text-sky-400" />,
+        icon: <FolderOpen className="h-3.5 w-3.5 text-ct-accent-fg" />,
         onSelect: () => onOpenExplorer(tab.initialCwd),
       });
     }
@@ -183,7 +183,7 @@ export function buildTerminalContextItems({
     items.push({
       id: "term-exit-fullscreen",
       label: t("ctx.exit_fullscreen"),
-      icon: <Minimize2 className="h-3.5 w-3.5 text-sky-400" />,
+      icon: <Minimize2 className="h-3.5 w-3.5 text-ct-accent-fg" />,
       shortcut: getShortcutChord("toggleFullscreen", kb),
       onSelect: onExitFullscreen,
     });
@@ -192,7 +192,7 @@ export function buildTerminalContextItems({
   items.push({
     id: "term-settings",
     label: t("ctx.settings"),
-    icon: <SettingsIcon className="h-3.5 w-3.5 text-slate-300" />,
+    icon: <SettingsIcon className="h-3.5 w-3.5 text-ct-fg-secondary" />,
     shortcut: getShortcutChord("openSettings", kb),
     onSelect: onOpenSettings,
   });
@@ -255,7 +255,7 @@ export function buildBannerContextItems({
   items.push({
     id: "banner-reconnect",
     label: t("common.reconnect"),
-    icon: <RotateCw className="h-3.5 w-3.5 text-sky-400" />,
+    icon: <RotateCw className="h-3.5 w-3.5 text-ct-accent-fg" />,
     disabled: connecting,
     onSelect: () => onReconnectTab(tab.tabId),
   });
@@ -267,7 +267,7 @@ export function buildBannerContextItems({
     {
       id: "banner-settings",
       label: t("ctx.settings"),
-      icon: <SettingsIcon className="h-3.5 w-3.5 text-slate-300" />,
+      icon: <SettingsIcon className="h-3.5 w-3.5 text-ct-fg-secondary" />,
       shortcut: getShortcutChord("openSettings", kb),
       onSelect: onOpenSettings,
     }

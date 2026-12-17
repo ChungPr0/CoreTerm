@@ -63,26 +63,26 @@ export const TransferConfirmModal: React.FC<TransferConfirmModalProps> = ({
     >
       {transfer && (
         <>
-          <div className="space-y-1 rounded border border-[#21262d] bg-[#161b22] px-3 py-2 font-mono text-[11px]">
+          <div className="space-y-1 rounded-ct-md border border-ct-border bg-ct-subtle px-3 py-2 font-mono text-[11px]">
             {previewNames.map((name, idx) => (
-              <div key={`${name}-${idx}`} className="truncate text-[#e6edf3]">
+              <div key={`${name}-${idx}`} className="truncate text-ct-fg">
                 • {sanitizeTooltipText(name)}
               </div>
             ))}
             {remaining > 0 && (
-              <div className="text-[#8b949e]">
+              <div className="text-ct-fg-muted">
                 {t("sftp.confirm_more_items", { count: remaining })}
               </div>
             )}
           </div>
 
-          <div className="rounded border border-[#21262d] bg-[#161b22] px-3 py-2">
-            <div className="mb-1 flex items-center gap-1.5 text-[11px] font-medium text-[#8b949e]">
-              <Folder className="h-3.5 w-3.5 text-amber-400" />
+          <div className="rounded-ct-md border border-ct-border bg-ct-subtle px-3 py-2">
+            <div className="mb-1 flex items-center gap-1.5 text-[11px] font-medium text-ct-fg-muted">
+              <Folder className="h-3.5 w-3.5 text-ct-warning-fg" />
               <span>{t("sftp.confirm_dest_label")}</span>
-              <ArrowRight className="h-3 w-3 text-[#484f58]" />
+              <ArrowRight className="h-3 w-3 text-ct-fg-subtle" />
             </div>
-            <div className="break-all font-mono text-[11px] text-[#e6edf3]">
+            <div className="break-all font-mono text-[11px] text-ct-fg">
               {sanitizeTooltipText(transfer.destDir)}
             </div>
           </div>

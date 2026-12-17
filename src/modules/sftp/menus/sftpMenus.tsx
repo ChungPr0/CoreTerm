@@ -165,7 +165,7 @@ export function buildToolbarMenu(opts: BuildToolbarMenuOpts): ContextMenuEntry[]
     {
       id: "sftp-reconnect",
       label: t("sftp.reconnect"),
-      icon: <RotateCw className="h-3.5 w-3.5 text-sky-400" />,
+      icon: <RotateCw className="h-3.5 w-3.5 text-ct-accent-fg" />,
       disabled: isConnecting || !canConnect,
       onSelect: onReconnect,
     },
@@ -223,7 +223,7 @@ export function buildToolbarMenu(opts: BuildToolbarMenuOpts): ContextMenuEntry[]
     entries.push({
       id: "sftp-toolbar-open-term",
       label: t("files.open_in_terminal"),
-      icon: <Terminal className="h-3.5 w-3.5 text-emerald-400" />,
+      icon: <Terminal className="h-3.5 w-3.5 text-ct-success-fg" />,
       disabled: !remoteCwd || remoteDisconnected,
       onSelect: () => {
         if (remoteCwd) onOpenInTerminal(remoteCwd);
@@ -235,14 +235,14 @@ export function buildToolbarMenu(opts: BuildToolbarMenuOpts): ContextMenuEntry[]
     entries.push({
       id: "sftp-toolbar-open-sftp-tab",
       label: t("ctx.sftp_open_tab"),
-      icon: <FolderSync className="h-3.5 w-3.5 text-sky-400" />,
+      icon: <FolderSync className="h-3.5 w-3.5 text-ct-accent-fg" />,
       onSelect: onOpenSftpTab,
     });
   } else if (mode === "full" && onOpenSshTab) {
     entries.push({
       id: "sftp-toolbar-open-ssh",
       label: t("ctx.ssh_open_tab"),
-      icon: <Server className="h-3.5 w-3.5 text-emerald-400" />,
+      icon: <Server className="h-3.5 w-3.5 text-ct-success-fg" />,
       onSelect: onOpenSshTab,
     });
   }
@@ -391,7 +391,7 @@ export function buildPaneMenu(opts: BuildPaneMenuOpts): ContextMenuEntry[] {
       entries.push({
         id: "remote-cwd-open-terminal",
         label: t("files.open_in_terminal"),
-        icon: <Terminal className="h-3.5 w-3.5 text-emerald-400" />,
+        icon: <Terminal className="h-3.5 w-3.5 text-ct-success-fg" />,
         disabled: !connected || !cwd,
         onSelect: () => onOpenInTerminal(cwd),
       });
@@ -495,7 +495,7 @@ export function buildPaneMenu(opts: BuildPaneMenuOpts): ContextMenuEntry[] {
       entries.push({
         id: "remote-open-terminal",
         label: t("files.open_in_terminal"),
-        icon: <Terminal className="h-3.5 w-3.5 text-emerald-400" />,
+        icon: <Terminal className="h-3.5 w-3.5 text-ct-success-fg" />,
         disabled: !connected,
         onSelect: () => onOpenInTerminal(item.path),
       });
@@ -504,7 +504,7 @@ export function buildPaneMenu(opts: BuildPaneMenuOpts): ContextMenuEntry[] {
     entries.push({
       id: `${kind}-edit`,
       label: t("ctx.sftp_edit"),
-      icon: <FileCode2 className="h-3.5 w-3.5 text-[#58a6ff]" />,
+      icon: <FileCode2 className="h-3.5 w-3.5 text-ct-accent-fg" />,
       shortcut: "Enter",
       disabled: remoteLocked,
       onSelect: () => onEditFile(item),
@@ -622,7 +622,7 @@ export function buildQueueMenu(opts: BuildQueueMenuOpts): ContextMenuEntry[] {
       entries.push({
         id: "queue-retry-sudo",
         label: t("sftp.retry_as_sudo"),
-        icon: <ShieldAlert className="h-3.5 w-3.5 text-amber-400" />,
+        icon: <ShieldAlert className="h-3.5 w-3.5 text-ct-warning-fg" />,
         onSelect: () => onRetrySudo(job.job_id),
       });
     }
@@ -699,7 +699,7 @@ export function buildQueueMenu(opts: BuildQueueMenuOpts): ContextMenuEntry[] {
       {
         id: "queue-reconnect",
         label: t("sftp.reconnect"),
-        icon: <RotateCw className="h-3.5 w-3.5 text-sky-400" />,
+        icon: <RotateCw className="h-3.5 w-3.5 text-ct-accent-fg" />,
         disabled: isConnecting || !canConnect,
         onSelect: onReconnect,
       }
@@ -754,7 +754,7 @@ export function buildSftpBannerMenu({
   entries.push({
     id: "sftp-banner-reconnect",
     label: t("sftp.reconnect"),
-    icon: <RotateCw className="h-3.5 w-3.5 text-sky-400" />,
+    icon: <RotateCw className="h-3.5 w-3.5 text-ct-accent-fg" />,
     disabled: isConnecting,
     onSelect: onReconnect,
   });
@@ -763,7 +763,7 @@ export function buildSftpBannerMenu({
     entries.push({
       id: "sftp-banner-open-ssh",
       label: t("ctx.ssh_open_tab"),
-      icon: <Server className="h-3.5 w-3.5 text-emerald-400" />,
+      icon: <Server className="h-3.5 w-3.5 text-ct-success-fg" />,
       onSelect: onOpenSshTab,
     });
   }
@@ -795,7 +795,7 @@ export function buildSplitDividerMenu({
     {
       id: "sftp-split-reset",
       label: t("ctx.reset_split"),
-      icon: <RotateCcw className="h-3.5 w-3.5 text-sky-400" />,
+      icon: <RotateCcw className="h-3.5 w-3.5 text-ct-accent-fg" />,
       onSelect: onResetSplit,
     },
   ];
@@ -817,14 +817,14 @@ export function buildSplitDividerMenu({
     entries.push({
       id: "explorer-split-open-tab",
       label: t("ctx.explorer_open_tab"),
-      icon: <FolderOpen className="h-3.5 w-3.5 text-sky-400" />,
+      icon: <FolderOpen className="h-3.5 w-3.5 text-ct-accent-fg" />,
       onSelect: onOpenExplorerTab,
     });
   } else if (onOpenSftpTab) {
     entries.push({
       id: "sftp-split-open-tab",
       label: t("ctx.sftp_open_tab"),
-      icon: <FolderSync className="h-3.5 w-3.5 text-sky-400" />,
+      icon: <FolderSync className="h-3.5 w-3.5 text-ct-accent-fg" />,
       onSelect: onOpenSftpTab,
     });
   }

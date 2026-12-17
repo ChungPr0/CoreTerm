@@ -20,26 +20,28 @@ export const ShellIcon: React.FC<ShellIconProps> = ({
   className = "w-3.5 h-3.5 shrink-0",
 }) => {
   if (isAdmin) {
-    return <Shield className={`${className} text-amber-400`} />;
+    return <Shield className={`${className} text-ct-warning-fg`} />;
   }
 
   switch (profile?.kind) {
     case "pwsh":
-      return <TerminalIcon className={`${className} text-indigo-400`} />;
+      return <TerminalIcon className={`${className} text-ct-purple-fg`} />;
     case "cmd":
-      return <SquareTerminal className={`${className} text-slate-300`} />;
+      return <SquareTerminal className={`${className} text-ct-fg-secondary`} />;
     case "git-bash":
-      return <GitBranch className={`${className} text-orange-400`} />;
+      return <GitBranch className={`${className} text-ct-warning-fg`} />;
     case "wsl":
-      return <Box className={`${className} text-emerald-400`} />;
+      return <Box className={`${className} text-ct-success-fg`} />;
     case "custom":
-      return <SquareTerminal className={`${className} text-violet-400`} />;
+      return <SquareTerminal className={`${className} text-ct-purple-fg`} />;
     case "powershell":
-      return <TerminalIcon className={`${className} text-sky-400`} />;
+      return <TerminalIcon className={`${className} text-ct-accent-fg`} />;
     default:
       return (
         <TerminalIcon
-          className={`${className} ${profile ? "text-sky-400" : "text-slate-400"}`}
+          className={`${className} ${
+            profile ? "text-ct-accent-fg" : "text-ct-fg-muted"
+          }`}
         />
       );
   }

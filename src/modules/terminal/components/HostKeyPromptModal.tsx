@@ -119,16 +119,16 @@ export const HostKeyPromptModal: React.FC<HostKeyPromptModalProps> = ({
         </>
       }
     >
-      <div className="p-3.5 rounded border border-[#21262d] bg-[#161b22] font-mono space-y-1.5 text-xs">
-        <div className="flex items-center justify-between text-[#c9d1d9]">
+      <div className="p-3.5 rounded-ct-md border border-ct-border bg-ct-subtle font-mono space-y-1.5 text-xs">
+        <div className="flex items-center justify-between text-ct-fg">
           <span>
             {prompt.host}:{prompt.port}
           </span>
-          <span className="px-1.5 py-0.5 rounded bg-[#21262d] text-[10px] text-[#8b949e]">
+          <span className="px-1.5 py-0.5 rounded-ct-xs bg-ct-surface border border-ct-border text-[10px] text-ct-fg-muted">
             {prompt.algorithm}
           </span>
         </div>
-        <div className="text-[#58a6ff] break-all">{prompt.fingerprint}</div>
+        <div className="text-ct-accent-fg break-all">{prompt.fingerprint}</div>
       </div>
     </ActionModal>
   );

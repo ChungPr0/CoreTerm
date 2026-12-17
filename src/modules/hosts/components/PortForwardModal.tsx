@@ -239,15 +239,15 @@ export const PortForwardModal: React.FC<PortForwardModalProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       zIndexClass="z-[60]"
-      panelClassName="bg-slate-900 border border-slate-800 rounded-xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col select-none"
+      panelClassName="bg-ct-elevated border border-ct-border rounded-ct-xl shadow-ct-modal w-full max-w-lg overflow-hidden flex flex-col select-none"
     >
       <div
         data-tauri-drag-region="deep"
-        className="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between shrink-0"
+        className="px-5 py-3.5 border-b border-ct-border flex items-center justify-between shrink-0"
       >
         <div className="flex items-center gap-2">
-          <Network className="w-4 h-4 text-emerald-400" />
-          <h2 className="text-sm font-bold text-slate-100">
+          <Network className="w-4 h-4 text-ct-success-fg" />
+          <h2 className="text-sm font-bold text-ct-fg">
             {initialRule ? t("forward.edit_title") : t("forward.add_title")}
           </h2>
         </div>
@@ -265,7 +265,7 @@ export const PortForwardModal: React.FC<PortForwardModalProps> = ({
             <Input
               type="text"
               label={
-                <span className="text-[11px] font-medium text-slate-300">
+                <span className="text-[11px] font-medium text-ct-fg-secondary">
                   {t("forward.label")}
                 </span>
               }
@@ -278,7 +278,7 @@ export const PortForwardModal: React.FC<PortForwardModalProps> = ({
           <div className="col-span-5">
             <Select
               label={
-                <span className="text-[11px] font-medium text-slate-300">
+                <span className="text-[11px] font-medium text-ct-fg-secondary">
                   {t("forward.type")}
                 </span>
               }
@@ -294,10 +294,10 @@ export const PortForwardModal: React.FC<PortForwardModalProps> = ({
 
         {forwardType === "DYNAMIC" ? (
           <div className="space-y-3">
-            <div className="p-3.5 rounded-lg border border-slate-800 bg-slate-950/60 space-y-3">
+            <div className="p-3.5 rounded-ct-lg border border-ct-border bg-ct-panel space-y-3">
               <div className="flex items-center justify-between gap-2 pb-0.5">
-                <div className="text-[11px] font-semibold tracking-wider text-emerald-400 uppercase flex items-center gap-1.5 whitespace-nowrap">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+                <div className="text-[11px] font-semibold tracking-wider text-ct-success-fg uppercase flex items-center gap-1.5 whitespace-nowrap">
+                  <span className="w-1.5 h-1.5 rounded-full bg-ct-success shrink-0" />
                   <span>LOCAL (SOCKS5)</span>
                 </div>
                 <PortForwardStatusBadge
@@ -313,7 +313,7 @@ export const PortForwardModal: React.FC<PortForwardModalProps> = ({
                 <Input
                   type="text"
                   label={
-                    <span className="text-[11px] font-medium text-slate-300">
+                    <span className="text-[11px] font-medium text-ct-fg-secondary">
                       {t("forward.ip_local")}
                     </span>
                   }
@@ -328,7 +328,7 @@ export const PortForwardModal: React.FC<PortForwardModalProps> = ({
                   min={1}
                   max={65535}
                   label={
-                    <span className="text-[11px] font-medium text-slate-300">
+                    <span className="text-[11px] font-medium text-ct-fg-secondary">
                       {`${t("forward.port_local")} *`}
                     </span>
                   }
@@ -340,18 +340,18 @@ export const PortForwardModal: React.FC<PortForwardModalProps> = ({
               </div>
             </div>
 
-            <div className="p-3 rounded bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs flex items-start gap-2">
-              <Info className="w-4 h-4 shrink-0 mt-0.5 text-amber-400" />
+            <div className="p-3 rounded-ct-md bg-ct-warning-soft border border-ct-warning-border text-ct-warning-fg text-xs flex items-start gap-2">
+              <Info className="w-4 h-4 shrink-0 mt-0.5 text-ct-warning-fg" />
               <span>{t("forward.dynamic_desc")}</span>
             </div>
           </div>
         ) : (
-          <div className="rounded-lg border border-slate-800 bg-slate-950/60 overflow-hidden">
-            <div className="grid grid-cols-12 divide-y sm:divide-y-0 sm:divide-x divide-slate-800">
+          <div className="rounded-ct-lg border border-ct-border bg-ct-panel overflow-hidden">
+            <div className="grid grid-cols-12 divide-y sm:divide-y-0 sm:divide-x divide-ct-border">
               <div className="col-span-12 sm:col-span-6 p-3.5 space-y-3">
                 <div className="flex items-center justify-between gap-2 pb-0.5">
-                  <div className="text-[11px] font-semibold tracking-wider text-emerald-400 uppercase flex items-center gap-1.5 whitespace-nowrap">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+                  <div className="text-[11px] font-semibold tracking-wider text-ct-success-fg uppercase flex items-center gap-1.5 whitespace-nowrap">
+                    <span className="w-1.5 h-1.5 rounded-full bg-ct-success shrink-0" />
                     <span>LOCAL</span>
                   </div>
                   <PortForwardStatusBadge
@@ -366,7 +366,7 @@ export const PortForwardModal: React.FC<PortForwardModalProps> = ({
                 <Input
                   type="text"
                   label={
-                    <span className="text-[11px] font-medium text-slate-300">
+                    <span className="text-[11px] font-medium text-ct-fg-secondary">
                       {t("forward.ip_local")}
                     </span>
                   }
@@ -382,7 +382,7 @@ export const PortForwardModal: React.FC<PortForwardModalProps> = ({
                   min={1}
                   max={65535}
                   label={
-                    <span className="text-[11px] font-medium text-slate-300">
+                    <span className="text-[11px] font-medium text-ct-fg-secondary">
                       {`${t("forward.port_local")} *`}
                     </span>
                   }
@@ -395,13 +395,13 @@ export const PortForwardModal: React.FC<PortForwardModalProps> = ({
 
               <div className="col-span-12 sm:col-span-6 p-3.5 space-y-3">
                 <div className="flex items-center justify-between gap-2 pb-0.5">
-                  <div className="text-[11px] font-semibold tracking-wider text-purple-400 uppercase flex items-center gap-1.5 whitespace-nowrap">
-                    <span className="w-1.5 h-1.5 rounded-full bg-purple-400 shrink-0" />
+                  <div className="text-[11px] font-semibold tracking-wider text-ct-purple-fg uppercase flex items-center gap-1.5 whitespace-nowrap">
+                    <span className="w-1.5 h-1.5 rounded-full bg-ct-purple-fg shrink-0" />
                     <span>REMOTE</span>
                   </div>
                   {forwardType === "REMOTE" && isPrivilegedRemote && (
                     <span
-                      className="text-[11px] text-amber-400 font-medium flex items-center gap-1 font-sans whitespace-nowrap shrink-0"
+                      className="text-[11px] text-ct-warning-fg font-medium flex items-center gap-1 font-sans whitespace-nowrap shrink-0"
                       data-tooltip={t("forward.port_privileged")}
                     >
                       <AlertCircle className="w-3 h-3 shrink-0" />
@@ -414,7 +414,7 @@ export const PortForwardModal: React.FC<PortForwardModalProps> = ({
                   ref={ipRemoteInputRef}
                   type="text"
                   label={
-                    <span className="text-[11px] font-medium text-slate-300">
+                    <span className="text-[11px] font-medium text-ct-fg-secondary">
                       {t("forward.ip_remote")}
                     </span>
                   }
@@ -430,7 +430,7 @@ export const PortForwardModal: React.FC<PortForwardModalProps> = ({
                   min={1}
                   max={65535}
                   label={
-                    <span className="text-[11px] font-medium text-slate-300">
+                    <span className="text-[11px] font-medium text-ct-fg-secondary">
                       {`${t("forward.port_remote")} *`}
                     </span>
                   }
@@ -452,7 +452,7 @@ export const PortForwardModal: React.FC<PortForwardModalProps> = ({
           portRemote={portRemote}
         />
 
-        <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
+        <div className="flex items-center justify-end gap-2 pt-2 border-t border-ct-border">
           <Button variant="secondary" size="md" type="button" onClick={onClose}>
             {t("forward.cancel_edit")}
           </Button>

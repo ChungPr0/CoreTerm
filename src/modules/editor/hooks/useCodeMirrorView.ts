@@ -25,9 +25,10 @@ import {
 } from "@codemirror/language";
 import { highlightSelectionMatches, search } from "@codemirror/search";
 import { EDITOR_FONT_SIZE_DEFAULT, EDITOR_TAB_SIZE_DEFAULT } from "@/shared/defaults";
+import { useTheme } from "@/shared/theme";
 import type { EditorCursorPos, EditorLineEnding } from "../types";
 import { getEditorLanguageById } from "../utils/editorLanguage";
-import { coreTermSyntaxHighlighting, createCoreTermEditorTheme } from "../utils/editorTheme";
+import { createCoreTermEditorTheme } from "../utils/editorTheme";
 
 export function shouldPreventRightClickSelectionCollapse(
   button: number,
@@ -73,6 +74,7 @@ export function useCodeMirrorView({
   findOpenRef,
   onUpdateDirty,
 }: UseCodeMirrorViewOpts) {
+  const { resolvedTheme } = useTheme();
   const editorHostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const langCompartmentRef = useRef(new Compartment());
@@ -90,12 +92,14 @@ export function useCodeMirrorView({
   const showLineNumbersRef = useRef(showLineNumbers);
   const showActiveLineRef = useRef(showActiveLine);
   const tabSizeRef = useRef(tabSize);
+  const resolvedThemeRef = useRef(resolvedTheme);
   wordWrapRef.current = wordWrap;
   fontSizeRef.current = fontSize;
   effectiveReadonlyRef.current = effectiveReadonly;
   showLineNumbersRef.current = showLineNumbers;
   showActiveLineRef.current = showActiveLine;
   tabSizeRef.current = tabSize;
+  resolvedThemeRef.current = resolvedTheme;
 
   const [langId, setLangId] = useState("plain");
   const [totalLines, setTotalLines] = useState<number>(1);
@@ -165,8 +169,9 @@ export function useCodeMirrorView({
           bracketMatching(),
           highlightSelectionMatches(),
           search(),
-          coreTermSyntaxHighlighting,
-          themeCompartmentRef.current.of(createCoreTermEditorTheme(fontSizeRef.current)),
+          themeCompartmentRef.current.of(
+            createCoreTermEditorTheme(fontSizeRef.current, resolvedThemeRef.current)
+          ),
           tabSizeCompartmentRef.current.of([
             EditorState.tabSize.of(tabSizeRef.current),
             indentUnit.of(" ".repeat(tabSizeRef.current)),
@@ -309,9 +314,11 @@ export function useCodeMirrorView({
   useEffect(() => {
     if (!viewRef.current) return;
     viewRef.current.dispatch({
-      effects: themeCompartmentRef.current.reconfigure(createCoreTermEditorTheme(fontSize)),
+      effects: themeCompartmentRef.current.reconfigure(
+        createCoreTermEditorTheme(fontSize, resolvedTheme)
+      ),
     });
-  }, [fontSize]);
+  }, [fontSize, resolvedTheme]);
 
   useEffect(() => {
     if (!viewRef.current) return;

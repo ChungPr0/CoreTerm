@@ -4,7 +4,7 @@ import type { HostDragPreview } from "../hooks/useHostDrag";
 import type { GroupDragPreview } from "../hooks/useGroupDrag";
 
 const DRAG_PREVIEW_PILL_CLASS =
-  "fixed z-[120] pointer-events-none flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-slate-900/95 border border-sky-500/60 shadow-[0_12px_30px_rgba(0,0,0,0.75)] text-xs select-none";
+  "fixed z-[120] pointer-events-none flex items-center gap-2 px-2.5 py-1.5 rounded-ct-lg bg-ct-elevated border border-ct-accent-border shadow-ct-popover text-xs select-none";
 
 interface HostDragOverlaysProps {
   dragPreview: HostDragPreview | null;
@@ -25,16 +25,16 @@ export const HostDragOverlays: React.FC<HostDragOverlaysProps> = ({
         className={`${DRAG_PREVIEW_PILL_CLASS} max-w-[220px]`}
       >
         {dragPreview.host.auth_method === "SSH_KEY" ? (
-          <KeyRound className="w-3 h-3 text-emerald-400 shrink-0" />
+          <KeyRound className="w-3 h-3 text-ct-success-fg shrink-0" />
         ) : (
-          <Lock className="w-3 h-3 text-amber-400 shrink-0" />
+          <Lock className="w-3 h-3 text-ct-warning-fg shrink-0" />
         )}
-        <span className="font-semibold text-slate-100 truncate">
+        <span className="font-semibold text-ct-fg truncate">
           {dragPreview.host.alias}
         </span>
         {dragPreview.overGroup &&
           dragPreview.overGroup.toLowerCase() !== dragPreview.sourceGroup.toLowerCase() && (
-            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 text-[10px] font-medium shrink-0 max-w-[90px]">
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-ct-xs bg-ct-accent-soft text-ct-accent-fg text-[10px] font-medium shrink-0 max-w-[90px]">
               <ArrowRight className="w-2.5 h-2.5 shrink-0" />
               <span className="truncate">{dragPreview.overGroup}</span>
             </span>
@@ -50,11 +50,11 @@ export const HostDragOverlays: React.FC<HostDragOverlaysProps> = ({
         }}
         className={`${DRAG_PREVIEW_PILL_CLASS} max-w-[210px]`}
       >
-        <Folder className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-        <span className="font-semibold text-slate-100 truncate">
+        <Folder className="w-3.5 h-3.5 text-ct-accent-fg shrink-0" />
+        <span className="font-semibold text-ct-fg truncate">
           {groupDragPreview.groupName}
         </span>
-        <span className="px-1.5 py-0.5 rounded-full bg-slate-800 text-[10px] text-slate-400 font-mono shrink-0">
+        <span className="px-1.5 py-0.5 rounded-full bg-ct-subtle text-[10px] text-ct-fg-muted font-mono shrink-0">
           {groupDragPreview.count}
         </span>
       </div>

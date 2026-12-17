@@ -123,7 +123,7 @@ function appendSearchItems(
   items.push({
     id: "editor-find",
     label: opts.t("ctx.find"),
-    icon: <Search className="h-3.5 w-3.5 text-sky-400" />,
+    icon: <Search className="h-3.5 w-3.5 text-ct-accent-fg" />,
     shortcut: "Ctrl+F",
     disabled: !opts.editorReady,
     onSelect: opts.onFind,
@@ -133,7 +133,7 @@ function appendSearchItems(
     items.push({
       id: "editor-replace",
       label: opts.t("ctx.replace"),
-      icon: <Replace className="h-3.5 w-3.5 text-sky-400" />,
+      icon: <Replace className="h-3.5 w-3.5 text-ct-accent-fg" />,
       shortcut: "Ctrl+H",
       disabled: !opts.editorReady || opts.readonly,
       onSelect: opts.onReplace,
@@ -192,7 +192,7 @@ function appendViewItems(
           ? opts.t("editor.unlock_edit")
           : opts.t("editor.lock_readonly"),
       icon: opts.readonly ? (
-        <Lock className="h-3.5 w-3.5 text-rose-400" />
+        <Lock className="h-3.5 w-3.5 text-ct-danger-fg" />
       ) : (
         <LockOpen className="h-3.5 w-3.5" />
       ),
@@ -262,7 +262,7 @@ function appendFileAndSessionItems(
     items.push({
       id: "editor-reconnect",
       label: opts.t("common.reconnect"),
-      icon: <RotateCw className="h-3.5 w-3.5 text-sky-400" />,
+      icon: <RotateCw className="h-3.5 w-3.5 text-ct-accent-fg" />,
       disabled: opts.connecting || opts.isRemoteConnecting,
       onSelect: opts.onReconnect,
     });
@@ -279,7 +279,7 @@ function appendFileAndSessionItems(
     items.push({
       id: "editor-open-ssh",
       label: opts.t("ctx.ssh_open_tab"),
-      icon: <Server className="h-3.5 w-3.5 text-emerald-400" />,
+      icon: <Server className="h-3.5 w-3.5 text-ct-success-fg" />,
       onSelect: opts.onOpenSshTab,
     });
   }
@@ -288,7 +288,7 @@ function appendFileAndSessionItems(
     items.push({
       id: "editor-open-sftp",
       label: opts.t("ctx.sftp_open_tab"),
-      icon: <FolderSync className="h-3.5 w-3.5 text-emerald-400" />,
+      icon: <FolderSync className="h-3.5 w-3.5 text-ct-success-fg" />,
       onSelect: opts.onOpenSftpTab,
     });
   }
@@ -314,7 +314,7 @@ function appendCommonFooterItems(
     items.push({
       id: `${opts.idPrefix}-settings`,
       label: opts.t("ctx.settings"),
-      icon: <SettingsIcon className="h-3.5 w-3.5 text-slate-300" />,
+      icon: <SettingsIcon className="h-3.5 w-3.5 text-ct-fg-secondary" />,
       shortcut: getShortcutChord("openSettings", kb),
       onSelect: opts.onOpenSettings,
     });
@@ -682,7 +682,7 @@ export function buildEditorBannerMenu({
     {
       id: "editor-banner-reconnect",
       label: t("common.reconnect"),
-      icon: <RotateCw className="h-3.5 w-3.5 text-sky-400" />,
+      icon: <RotateCw className="h-3.5 w-3.5 text-ct-accent-fg" />,
       disabled: isConnecting,
       onSelect: onReconnect,
     },

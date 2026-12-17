@@ -104,7 +104,7 @@ export function buildLaunchItems({
     {
       id: "open-shell-submenu",
       label: t("ctx.open_shell"),
-      icon: <TerminalIcon className="h-3.5 w-3.5 text-sky-400" />,
+      icon: <TerminalIcon className="h-3.5 w-3.5 text-ct-accent-fg" />,
       children: mapShellEntries(false),
     },
     adminSubmenu,
@@ -122,7 +122,7 @@ export function buildSftpPanelItem(
     label: t("ctx.sftp_panel"),
     icon: (
       <FolderSync
-        className={`h-3.5 w-3.5 ${tab.sftpOpen ? "text-emerald-400" : "text-sky-400"}`}
+        className={`h-3.5 w-3.5 ${tab.sftpOpen ? "text-ct-success-fg" : "text-ct-accent-fg"}`}
       />
     ),
     badge: {
@@ -145,7 +145,7 @@ export function buildExplorerPanelItem(
     label: t("ctx.explorer_panel"),
     icon: (
       <FolderOpen
-        className={`h-3.5 w-3.5 ${tab.sftpOpen ? "text-emerald-400" : "text-sky-400"}`}
+        className={`h-3.5 w-3.5 ${tab.sftpOpen ? "text-ct-success-fg" : "text-ct-accent-fg"}`}
       />
     ),
     badge: {

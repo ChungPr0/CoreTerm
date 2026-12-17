@@ -1,6 +1,7 @@
 import React from "react";
 import { Download, ShieldAlert, Upload } from "lucide-react";
 import { NameModal } from "@/modules/files";
+import { UI_Z_INDEX } from "@/shared/defaults";
 import { useI18n } from "@/shared/i18n";
 import { ActionModal, sanitizeTooltipText } from "@/shared/ui";
 import type { SftpDragPreview } from "../hooks/useSftpFileDrag";
@@ -96,10 +97,10 @@ export const SftpOverlays: React.FC<SftpOverlaysProps> = ({
       >
         {actionSudoPrompt && (
           <div className="space-y-2 text-xs leading-relaxed">
-            <p className="text-slate-300">{actionSudoPrompt.description}</p>
+            <p className="text-ct-fg-secondary">{actionSudoPrompt.description}</p>
             {actionSudoPrompt.targetPath && (
               <div
-                className="truncate rounded border border-[#21262d] bg-[#161b22] px-2.5 py-1.5 font-mono text-[11px] text-amber-300"
+                className="truncate rounded-ct-sm border border-ct-border bg-ct-subtle px-2.5 py-1.5 font-mono text-[11px] text-ct-warning-fg"
                 data-tooltip={actionSudoPrompt.targetPath}
               >
                 {sanitizeTooltipText(actionSudoPrompt.targetPath)}
@@ -129,12 +130,12 @@ export const SftpOverlays: React.FC<SftpOverlaysProps> = ({
             left: Math.min(dragPreview.clientX + 14, window.innerWidth - 250),
             top: Math.max(8, Math.min(dragPreview.clientY + 14, window.innerHeight - 44)),
           }}
-          className="pointer-events-none fixed z-[120] flex max-w-[240px] select-none items-center gap-2 rounded-lg border border-[#388bfd]/70 bg-[#0d1117]/95 px-2.5 py-1.5 text-xs text-[#e6edf3] shadow-[0_12px_30px_rgba(0,0,0,0.75)]"
+          className={`pointer-events-none fixed ${UI_Z_INDEX.tooltip} flex max-w-[240px] select-none items-center gap-2 rounded-ct-md border border-ct-accent-border bg-ct-elevated/95 px-2.5 py-1.5 text-xs text-ct-fg shadow-ct-popover`}
         >
           {dragPreview.fromKind === "local" ? (
-            <Upload className="h-3.5 w-3.5 shrink-0 text-[#58a6ff]" />
+            <Upload className="h-3.5 w-3.5 shrink-0 text-ct-accent-fg" />
           ) : (
-            <Download className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+            <Download className="h-3.5 w-3.5 shrink-0 text-ct-success-fg" />
           )}
           <span className="truncate font-medium">
             {dragPreview.count > 1
@@ -143,10 +144,10 @@ export const SftpOverlays: React.FC<SftpOverlaysProps> = ({
           </span>
           {dragPreview.targetKind && (
             <span
-              className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold max-w-[100px] truncate ${
+              className={`shrink-0 rounded-ct-xs px-1.5 py-0.5 text-[10px] font-semibold max-w-[100px] truncate ${
                 dragPreview.targetKind === "remote"
-                  ? "bg-[#1f6feb]/25 text-[#58a6ff]"
-                  : "bg-emerald-500/20 text-emerald-300"
+                  ? "bg-ct-accent-soft text-ct-accent-fg"
+                  : "bg-ct-success-soft text-ct-success-fg"
               }`}
               title={dragPreview.targetDirName || undefined}
             >

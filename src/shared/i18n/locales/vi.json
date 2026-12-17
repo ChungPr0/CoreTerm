@@ -167,7 +167,11 @@
     "local_shell": "Local",
     "ctrl_admin_hint": "Ctrl+Click / Ctrl+Enter: Quyền Administrator",
     "settings_desc": "Mở tab cài đặt ứng dụng",
-    "explorer_desc": "Duyệt và chỉnh sửa tệp trên máy"
+    "explorer_desc": "Duyệt và chỉnh sửa tệp trên máy",
+    "apply": "Áp dụng",
+    "active_badge": "Đang dùng",
+    "theme_cmd": "Giao diện: {{name}}",
+    "theme_desc": "Chuyển chế độ màu cho giao diện, trình soạn thảo và terminal"
   },
   "conflict": {
     "title": "Xung đột cổng Local",
@@ -213,7 +217,12 @@
     "cat_startup": "Khởi động",
     "cat_startup_desc": "Tự khởi động cùng Windows, khôi phục phiên và tham số mở cửa sổ.",
     "cat_appearance": "Giao diện",
-    "cat_appearance_desc": "Tiêu đề cửa sổ, ghim nổi và bố cục thanh tab.",
+    "cat_appearance_desc": "Chế độ màu Sáng/Tối, tiêu đề cửa sổ, ghim nổi và bố cục thanh tab.",
+    "theme_mode": "Chế độ giao diện",
+    "theme_mode_desc": "Đồng bộ nền Sáng, Tối hoặc theo hệ thống Windows cho giao diện, trình soạn thảo và terminal.",
+    "theme_system": "Theo hệ thống",
+    "theme_light": "Sáng",
+    "theme_dark": "Tối",
     "cat_interaction": "Tương tác",
     "cat_interaction_desc": "Bộ nhớ tạm, thao tác chuột, liên kết URL và cảnh báo an toàn.",
     "cat_actions": "Phím tắt",

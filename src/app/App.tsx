@@ -566,8 +566,8 @@ export const App: React.FC = () => {
 
   return (
     <div
-      className={`relative flex h-full w-full flex-col overflow-hidden bg-[#090d16] text-slate-100 ${
-        hasNativeBorder || isFullscreen || isMaximized ? "" : "border border-slate-800"
+      className={`relative flex h-full w-full flex-col overflow-hidden bg-ct-app text-ct-fg ${
+        hasNativeBorder || isFullscreen || isMaximized ? "" : "border border-ct-border"
       }`}
     >
       {!hideStaticTabBar && tabBarNode}
@@ -586,7 +586,7 @@ export const App: React.FC = () => {
               setFullscreenBarPeek(false);
             }
           }}
-          className="fixed top-0 left-0 right-0 z-[88] shadow-[0_8px_24px_rgba(0,0,0,0.65)]"
+          className="fixed top-0 left-0 right-0 z-[88] shadow-ct-popover"
         >
           {tabBarNode}
         </div>
@@ -613,7 +613,7 @@ export const App: React.FC = () => {
               <div
                 key={tab.tabId}
                 style={{ display: isTabActive ? "flex" : "none" }}
-                className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#0c0f14]"
+                className="flex min-h-0 flex-1 flex-col overflow-hidden bg-ct-editor"
               >
                 <Suspense fallback={null}>
                   <SettingsTabPane
@@ -634,7 +634,7 @@ export const App: React.FC = () => {
               <div
                 key={tab.tabId}
                 style={{ display: isTabActive ? "flex" : "none" }}
-                className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#0c0f14]"
+                className="flex min-h-0 flex-1 flex-col overflow-hidden bg-ct-editor"
               >
                 <Suspense fallback={null}>
                   <FileEditorPane

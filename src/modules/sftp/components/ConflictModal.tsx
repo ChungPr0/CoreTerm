@@ -72,30 +72,30 @@ export const ConflictModal: React.FC<ConflictModalProps> = ({ conflict, onResolv
       {conflict && (
         <div className="space-y-2.5">
           <div className="grid grid-cols-2 gap-2.5">
-            <div className="rounded border border-[#21262d] bg-[#161b22] p-2.5">
-              <div className="font-semibold text-[#58a6ff]">{t("sftp.conflict_source")}</div>
+            <div className="rounded-ct-md border border-ct-border bg-ct-subtle p-2.5">
+              <div className="font-semibold text-ct-accent-fg">{t("sftp.conflict_source")}</div>
               <div
-                className="mt-1 truncate font-mono text-[11px] text-[#8b949e]"
+                className="mt-1 truncate font-mono text-[11px] text-ct-fg-muted"
                 data-tooltip={conflict.source_path}
               >
                 {sanitizeTooltipText(conflict.source_path)}
               </div>
-              <div className="mt-1.5 text-[#c9d1d9]">{fmtSize(conflict.source_size)}</div>
-              <div className="text-[11px] text-[#8b949e]">
+              <div className="mt-1.5 text-ct-fg">{fmtSize(conflict.source_size)}</div>
+              <div className="text-[11px] text-ct-fg-muted">
                 {fmtTime(conflict.source_mtime_ms)}
               </div>
             </div>
 
-            <div className="rounded border border-[#21262d] bg-[#161b22] p-2.5">
-              <div className="font-semibold text-amber-400">{t("sftp.conflict_dest")}</div>
+            <div className="rounded-ct-md border border-ct-border bg-ct-subtle p-2.5">
+              <div className="font-semibold text-ct-warning-fg">{t("sftp.conflict_dest")}</div>
               <div
-                className="mt-1 truncate font-mono text-[11px] text-[#8b949e]"
+                className="mt-1 truncate font-mono text-[11px] text-ct-fg-muted"
                 data-tooltip={conflict.dest_path}
               >
                 {sanitizeTooltipText(conflict.dest_path)}
               </div>
-              <div className="mt-1.5 text-[#c9d1d9]">{fmtSize(conflict.dest_size)}</div>
-              <div className="text-[11px] text-[#8b949e]">{fmtTime(conflict.dest_mtime_ms)}</div>
+              <div className="mt-1.5 text-ct-fg">{fmtSize(conflict.dest_size)}</div>
+              <div className="text-[11px] text-ct-fg-muted">{fmtTime(conflict.dest_mtime_ms)}</div>
             </div>
           </div>
 
@@ -103,7 +103,7 @@ export const ConflictModal: React.FC<ConflictModalProps> = ({ conflict, onResolv
             checked={applyAll}
             onCheckedChange={setApplyAll}
             label={t("sftp.conflict_apply_all")}
-            containerClassName="pt-1 text-[#c9d1d9]"
+            containerClassName="pt-1 text-ct-fg-secondary"
           />
         </div>
       )}

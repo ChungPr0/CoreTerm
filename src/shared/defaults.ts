@@ -131,12 +131,20 @@ export const MAX_ENTITY_NAME_LEN = 64;
 export const TOAST_COPY_MS = 2000;
 export const ALERT_DEFAULT_DURATION_MS = 5000;
 export const ALERT_MAX_VISIBLE = 4;
+export const BUTTON_MIN_SPIN_MS = 150;
+export const DEFAULT_THEME_MODE = "system" as const;
 
-export const THEME_SELECTION_BG = "rgba(56, 189, 248, 0.40)";
-export const THEME_SEARCH_MATCH_BG = "rgba(234, 179, 8, 0.28)";
-export const THEME_SEARCH_MATCH_BORDER = "rgba(234, 179, 8, 0.60)";
-export const THEME_SEARCH_ACTIVE_BG = "rgba(245, 158, 11, 0.60)";
-export const THEME_SEARCH_ACTIVE_BORDER = "#f59e0b";
+export const UI_Z_INDEX = {
+  overlay: "z-20",
+  sidebarBackdrop: "z-40",
+  sidebar: "z-50",
+  modal: "z-[75]",
+  popover: "z-[85]",
+  fullscreenTabBar: "z-[88]",
+  contextMenu: "z-[95]",
+  alert: "z-[100]",
+  tooltip: "z-[110]",
+} as const;
 
 export const SFTP_DISCONNECT_RE =
   /sender dropped|channel closed|disconnected|session not found|still connecting|connection lost/i;

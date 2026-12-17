@@ -21,35 +21,35 @@ export const PortForwardFlowPreview: React.FC<PortForwardFlowPreviewProps> = ({
   const { t } = useI18n();
 
   return (
-    <div className="px-3 py-2 rounded bg-slate-950/80 border border-slate-800 text-[11px] font-mono flex items-center justify-between text-slate-300 overflow-x-auto">
+    <div className="px-3 py-2 rounded-ct-md bg-ct-panel border border-ct-border text-[11px] font-mono flex items-center justify-between text-ct-fg-secondary overflow-x-auto">
       <div className="flex items-center gap-2 whitespace-nowrap">
-        <span className="text-[10px] text-slate-500 uppercase tracking-wider font-sans font-medium">
+        <span className="text-[10px] text-ct-fg-subtle uppercase tracking-wider font-sans font-medium">
           {t("forward.flow_preview")}:
         </span>
         {forwardType === "LOCAL" && (
-          <span className="flex items-center gap-1.5 text-emerald-400">
+          <span className="flex items-center gap-1.5 text-ct-success-fg">
             <span>
               Local {ipLocal.trim() || "127.0.0.1"}:{portLocal || "?"}
             </span>
-            <ArrowRight className="w-3 h-3 text-slate-500" />
+            <ArrowRight className="w-3 h-3 text-ct-fg-subtle" />
             <span>
               Remote {ipRemote.trim() || "localhost"}:{portRemote || "?"}
             </span>
           </span>
         )}
         {forwardType === "REMOTE" && (
-          <span className="flex items-center gap-1.5 text-purple-400">
+          <span className="flex items-center gap-1.5 text-ct-purple-fg">
             <span>
               Remote {ipRemote.trim() || "127.0.0.1"}:{portRemote || "?"}
             </span>
-            <ArrowRight className="w-3 h-3 text-slate-500" />
+            <ArrowRight className="w-3 h-3 text-ct-fg-subtle" />
             <span>
               Local {ipLocal.trim() || "localhost"}:{portLocal || "?"}
             </span>
           </span>
         )}
         {forwardType === "DYNAMIC" && (
-          <span className="flex items-center gap-1.5 text-amber-400">
+          <span className="flex items-center gap-1.5 text-ct-warning-fg">
             <span>
               Local {ipLocal.trim() || "127.0.0.1"}:{portLocal || "?"} (SOCKS5)
             </span>

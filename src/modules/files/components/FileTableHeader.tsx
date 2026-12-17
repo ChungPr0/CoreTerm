@@ -132,8 +132,8 @@ function ColDivider({
       <span
         className={`rounded-full transition-colors ${
           active
-            ? "h-4 w-[2px] bg-[#58a6ff]"
-            : "h-3.5 w-[1.5px] bg-[#484f58] group-hover/sep:h-4 group-hover/sep:w-[2px] group-hover/sep:bg-[#58a6ff]"
+            ? "h-4 w-[2px] bg-ct-accent"
+            : "h-3.5 w-[1.5px] bg-ct-border-strong group-hover/sep:h-4 group-hover/sep:w-[2px] group-hover/sep:bg-ct-accent"
         }`}
       />
     </span>
@@ -190,14 +190,14 @@ export const FileTableHeader: React.FC<FileTableHeaderProps> = ({
   return (
     <thead
       onContextMenu={onContextMenu}
-      className="sticky top-0 z-10 bg-[#0d1117] text-[10px] font-semibold uppercase tracking-wide text-[#8b949e]"
+      className="sticky top-0 z-10 bg-ct-panel text-[10px] font-semibold uppercase tracking-wide text-ct-fg-muted"
     >
       <tr>
         {cols.map((col) => (
-          <th key={col.key} className="border-b border-[#21262d] p-0 select-none">
+          <th key={col.key} className="border-b border-ct-border p-0 select-none">
             <div
               onClick={() => onToggleSort(col.key)}
-              className={`relative flex w-full cursor-pointer items-center py-1.5 hover:text-[#e6edf3] ${col.pad} ${
+              className={`relative flex w-full cursor-pointer items-center py-1.5 hover:text-ct-fg ${col.pad} ${
                 col.align === "right" ? "justify-end" : "justify-start"
               }`}
             >
@@ -222,7 +222,7 @@ export const FileTableHeader: React.FC<FileTableHeaderProps> = ({
           </th>
         ))}
         {showPerms && (
-          <th className="border-b border-[#21262d] p-0 select-none">
+          <th className="border-b border-ct-border p-0 select-none">
             <div className="truncate whitespace-nowrap px-2.5 py-1.5">{t("files.col_perms")}</div>
           </th>
         )}

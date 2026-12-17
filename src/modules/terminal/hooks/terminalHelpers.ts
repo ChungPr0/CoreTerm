@@ -16,8 +16,8 @@ import {
   TERM_MIN_ROWS,
   TERM_SCROLLBACK_DEFAULT,
   TERM_SCROLLBAR_PX,
-  THEME_SELECTION_BG,
 } from "@/shared/defaults";
+import { XTERM_PALETTES, type ResolvedTheme } from "@/shared/theme";
 import { copyText, readText } from "@/shared/utils/clipboard";
 import {
   eventToShortcutChord,
@@ -26,29 +26,7 @@ import {
   type KeybindingOverrides,
 } from "@/shared/utils/shortcuts";
 
-export const XTERM_THEME = {
-  background: "#090d16",
-  foreground: "#e2e8f0",
-  cursor: "#38bdf8",
-  cursorAccent: "#090d16",
-  selectionBackground: THEME_SELECTION_BG,
-  black: "#1e293b",
-  red: "#f43f5e",
-  green: "#10b981",
-  yellow: "#f59e0b",
-  blue: "#3b82f6",
-  magenta: "#a855f7",
-  cyan: "#06b6d4",
-  white: "#f1f5f9",
-  brightBlack: "#475569",
-  brightRed: "#fb7185",
-  brightGreen: "#34d399",
-  brightYellow: "#fbbf24",
-  brightBlue: "#60a5fa",
-  brightMagenta: "#c084fc",
-  brightCyan: "#22d3ee",
-  brightWhite: "#ffffff",
-};
+export const XTERM_THEME = XTERM_PALETTES.dark;
 
 export { TERM_MIN_COLS, TERM_MIN_ROWS, TERM_SCROLLBAR_PX };
 const LAUNCH_PAD_PX = TERM_LAUNCH_PAD_PX;
@@ -90,6 +68,7 @@ export interface TerminalAppearanceOpts {
   cursorStyle: "block" | "bar" | "underline";
   cursorBlink: boolean;
   scrollback: number;
+  theme?: ResolvedTheme;
 }
 
 export function createTerminalInstance(
@@ -97,6 +76,7 @@ export function createTerminalInstance(
   rows: number,
   appearance?: Partial<TerminalAppearanceOpts>
 ): Terminal {
+  const themeKey: ResolvedTheme = appearance?.theme ?? "dark";
   return new Terminal({
     cols,
     rows,
@@ -108,7 +88,7 @@ export function createTerminalInstance(
     scrollback: appearance?.scrollback ?? TERM_SCROLLBACK_DEFAULT,
     allowProposedApi: true,
     convertEol: false,
-    theme: XTERM_THEME,
+    theme: XTERM_PALETTES[themeKey],
   });
 }
 

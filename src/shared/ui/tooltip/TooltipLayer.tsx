@@ -11,6 +11,7 @@ import {
   TOOLTIP_RESHOW_DELAY_MS,
   TOOLTIP_SHOW_DELAY_MS,
   TOOLTIP_WARMUP_WINDOW_MS,
+  UI_Z_INDEX,
 } from "@/shared/defaults";
 import {
   computeTooltipPosition,
@@ -365,8 +366,8 @@ export const TooltipLayer: React.FC<{ registry: TooltipRegistry }> = ({ registry
     effectiveVariant === "unstyled"
       ? ""
       : effectiveVariant === "card"
-        ? "rounded-xl border border-slate-700/85 bg-[#0d131f]/95 p-2.5 text-xs text-slate-100 shadow-[0_14px_36px_rgba(0,0,0,0.75)] backdrop-blur-md"
-        : "w-max max-w-[340px] max-h-[200px] overflow-hidden break-words rounded-lg border border-slate-700/85 bg-slate-900/95 px-2.5 py-1.5 text-[11px] font-medium leading-snug text-slate-100 shadow-[0_10px_28px_rgba(0,0,0,0.68)] backdrop-blur-md";
+        ? "rounded-ct-xl border border-ct-border bg-ct-elevated/95 p-2.5 text-xs text-ct-fg shadow-ct-popover backdrop-blur-md"
+        : "w-max max-w-[340px] max-h-[200px] overflow-hidden break-words rounded-ct-md border border-ct-border bg-ct-elevated/95 px-2.5 py-1.5 text-[11px] font-medium leading-snug text-ct-fg shadow-ct-popover backdrop-blur-md";
 
   const animClass = pos
     ? active.warm
@@ -391,7 +392,7 @@ export const TooltipLayer: React.FC<{ registry: TooltipRegistry }> = ({ registry
               visibility: "hidden",
             }
       }
-      className={`pointer-events-none fixed z-[120] select-none ${variantClasses} ${animClass}`}
+      className={`pointer-events-none fixed ${UI_Z_INDEX.tooltip} select-none ${variantClasses} ${animClass}`}
     >
       {renderedContent}
     </div>,

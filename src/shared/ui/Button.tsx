@@ -1,5 +1,6 @@
 import React, { forwardRef } from "react";
 import { Loader2 } from "lucide-react";
+import { useLockedAsyncButton } from "./useLockedAsyncButton";
 
 export type ButtonVariant =
   | "primary"
@@ -21,6 +22,34 @@ export interface ButtonProps
   rightIcon?: React.ReactNode;
 }
 
+const SIZE_CLASSES: Record<ButtonSize, { box: string; gap: string; spinner: string }> = {
+  xs: {
+    box: "h-6 px-2 text-[11px] rounded-ct-sm",
+    gap: "gap-1",
+    spinner: "w-3 h-3",
+  },
+  sm: {
+    box: "h-7 px-2.5 text-xs rounded-ct-md",
+    gap: "gap-1.5",
+    spinner: "w-3.5 h-3.5",
+  },
+  md: {
+    box: "h-8 px-3.5 text-xs rounded-ct-md",
+    gap: "gap-1.5",
+    spinner: "w-3.5 h-3.5",
+  },
+  lg: {
+    box: "h-9 px-4 text-sm rounded-ct-md",
+    gap: "gap-2",
+    spinner: "w-4 h-4",
+  },
+  icon: {
+    box: "h-7 w-7 p-0 rounded-ct-md",
+    gap: "gap-0",
+    spinner: "w-3.5 h-3.5",
+  },
+};
+
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
   (
     {
@@ -33,56 +62,73 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       rightIcon,
       disabled = false,
       className = "",
+      style,
       type = "button",
       title,
+      onClick,
       ...rest
     },
-    ref
+    forwardedRef
   ) => {
+    const { ref, isBusy, isDisabled, lockedStyle, handleClick } =
+      useLockedAsyncButton({
+        disabled,
+        loading,
+        style,
+        onClick,
+        forwardedRef,
+      });
+
     const variantClasses = active
-      ? "border-sky-500/50 bg-sky-500/20 text-sky-300 hover:bg-sky-500/25 active:bg-sky-500/30 font-medium shadow-sm focus-visible:ring-2 focus-visible:ring-sky-500/50"
+      ? "border-ct-accent-border bg-ct-accent-soft text-ct-accent-fg hover:bg-ct-accent-soft-hover active:bg-ct-accent-soft-hover font-medium shadow-ct-sm focus-visible:ring-2 focus-visible:ring-ct-ring"
       : {
           primary:
-            "border-transparent bg-sky-500 hover:bg-sky-400 active:bg-sky-600 text-slate-950 font-medium shadow-sm focus-visible:ring-2 focus-visible:ring-sky-500/50",
+            "border-transparent bg-ct-accent hover:bg-ct-accent-hover active:bg-ct-accent-active text-ct-accent-on font-medium shadow-ct-sm focus-visible:ring-2 focus-visible:ring-ct-ring",
           secondary:
-            "border-slate-700/60 bg-slate-800 hover:bg-slate-700 active:bg-slate-900 text-slate-200 font-medium focus-visible:ring-2 focus-visible:ring-slate-500/50",
+            "border-ct-border bg-ct-subtle hover:bg-ct-hover active:bg-ct-active text-ct-fg font-medium focus-visible:ring-2 focus-visible:ring-ct-ring-neutral",
           success:
-            "border-transparent bg-emerald-500 hover:bg-emerald-400 active:bg-emerald-600 text-slate-950 font-medium shadow-sm focus-visible:ring-2 focus-visible:ring-emerald-500/50",
+            "border-transparent bg-ct-success hover:bg-ct-success-hover active:bg-ct-success-active text-ct-success-on font-medium shadow-ct-sm focus-visible:ring-2 focus-visible:ring-ct-ring",
           danger:
-            "border-transparent bg-rose-500 hover:bg-rose-400 active:bg-rose-600 text-white font-medium shadow-sm focus-visible:ring-2 focus-visible:ring-rose-500/50",
+            "border-transparent bg-ct-danger hover:bg-ct-danger-hover active:bg-ct-danger-active text-ct-danger-on font-medium shadow-ct-sm focus-visible:ring-2 focus-visible:ring-ct-ring",
           outline:
-            "border-slate-700/80 hover:border-slate-600 bg-slate-950/60 hover:bg-slate-800 active:bg-slate-900 active:border-slate-500 text-slate-200 font-medium focus-visible:ring-2 focus-visible:ring-slate-500/50",
+            "border-ct-border hover:border-ct-border-strong bg-ct-surface hover:bg-ct-hover active:bg-ct-active text-ct-fg font-medium focus-visible:ring-2 focus-visible:ring-ct-ring-neutral",
           ghost:
-            "border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/80 active:bg-slate-800 font-medium focus-visible:ring-2 focus-visible:ring-slate-500/50",
+            "border-transparent text-ct-fg-muted hover:text-ct-fg hover:bg-ct-hover active:bg-ct-active font-medium focus-visible:ring-2 focus-visible:ring-ct-ring-neutral",
         }[variant];
 
-    const sizeClasses = {
-      xs: "h-6 px-2 text-[11px] rounded-md gap-1",
-      sm: "h-7 px-2.5 text-xs rounded-lg gap-1.5",
-      md: "h-8 px-3.5 text-xs rounded-lg gap-1.5",
-      lg: "h-9 px-4 text-sm rounded-lg gap-2",
-      icon: "h-7 w-7 p-0 rounded-lg flex items-center justify-center",
-    }[size];
-
-    const isDisabled = disabled || loading;
+    const sizeSpec = SIZE_CLASSES[size];
 
     return (
       <button
         ref={ref}
         type={type}
         disabled={isDisabled}
+        aria-busy={isBusy || undefined}
         data-tooltip={title || undefined}
-        className={`inline-flex items-center justify-center select-none whitespace-nowrap transition-all duration-150 active:scale-[0.97] focus:outline-none cursor-pointer border box-border disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none ${variantClasses} ${sizeClasses} ${className}`}
+        style={lockedStyle}
+        onClick={handleClick}
+        className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden select-none whitespace-nowrap transition-colors duration-150 focus:outline-none cursor-pointer border box-border disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none ${variantClasses} ${sizeSpec.box} ${className}`}
         {...rest}
       >
-        {loading ? (
-          <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
-        ) : (
-          leftIcon && <span className="shrink-0 flex items-center">{leftIcon}</span>
-        )}
-        {children && <span>{children}</span>}
-        {!loading && rightIcon && (
-          <span className="shrink-0 flex items-center">{rightIcon}</span>
+        <span
+          aria-hidden={isBusy || undefined}
+          className={`inline-flex items-center justify-center min-w-0 max-w-full ${sizeSpec.gap} ${
+            isBusy ? "invisible" : ""
+          }`}
+        >
+          {leftIcon && <span className="shrink-0 flex items-center">{leftIcon}</span>}
+          {children != null && children !== false && (
+            <span className="truncate">{children}</span>
+          )}
+          {rightIcon && <span className="shrink-0 flex items-center">{rightIcon}</span>}
+        </span>
+        {isBusy && (
+          <span
+            data-button-spinner="true"
+            className="pointer-events-none absolute inset-0 flex items-center justify-center"
+          >
+            <Loader2 className={`${sizeSpec.spinner} animate-spin shrink-0`} />
+          </span>
         )}
       </button>
     );

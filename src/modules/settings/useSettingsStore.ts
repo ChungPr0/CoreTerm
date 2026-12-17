@@ -20,6 +20,7 @@ const CATEGORY_KEYS: Record<SettingsCategoryId, Array<keyof AppSettingsValues>> 
     "centerOnLaunch",
   ],
   appearance: [
+    "themeMode",
     "alwaysOnTop",
     "useActiveTabTitle",
     "showAdminShield",

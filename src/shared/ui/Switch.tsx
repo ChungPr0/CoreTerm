@@ -1,5 +1,7 @@
 import React from "react";
 
+export type SwitchTone = "sky" | "accent" | "rose" | "danger" | "emerald" | "success";
+
 export interface SwitchProps {
   checked: boolean;
   onChange?: (checked: boolean) => void;
@@ -7,7 +9,7 @@ export interface SwitchProps {
   label?: React.ReactNode;
   description?: React.ReactNode;
   size?: "sm" | "md";
-  tone?: "sky" | "rose" | "emerald";
+  tone?: SwitchTone;
   className?: string;
   id?: string;
   "aria-label"?: string;
@@ -20,7 +22,7 @@ export const Switch: React.FC<SwitchProps> = ({
   label,
   description,
   size = "md",
-  tone = "sky",
+  tone = "accent",
   className = "",
   id,
   "aria-label": ariaLabel,
@@ -34,15 +36,15 @@ export const Switch: React.FC<SwitchProps> = ({
       ? "translate-x-3"
       : "translate-x-0"
     : checked
-    ? "translate-x-4"
-    : "translate-x-0";
+      ? "translate-x-4"
+      : "translate-x-0";
 
   const toneBg =
-    tone === "rose"
-      ? "bg-rose-500"
-      : tone === "emerald"
-      ? "bg-emerald-500"
-      : "bg-sky-500";
+    tone === "rose" || tone === "danger"
+      ? "bg-ct-danger"
+      : tone === "emerald" || tone === "success"
+        ? "bg-ct-success"
+        : "bg-ct-accent";
 
   const switchButton = (
     <button
@@ -56,12 +58,12 @@ export const Switch: React.FC<SwitchProps> = ({
         e.stopPropagation();
         if (!disabled) onChange?.(!checked);
       }}
-      className={`relative inline-flex ${trackSize} shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/50 focus-visible:ring-offset-1 focus-visible:ring-offset-slate-900 ${
-        checked ? toneBg : "bg-slate-700 hover:bg-slate-600"
+      className={`relative inline-flex ${trackSize} shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus-visible:ring-2 focus-visible:ring-ct-ring ${
+        checked ? toneBg : "bg-ct-border-strong hover:bg-ct-fg-subtle"
       } ${disabled ? "opacity-50 cursor-not-allowed" : ""} ${className}`}
     >
       <span
-        className={`pointer-events-none inline-block ${knobSize} transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${knobTranslate}`}
+        className={`pointer-events-none inline-block ${knobSize} transform rounded-full bg-ct-switch-thumb shadow-ct-sm ring-0 transition duration-200 ease-in-out ${knobTranslate}`}
       />
     </button>
   );
@@ -82,10 +84,10 @@ export const Switch: React.FC<SwitchProps> = ({
       {switchButton}
       <div className="flex flex-col">
         {label && (
-          <span className="text-xs text-slate-200 font-medium">{label}</span>
+          <span className="text-xs text-ct-fg font-medium">{label}</span>
         )}
         {description && (
-          <span className="text-[11px] text-slate-400">{description}</span>
+          <span className="text-[11px] text-ct-fg-muted">{description}</span>
         )}
       </div>
     </div>

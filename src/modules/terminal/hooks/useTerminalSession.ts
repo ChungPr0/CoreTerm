@@ -11,6 +11,7 @@ import {
   TERM_RESIZE_DEBOUNCE_MS,
 } from "@/shared/defaults";
 import { useI18n } from "@/shared/i18n";
+import { XTERM_PALETTES, useTheme } from "@/shared/theme";
 import { copyText, readText } from "@/shared/utils/clipboard";
 import { extractRawErrorMessage, formatLocalizedError } from "@/shared/utils/formatError";
 import { useSettingsStore } from "@/modules/settings/useSettingsStore";
@@ -78,6 +79,7 @@ export function useTerminalSession({
   onElevationCancelled,
 }: UseTerminalSessionOpts) {
   const { t } = useI18n();
+  const { resolvedTheme } = useTheme();
   const tRef = useRef(t);
   tRef.current = t;
   const onPresentWindowRef = useRef(onPresentWindow);
@@ -146,6 +148,7 @@ export function useTerminalSession({
     cursorStyle: terminalCursorStyle,
     cursorBlink: terminalCursorBlink,
     scrollback: terminalScrollback,
+    theme: resolvedTheme,
   });
   appearanceRef.current = {
     fontSize: zoomFontSize,
@@ -154,6 +157,7 @@ export function useTerminalSession({
     cursorStyle: terminalCursorStyle,
     cursorBlink: terminalCursorBlink,
     scrollback: terminalScrollback,
+    theme: resolvedTheme,
   };
   const copyOnSelectRef = useRef(terminalCopyOnSelect);
   copyOnSelectRef.current = terminalCopyOnSelect;
@@ -545,6 +549,7 @@ export function useTerminalSession({
     term.options.cursorStyle = terminalCursorStyle;
     term.options.cursorBlink = terminalCursorBlink;
     term.options.scrollback = terminalScrollback;
+    term.options.theme = XTERM_PALETTES[resolvedTheme];
     fitNow(true);
   }, [
     zoomFontSize,
@@ -553,6 +558,7 @@ export function useTerminalSession({
     terminalCursorStyle,
     terminalCursorBlink,
     terminalScrollback,
+    resolvedTheme,
     fitNow,
   ]);
 

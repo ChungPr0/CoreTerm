@@ -32,9 +32,9 @@ export const HostOptionsSection: React.FC<HostOptionsSectionProps> = ({
   const { t } = useI18n();
 
   return (
-    <div className="p-3 rounded-lg bg-slate-950/60 border border-slate-800/80 space-y-3">
-      <div className="flex items-center gap-1.5 text-slate-200 font-semibold">
-        <ShieldCheck className="w-4 h-4 text-sky-400" />
+    <div className="p-3 rounded-ct-lg bg-ct-panel border border-ct-border space-y-3">
+      <div className="flex items-center gap-1.5 text-ct-fg font-semibold">
+        <ShieldCheck className="w-4 h-4 text-ct-accent-fg" />
         <span>{t("ssh.title")}</span>
       </div>
 

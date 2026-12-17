@@ -214,7 +214,7 @@ export const FileList: React.FC<FileListProps> = ({
       onMouseEnter={onActivatePane}
       onFocusCapture={onActivatePane}
       onKeyDown={handleContainerKeyDown}
-      className="relative flex min-h-0 min-w-0 flex-1 select-none flex-col bg-[#0d1117]"
+      className="relative flex min-h-0 min-w-0 flex-1 select-none flex-col bg-ct-surface"
     >
       <FileListHeader
         kind={kind}
@@ -319,36 +319,36 @@ export const FileList: React.FC<FileListProps> = ({
                   }}
                   className={`cursor-pointer select-none transition-colors duration-100 ${
                     isDropTarget
-                      ? "ring-2 ring-inset ring-[#58a6ff] bg-[#1f6feb]/35 text-[#e6edf3]"
+                      ? "ring-2 ring-inset ring-ct-accent bg-ct-accent-soft-hover text-ct-fg"
                       : isSelected
-                      ? "bg-[#1f6feb]/25 text-[#e6edf3]"
-                      : "text-[#c9d1d9] hover:bg-[#161b22]"
+                        ? "bg-ct-accent-soft text-ct-fg"
+                        : "text-ct-fg-secondary hover:bg-ct-hover"
                   }`}
                 >
-                  <td className="border-b border-[#161b22]/70 px-3 py-1.5">
+                  <td className="border-b border-ct-border-subtle px-3 py-1.5">
                     <div className={`flex min-w-0 items-center gap-2 ${dimTextCls}`}>
                       {item.isDir ? (
-                        <Folder className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+                        <Folder className="h-3.5 w-3.5 shrink-0 text-ct-warning-fg" />
                       ) : item.isSymlink ? (
-                        <FileSymlink className="h-3.5 w-3.5 shrink-0 text-cyan-400" />
+                        <FileSymlink className="h-3.5 w-3.5 shrink-0 text-ct-accent-fg" />
                       ) : (
-                        <File className="h-3.5 w-3.5 shrink-0 text-[#8b949e]" />
+                        <File className="h-3.5 w-3.5 shrink-0 text-ct-fg-muted" />
                       )}
                       <span className="truncate">{sanitizeTooltipText(item.name)}</span>
                     </div>
                   </td>
-                  <td className="border-b border-[#161b22]/70 px-2.5 py-1.5 text-right font-mono text-[11px] text-[#8b949e]">
+                  <td className="border-b border-ct-border-subtle px-2.5 py-1.5 text-right font-mono text-[11px] text-ct-fg-muted">
                     <div className={`truncate ${dimMetaCls}`}>{item.isDir ? "-" : fmtSize(item.size)}</div>
                   </td>
-                  <td className="border-b border-[#161b22]/70 px-2.5 py-1.5 font-mono text-[11px] text-[#8b949e]">
+                  <td className="border-b border-ct-border-subtle px-2.5 py-1.5 font-mono text-[11px] text-ct-fg-muted">
                     <div className={`truncate ${dimMetaCls}`}>{fmtTime(item.mtimeMs)}</div>
                   </td>
                   {showPerms && (
-                    <td className="border-b border-[#161b22]/70 px-2.5 py-1.5 font-mono text-[11px] text-[#8b949e]">
+                    <td className="border-b border-ct-border-subtle px-2.5 py-1.5 font-mono text-[11px] text-ct-fg-muted">
                       <div className={`truncate ${dimMetaCls}`}>
                         {item.perms || "-"}
                         {item.mode != null && (
-                          <span className="ml-1 text-[#6e7681]">({fmtMode(item.mode)})</span>
+                          <span className="ml-1 text-ct-fg-subtle">({fmtMode(item.mode)})</span>
                         )}
                       </div>
                     </td>
@@ -362,9 +362,9 @@ export const FileList: React.FC<FileListProps> = ({
         {loading && visibleItems.length === 0 && (
           <div
             onContextMenu={(e) => handleEmptyContextMenu(e, true)}
-            className="flex h-36 flex-col items-center justify-center gap-2.5 text-xs text-[#8b949e]"
+            className="flex h-36 flex-col items-center justify-center gap-2.5 text-xs text-ct-fg-muted"
           >
-            <RefreshCw className="h-5 w-5 animate-spin text-[#58a6ff]" />
+            <RefreshCw className="h-5 w-5 animate-spin text-ct-accent-fg" />
             <span>{emptyMessage || t("common.loading")}</span>
           </div>
         )}
@@ -372,7 +372,7 @@ export const FileList: React.FC<FileListProps> = ({
         {!loading && visibleItems.length === 0 && (
           <div
             onContextMenu={(e) => handleEmptyContextMenu(e, true)}
-            className="flex h-32 items-center justify-center text-xs text-[#6e7681]"
+            className="flex h-32 items-center justify-center text-xs text-ct-fg-subtle"
           >
             {emptyMessage || t("files.empty_dir")}
           </div>
@@ -382,18 +382,18 @@ export const FileList: React.FC<FileListProps> = ({
       {!hideFooter && (
         <div
           onContextMenu={(e) => handleEmptyContextMenu(e, false)}
-          className="flex h-6 shrink-0 items-center justify-between border-t border-[#21262d] bg-[#0b1016] px-3 text-[11px] text-[#8b949e]"
+          className="flex h-6 shrink-0 items-center justify-between border-t border-ct-border bg-ct-panel px-3 text-[11px] text-ct-fg-muted"
         >
           <span>{t("files.items_count", { count: visibleItems.length })}</span>
           {selected.length > 0 && (
-            <span className="text-[#58a6ff]">{t("files.selected_count", { count: selected.length })}</span>
+            <span className="text-ct-accent-fg">{t("files.selected_count", { count: selected.length })}</span>
           )}
         </div>
       )}
 
       {dropActive && (
-        <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center border-2 border-dashed border-[#388bfd] bg-[#1f6feb]/15">
-          <div className="rounded-md border border-[#388bfd] bg-[#0d1117]/95 px-4 py-2 text-xs font-medium text-[#e6edf3] shadow-lg">
+        <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center border-2 border-dashed border-ct-accent bg-ct-accent-soft">
+          <div className="rounded-ct-sm border border-ct-accent-border bg-ct-elevated/95 px-4 py-2 text-xs font-medium text-ct-fg shadow-ct-popover">
             {dropLabel}
           </div>
         </div>

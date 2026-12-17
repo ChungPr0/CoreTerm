@@ -71,7 +71,7 @@ function buildOpenSshEntry(
   return {
     id: "tab-ssh-open",
     label: t("ctx.ssh_open_tab"),
-    icon: <Server className="h-3.5 w-3.5 text-emerald-400" />,
+    icon: <Server className="h-3.5 w-3.5 text-ct-success-fg" />,
     onSelect: () => onConnectHost(profile),
   };
 }
@@ -84,7 +84,7 @@ function buildOpenSftpEntry(
   return {
     id: "tab-sftp-separate",
     label: t("ctx.sftp_open_tab"),
-    icon: <FolderSync className="h-3.5 w-3.5 text-emerald-400" />,
+    icon: <FolderSync className="h-3.5 w-3.5 text-ct-success-fg" />,
     onSelect: () => onOpenSftp(profile),
   };
 }
@@ -130,7 +130,7 @@ export function buildTabContextItems({
     items.push({
       id: "tab-find",
       label: t("ctx.find"),
-      icon: <Search className="h-3.5 w-3.5 text-sky-400" />,
+      icon: <Search className="h-3.5 w-3.5 text-ct-accent-fg" />,
       shortcut: "Ctrl+F",
       onSelect: () => onFindInTab(tab.tabId),
     });
@@ -146,7 +146,7 @@ export function buildTabContextItems({
       {
         id: "tab-find",
         label: t("ctx.find"),
-        icon: <Search className="h-3.5 w-3.5 text-sky-400" />,
+        icon: <Search className="h-3.5 w-3.5 text-ct-accent-fg" />,
         shortcut: "Ctrl+F",
         onSelect: () => onFindInTab(tab.tabId),
       }
@@ -163,7 +163,7 @@ export function buildTabContextItems({
         items.push({
           id: "tab-explorer-open-term",
           label: t("files.open_in_terminal"),
-          icon: <Terminal className="h-3.5 w-3.5 text-emerald-400" />,
+          icon: <Terminal className="h-3.5 w-3.5 text-ct-success-fg" />,
           onSelect: () => onOpenDirectoryInTerminal(cwdToUse),
         });
       }
@@ -172,7 +172,7 @@ export function buildTabContextItems({
     items.push({
       id: "tab-find",
       label: t("ctx.find"),
-      icon: <Search className="h-3.5 w-3.5 text-sky-400" />,
+      icon: <Search className="h-3.5 w-3.5 text-ct-accent-fg" />,
       shortcut: "Ctrl+F",
       onSelect: () => onFindInTab(tab.tabId),
     });
@@ -189,7 +189,7 @@ export function buildTabContextItems({
       items.push({
         id: "tab-reconnect",
         label: t("common.reconnect"),
-        icon: <RotateCw className="h-3.5 w-3.5 text-sky-400" />,
+        icon: <RotateCw className="h-3.5 w-3.5 text-ct-accent-fg" />,
         disabled: connecting,
         onSelect: () => onReconnectTab(tab.tabId),
       });
@@ -214,7 +214,7 @@ export function buildTabContextItems({
       items.push({
         id: "tab-rename",
         label: t("ctx.rename_tab"),
-        icon: <Edit3 className="h-3.5 w-3.5 text-sky-400" />,
+        icon: <Edit3 className="h-3.5 w-3.5 text-ct-accent-fg" />,
         onSelect: () => onRenameTab(tab.tabId),
       });
     }
@@ -223,7 +223,7 @@ export function buildTabContextItems({
       items.push({
         id: "tab-find",
         label: t("ctx.find"),
-        icon: <Search className="h-3.5 w-3.5 text-sky-400" />,
+        icon: <Search className="h-3.5 w-3.5 text-ct-accent-fg" />,
         shortcut: getShortcutChord("termFind", kb),
         onSelect: () => onFindInTab(tab.tabId),
       });
@@ -233,7 +233,7 @@ export function buildTabContextItems({
       items.push({
         id: "tab-reconnect",
         label: t("common.reconnect"),
-        icon: <RotateCw className="h-3.5 w-3.5 text-sky-400" />,
+        icon: <RotateCw className="h-3.5 w-3.5 text-ct-accent-fg" />,
         disabled: connecting,
         onSelect: () => onReconnectTab(tab.tabId),
       });
@@ -245,7 +245,7 @@ export function buildTabContextItems({
         items.push({
           id: "tab-explorer-separate",
           label: t("ctx.explorer_open_tab"),
-          icon: <FolderOpen className="h-3.5 w-3.5 text-sky-400" />,
+          icon: <FolderOpen className="h-3.5 w-3.5 text-ct-accent-fg" />,
           onSelect: () => onOpenExplorer(tab.initialCwd),
         });
       }
@@ -278,7 +278,7 @@ export function buildTabContextItems({
     items.push({
       id: "tab-settings",
       label: t("ctx.settings"),
-      icon: <SettingsIcon className="h-3.5 w-3.5 text-slate-300" />,
+      icon: <SettingsIcon className="h-3.5 w-3.5 text-ct-fg-secondary" />,
       shortcut: getShortcutChord("openSettings", kb),
       onSelect: onOpenSettings,
     });
@@ -344,7 +344,7 @@ export function buildTabBarContextItems({
     items.push({
       id: "tabbar-explorer",
       label: t("ctx.explorer_open_tab"),
-      icon: <FolderOpen className="h-3.5 w-3.5 text-sky-400" />,
+      icon: <FolderOpen className="h-3.5 w-3.5 text-ct-accent-fg" />,
       onSelect: onOpenExplorer,
     });
   }
@@ -353,7 +353,7 @@ export function buildTabBarContextItems({
     items.push({
       id: "tabbar-settings",
       label: t("ctx.settings"),
-      icon: <SettingsIcon className="h-3.5 w-3.5 text-slate-300" />,
+      icon: <SettingsIcon className="h-3.5 w-3.5 text-ct-fg-secondary" />,
       shortcut: getShortcutChord("openSettings", kb),
       onSelect: onOpenSettings,
     });

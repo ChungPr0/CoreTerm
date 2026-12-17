@@ -1,7 +1,8 @@
 import React from "react";
-import { Palette } from "lucide-react";
+import { Monitor, Moon, Palette, Sun } from "lucide-react";
 import { useI18n } from "@/shared/i18n";
-import { Select, Switch } from "@/shared/ui";
+import type { ThemeMode } from "@/shared/theme";
+import { SegmentedControl, Select, Switch } from "@/shared/ui";
 import type { AppSettingsValues, NewTabPosition, TabWidthMode } from "../types";
 import {
   matchesSettingsQuery,
@@ -26,6 +27,17 @@ export const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps>
 }) => {
   const { t } = useI18n();
 
+  const showThemeMode = matchesSettingsQuery(
+    query,
+    t("settings.cat_appearance"),
+    t("settings.group_appearance"),
+    t("settings.theme_mode"),
+    t("settings.theme_mode_desc"),
+    t("settings.theme_system"),
+    t("settings.theme_light"),
+    t("settings.theme_dark"),
+    "theme dark light system mode color scheme"
+  );
   const showActiveTitle = matchesSettingsQuery(
     query,
     t("settings.cat_appearance"),
@@ -81,6 +93,7 @@ export const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps>
   );
 
   const anyVisible =
+    showThemeMode ||
     showActiveTitle ||
     showAlwaysOnTop ||
     showAdminShield ||
@@ -97,6 +110,39 @@ export const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps>
         title={t("settings.cat_appearance")}
         description={t("settings.cat_appearance_desc")}
       />
+
+      <SettingsCard title={t("settings.group_appearance")}>
+        <SettingsRow
+          visible={showThemeMode}
+          title={t("settings.theme_mode")}
+          description={t("settings.theme_mode_desc")}
+        >
+          <SegmentedControl<ThemeMode>
+            size="sm"
+            value={settings.themeMode}
+            onChange={(mode) => onPatch({ themeMode: mode })}
+            aria-label={t("settings.theme_mode")}
+            className="w-72 whitespace-nowrap"
+            options={[
+              {
+                value: "system",
+                label: t("settings.theme_system"),
+                icon: <Monitor className="w-3.5 h-3.5" />,
+              },
+              {
+                value: "light",
+                label: t("settings.theme_light"),
+                icon: <Sun className="w-3.5 h-3.5" />,
+              },
+              {
+                value: "dark",
+                label: t("settings.theme_dark"),
+                icon: <Moon className="w-3.5 h-3.5" />,
+              },
+            ]}
+          />
+        </SettingsRow>
+      </SettingsCard>
 
       <SettingsCard title={t("settings.group_window")}>
         <SettingsRow

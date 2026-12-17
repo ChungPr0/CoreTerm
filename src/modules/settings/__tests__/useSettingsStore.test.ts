@@ -235,6 +235,7 @@ describe("useSettingsStore", () => {
     expect(hydrated.sftpConflictPolicy).toBe("SKIP");
     expect(hydrated.defaultShellId).toBe("cmd");
     expect(hydrated.terminalFontSize).toBe(DEFAULT_SETTINGS.terminalFontSize);
+    expect(hydrated.themeMode).toBe("system");
     expect(hydrated.sshDefaultPort).toBe(22);
     expect(hydrated.sftpShowHiddenFiles).toBe(true);
     expect(hydrated.editorTabSize).toBe(4);
@@ -259,6 +260,7 @@ describe("useSettingsStore", () => {
       newInstanceBehavior: "unknown",
       launchMode: "unknown",
       centerOnLaunch: "yes",
+      themeMode: "neon_pink",
       alwaysOnTop: 123,
       useActiveTabTitle: "invalid",
       showAdminShield: 99,
@@ -292,6 +294,7 @@ describe("useSettingsStore", () => {
     expect(clamped.newInstanceBehavior).toBe("attach");
     expect(clamped.launchMode).toBe("default");
     expect(clamped.centerOnLaunch).toBe(false);
+    expect(clamped.themeMode).toBe("system");
     expect(clamped.alwaysOnTop).toBe(false);
     expect(clamped.useActiveTabTitle).toBe(true);
     expect(clamped.showAdminShield).toBe(true);
@@ -317,6 +320,7 @@ describe("useSettingsStore", () => {
       newInstanceBehavior: "new_window",
       launchMode: "maximized",
       centerOnLaunch: true,
+      themeMode: "light",
       alwaysOnTop: true,
       useActiveTabTitle: false,
       showAdminShield: false,
@@ -343,6 +347,7 @@ describe("useSettingsStore", () => {
     expect(useSettingsStore.getState().settings.newInstanceBehavior).toBe("new_window");
     expect(useSettingsStore.getState().settings.launchMode).toBe("maximized");
     expect(useSettingsStore.getState().settings.centerOnLaunch).toBe(true);
+    expect(useSettingsStore.getState().settings.themeMode).toBe("light");
     expect(useSettingsStore.getState().settings.alwaysOnTop).toBe(true);
     expect(useSettingsStore.getState().settings.terminalFontSize).toBe(18);
     expect(useSettingsStore.getState().settings.terminalCopyOnSelect).toBe(true);
@@ -374,6 +379,7 @@ describe("useSettingsStore", () => {
     expect(useSettingsStore.getState().settings.terminalFontSize).toBe(18);
 
     useSettingsStore.getState().resetCategorySettings("appearance");
+    expect(useSettingsStore.getState().settings.themeMode).toBe("system");
     expect(useSettingsStore.getState().settings.alwaysOnTop).toBe(false);
     expect(useSettingsStore.getState().settings.useActiveTabTitle).toBe(true);
     expect(useSettingsStore.getState().settings.showAdminShield).toBe(true);

@@ -268,7 +268,7 @@ export const AppModals: React.FC<AppModalsProps> = ({
           confirmAutoFocus
           onConfirm={onConfirmCloseTabsPrompt}
         >
-          <p className="text-xs text-slate-300 leading-relaxed">
+          <p className="text-xs text-ct-fg-secondary leading-relaxed">
             {closeTabsPrompt?.mode === "window"
               ? t("window.close_multi_tabs_desc", { count: closeTabsPrompt.count })
               : t("window.close_other_tabs_desc", {

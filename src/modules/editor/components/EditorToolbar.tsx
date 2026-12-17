@@ -88,28 +88,28 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
   const statusMeta = useMemo(() => {
     if (!isRemote) {
       return {
-        dot: "bg-sky-400",
-        text: "text-sky-300",
+        dot: "bg-ct-accent",
+        text: "text-ct-accent-fg",
         label: "",
       };
     }
     if (isRemoteOffline) {
       return {
-        dot: "bg-rose-400",
-        text: "text-rose-300",
+        dot: "bg-ct-danger",
+        text: "text-ct-danger-fg",
         label: t("sftp.disconnected"),
       };
     }
     if (isRemoteConnecting || connecting) {
       return {
-        dot: "bg-sky-400 animate-pulse shadow-[0_0_8px_rgba(56,189,248,0.7)]",
-        text: "text-sky-300",
+        dot: "bg-ct-accent animate-pulse",
+        text: "text-ct-accent-fg",
         label: t("sftp.connecting"),
       };
     }
     return {
-      dot: "bg-emerald-400",
-      text: "text-emerald-300",
+      dot: "bg-ct-success",
+      text: "text-ct-success-fg",
       label: t("sftp.connected"),
     };
   }, [connecting, isRemote, isRemoteConnecting, isRemoteOffline, t]);
@@ -117,7 +117,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
   return (
     <div
       onContextMenu={onContextMenu}
-      className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-[#21262d] bg-[#161b22] px-3 select-none"
+      className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-ct-border bg-ct-panel px-3 select-none"
     >
       <div className="flex min-w-0 flex-1 items-center gap-2">
         <div
@@ -130,12 +130,12 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
             data-tooltip={statusMeta.label || hostLabel}
             data-tooltip-placement="bottom"
           />
-          <span className="truncate font-semibold text-[#e6edf3]">
+          <span className="truncate font-semibold text-ct-fg">
             {t("editor.title")} — {hostLabel}
           </span>
           {isRemote && sudoMode && (
             <span
-              className="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-[9px] font-semibold leading-none text-amber-300 shrink-0"
+              className="px-1.5 py-0.5 rounded-ct-xs bg-ct-warning-soft border border-ct-warning-border text-[9px] font-semibold leading-none text-ct-warning-fg shrink-0"
               data-tooltip={t("editor.sudo_badge_tooltip")}
               data-tooltip-placement="bottom"
             >
@@ -168,14 +168,16 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
             });
           }}
           onDoubleClick={onCopyPath}
-          className="no-scrollbar flex h-6 min-w-0 flex-1 cursor-pointer active:cursor-grabbing items-center gap-0.5 overflow-x-auto rounded border border-[#21262d] bg-[#0d1117] px-2 font-mono text-[11px] text-[#c9d1d9]"
+          className="no-scrollbar flex h-6 min-w-0 flex-1 cursor-pointer active:cursor-grabbing items-center gap-0.5 overflow-x-auto rounded-ct-sm border border-ct-border bg-ct-input px-2 font-mono text-[11px] text-ct-fg-secondary"
         >
           {crumbs.map((c, idx) => (
             <React.Fragment key={c.path}>
-              {idx > 0 && <ChevronRight className="h-3 w-3 shrink-0 text-[#484f58]" />}
+              {idx > 0 && <ChevronRight className="h-3 w-3 shrink-0 text-ct-fg-subtle" />}
               <span
                 className={`shrink-0 whitespace-nowrap px-0.5 ${
-                  idx === crumbs.length - 1 ? "font-semibold text-[#e6edf3]" : "text-[#8b949e]"
+                  idx === crumbs.length - 1
+                    ? "font-semibold text-ct-fg"
+                    : "text-ct-fg-muted"
                 }`}
               >
                 {c.label}
@@ -195,6 +197,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
       <div className="flex shrink-0 items-center gap-1">
         <IconButton
           size="sm"
+          tone="accent"
           active={findOpen}
           disabled={!editorReady}
           onClick={onOpenFind}
@@ -203,6 +206,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
         />
         <IconButton
           size="sm"
+          tone="accent"
           active={gotoOpen}
           disabled={!editorReady}
           onClick={onOpenGoto}
@@ -210,10 +214,11 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
           icon={<Hash className="h-3.5 w-3.5" />}
         />
 
-        <div className="mx-1 h-4 w-px bg-[#21262d]" />
+        <div className="mx-1 h-4 w-px bg-ct-border" />
 
         <IconButton
           size="sm"
+          tone="accent"
           active={wordWrap}
           disabled={!editorReady}
           onClick={onToggleWordWrap}
@@ -235,20 +240,18 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
         >
           <IconButton
             size="sm"
-            tone={effectiveReadonly ? "rose" : "default"}
+            tone={effectiveReadonly ? "danger" : "neutral"}
             active={effectiveReadonly}
             disabled={!editorReady || (fileReadonly && (!isRemote || isRemoteOffline))}
             onClick={onToggleReadonly}
             className={
               fileReadonly && (!isRemote || isRemoteOffline)
-                ? "border-rose-500/50 bg-rose-500/15 text-rose-400 opacity-100 cursor-not-allowed hover:bg-rose-500/15 hover:text-rose-400"
-                : effectiveReadonly
-                  ? "border-rose-500/50 bg-rose-500/15 text-rose-400"
-                  : ""
+                ? "border-ct-danger-border bg-ct-danger-soft text-ct-danger-fg opacity-100 cursor-not-allowed"
+                : ""
             }
             icon={
               effectiveReadonly ? (
-                <Lock className="h-3.5 w-3.5 text-rose-400" />
+                <Lock className="h-3.5 w-3.5 text-ct-danger-fg" />
               ) : (
                 <LockOpen className="h-3.5 w-3.5" />
               )
@@ -257,35 +260,26 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
         </div>
         <IconButton
           size="sm"
-          disabled={loading || retrying || saving || connecting}
+          loading={loading || retrying || connecting}
+          disabled={saving}
           onClick={onReload}
           title={t("editor.reload")}
-          icon={
-            <RefreshCw
-              className={`h-3.5 w-3.5 ${loading || retrying || connecting ? "animate-spin" : ""}`}
-            />
-          }
+          icon={<RefreshCw className="h-3.5 w-3.5" />}
         />
 
-        <div className="mx-1 h-4 w-px bg-[#21262d]" />
+        <div className="mx-1 h-4 w-px bg-ct-border" />
 
         <IconButton
           size="sm"
-          disabled={!editorReady || effectiveReadonly || !isDirty || saving || isRemoteOffline}
+          tone={isDirty && !effectiveReadonly && !isRemoteOffline ? "accent" : "neutral"}
+          loading={saving}
+          disabled={!editorReady || effectiveReadonly || !isDirty || isRemoteOffline}
           onClick={onSave}
           title={`${t("editor.save")} (Ctrl+S)`}
           className={
-            isDirty && !effectiveReadonly && !isRemoteOffline
-              ? "text-slate-100 hover:text-white"
-              : ""
+            isDirty && !effectiveReadonly && !isRemoteOffline ? "text-ct-accent-fg" : ""
           }
-          icon={
-            saving ? (
-              <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Save className="h-3.5 w-3.5" />
-            )
-          }
+          icon={<Save className="h-3.5 w-3.5" />}
         />
       </div>
     </div>

@@ -1,13 +1,30 @@
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { ActionModal, Button, Checkbox, IconButton, Input, SegmentedControl, Select, Switch } from "../index";
+import {
+  ActionModal,
+  Button,
+  Checkbox,
+  IconButton,
+  Input,
+  MenuItemButton,
+  SegmentedControl,
+  Select,
+  Switch,
+} from "../index";
+import {
+  isPromiseLike,
+  syncLockedButtonDimensions,
+  type DimensionLockState,
+  type MeasurableButtonElement,
+} from "../useLockedAsyncButton";
 
 describe("Shared UI Form Components", () => {
-  it("exports ActionModal, Button, IconButton, SegmentedControl, Input, Select, Checkbox, Switch properly", () => {
+  it("exports ActionModal, Button, IconButton, MenuItemButton, SegmentedControl, Input, Select, Checkbox, Switch properly", () => {
     expect(ActionModal).toBeDefined();
     expect(Button).toBeDefined();
     expect(IconButton).toBeDefined();
+    expect(MenuItemButton).toBeDefined();
     expect(SegmentedControl).toBeDefined();
     expect(Input).toBeDefined();
     expect(Select).toBeDefined();
@@ -37,9 +54,91 @@ describe("Shared UI Form Components", () => {
     });
   });
 
-  describe("Button Component", () => {
-    it("has forwardRef displayName", () => {
+  describe("Button & IconButton Size-Lock and Centered Spinner", () => {
+    it("has forwardRef displayName and omits active:scale distortion", () => {
       expect(Button.displayName).toBe("Button");
+      const html = renderToStaticMarkup(
+        React.createElement(Button, { variant: "primary" }, "Save")
+      );
+      expect(html).not.toContain("active:scale");
+      expect(html).not.toContain("data-button-spinner");
+    });
+
+    it("replaces visible label/icon with centered spinner and disables button while loading", () => {
+      const btnHtml = renderToStaticMarkup(
+        React.createElement(
+          Button,
+          { loading: true, leftIcon: React.createElement("span", null, "L") },
+          "Connect"
+        )
+      );
+      expect(btnHtml).toContain("disabled");
+      expect(btnHtml).toContain('aria-busy="true"');
+      expect(btnHtml).toContain('data-button-spinner="true"');
+      expect(btnHtml).toContain("invisible");
+
+      const iconBtnHtml = renderToStaticMarkup(
+        React.createElement(IconButton, {
+          title: "Refresh",
+          loading: true,
+          icon: React.createElement("span", null, "R"),
+        })
+      );
+      expect(iconBtnHtml).toContain("disabled");
+      expect(iconBtnHtml).toContain('aria-busy="true"');
+      expect(iconBtnHtml).toContain('data-button-spinner="true"');
+      expect(iconBtnHtml).toContain("invisible");
+    });
+
+    it("locks initial non-zero dimensions once and only re-measures when locale changes", () => {
+      let currentRect = { width: 0, height: 0 };
+      const mockEl: MeasurableButtonElement = {
+        style: {
+          width: "",
+          minWidth: "",
+          maxWidth: "",
+          height: "",
+          minHeight: "",
+          maxHeight: "",
+        },
+        getBoundingClientRect: () => currentRect,
+      };
+      const state: DimensionLockState = { dims: null, locale: "vi" };
+
+      // Hidden tab (0x0) does not lock prematurely
+      expect(syncLockedButtonDimensions(mockEl, state, "vi")).toBe(false);
+      expect(state.dims).toBeNull();
+      expect(mockEl.style.width).toBe("");
+
+      // First visible render locks initial dimensions
+      currentRect = { width: 108.5, height: 32 };
+      expect(syncLockedButtonDimensions(mockEl, state, "vi")).toBe(true);
+      expect(state.dims).toEqual({ width: 108.5, height: 32 });
+      expect(mockEl.style.width).toBe("108.5px");
+      expect(mockEl.style.minWidth).toBe("108.5px");
+      expect(mockEl.style.maxWidth).toBe("108.5px");
+      expect(mockEl.style.height).toBe("32px");
+
+      // Subsequent renders with different content keep original locked size
+      currentRect = { width: 180, height: 40 };
+      expect(syncLockedButtonDimensions(mockEl, state, "vi")).toBe(true);
+      expect(state.dims).toEqual({ width: 108.5, height: 32 });
+      expect(mockEl.style.width).toBe("108.5px");
+
+      // Locale switch (vi -> en) unlocks once and locks to new localized label size
+      currentRect = { width: 76, height: 32 };
+      expect(syncLockedButtonDimensions(mockEl, state, "en")).toBe(true);
+      expect(state.dims).toEqual({ width: 76, height: 32 });
+      expect(mockEl.style.width).toBe("76px");
+    });
+
+    it("detects promise-like return values accurately for async onClick handlers", () => {
+      expect(isPromiseLike(undefined)).toBe(false);
+      expect(isPromiseLike(null)).toBe(false);
+      expect(isPromiseLike(false)).toBe(false);
+      expect(isPromiseLike({})).toBe(false);
+      expect(isPromiseLike(Promise.resolve())).toBe(true);
+      expect(isPromiseLike({ then: () => {} })).toBe(true);
     });
   });
 
@@ -61,27 +160,13 @@ describe("Shared UI Form Components", () => {
     });
   });
 
-  describe("Switch Component", () => {
-    it("has correct displayName and function signature", () => {
+  describe("Switch, Checkbox, Input, Select, MenuItemButton Components", () => {
+    it("exposes expected displayNames and function signatures", () => {
       expect(typeof Switch).toBe("function");
-    });
-  });
-
-  describe("Checkbox Component", () => {
-    it("has forwardRef displayName", () => {
       expect(Checkbox.displayName).toBe("Checkbox");
-    });
-  });
-
-  describe("Input Component", () => {
-    it("has forwardRef displayName", () => {
       expect(Input.displayName).toBe("Input");
-    });
-  });
-
-  describe("Select Component", () => {
-    it("has forwardRef displayName", () => {
       expect(Select.displayName).toBe("Select");
+      expect(MenuItemButton.displayName).toBe("MenuItemButton");
     });
   });
 });

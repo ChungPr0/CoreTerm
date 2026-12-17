@@ -65,13 +65,13 @@ export const SudoTransferModal: React.FC<SudoTransferModalProps> = ({
     >
       {prompt && (
         <div className="space-y-2.5 text-xs">
-          <p className="text-slate-300 leading-relaxed">
+          <p className="text-ct-fg-secondary leading-relaxed">
             {prompt.direction === "UPLOAD"
               ? t("sftp.sudo_upload_desc")
               : t("sftp.sudo_download_desc")}
           </p>
           <div
-            className="truncate rounded border border-[#21262d] bg-[#161b22] px-2.5 py-1.5 font-mono text-[11px] text-amber-300"
+            className="truncate rounded-ct-sm border border-ct-border bg-ct-subtle px-2.5 py-1.5 font-mono text-[11px] text-ct-warning-fg"
             data-tooltip={prompt.direction === "UPLOAD" ? prompt.dest_path : prompt.source_path}
           >
             {sanitizeTooltipText(
@@ -82,7 +82,7 @@ export const SudoTransferModal: React.FC<SudoTransferModalProps> = ({
             checked={applyAll}
             onCheckedChange={setApplyAll}
             label={t("sftp.sudo_apply_all")}
-            containerClassName="pt-1 text-[#c9d1d9]"
+            containerClassName="pt-1 text-ct-fg-secondary"
           />
         </div>
       )}

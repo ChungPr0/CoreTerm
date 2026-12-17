@@ -77,7 +77,7 @@ export const KeyGenerateImportForm: React.FC<KeyGenerateImportFormProps> = ({
       <form
         noValidate
         onSubmit={onSubmit}
-        className="p-3.5 rounded-lg bg-slate-950/80 border border-slate-800 space-y-3"
+        className="p-3.5 rounded-ct-lg bg-ct-panel border border-ct-border space-y-3"
       >
         <div className="grid grid-cols-2 gap-3">
           <Input
@@ -85,7 +85,7 @@ export const KeyGenerateImportForm: React.FC<KeyGenerateImportFormProps> = ({
             type="text"
             label={`${t("vault.name")} *`}
             labelExtra={
-              <span className="text-[10px] text-slate-500 font-mono">
+              <span className="text-[10px] text-ct-fg-subtle font-mono">
                 {name.trim().length}/{MAX_KEY_NAME_LEN}
               </span>
             }

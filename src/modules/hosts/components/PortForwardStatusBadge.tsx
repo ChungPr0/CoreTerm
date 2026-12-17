@@ -32,7 +32,7 @@ export const PortForwardStatusBadge: React.FC<PortForwardStatusBadgeProps> = ({
 
     return (
       <span
-        className="text-[11px] text-amber-400 font-medium flex items-center gap-1 font-sans whitespace-nowrap shrink-0"
+        className="text-[11px] text-ct-warning-fg font-medium flex items-center gap-1 font-sans whitespace-nowrap shrink-0"
         data-tooltip={tooltipText}
       >
         <AlertCircle className="w-3 h-3 shrink-0" />
@@ -44,7 +44,7 @@ export const PortForwardStatusBadge: React.FC<PortForwardStatusBadgeProps> = ({
   if (portProbe?.status === "SHARED_WITH_ACTIVE_TAB") {
     return (
       <span
-        className="text-[11px] text-sky-400 font-medium flex items-center gap-1 font-sans whitespace-nowrap shrink-0"
+        className="text-[11px] text-ct-accent-fg font-medium flex items-center gap-1 font-sans whitespace-nowrap shrink-0"
         data-tooltip={t("forward.port_active_tab", { port: portLocal })}
       >
         <Info className="w-3 h-3 shrink-0" />
@@ -56,7 +56,7 @@ export const PortForwardStatusBadge: React.FC<PortForwardStatusBadgeProps> = ({
   if (isPrivilegedLocal) {
     return (
       <span
-        className="text-[11px] text-amber-400 font-medium flex items-center gap-1 font-sans whitespace-nowrap shrink-0"
+        className="text-[11px] text-ct-warning-fg font-medium flex items-center gap-1 font-sans whitespace-nowrap shrink-0"
         data-tooltip={t("forward.port_privileged")}
       >
         <AlertCircle className="w-3 h-3 shrink-0" />
@@ -67,7 +67,7 @@ export const PortForwardStatusBadge: React.FC<PortForwardStatusBadgeProps> = ({
 
   if (isCheckingPort) {
     return (
-      <span className="text-[11px] text-slate-400 font-normal flex items-center gap-1 font-sans whitespace-nowrap shrink-0">
+      <span className="text-[11px] text-ct-fg-muted font-normal flex items-center gap-1 font-sans whitespace-nowrap shrink-0">
         <RefreshCw className="w-3 h-3 animate-spin shrink-0" />
         <span>{t("forward.checking")}</span>
       </span>
@@ -76,7 +76,7 @@ export const PortForwardStatusBadge: React.FC<PortForwardStatusBadgeProps> = ({
 
   if (portProbe?.status === "AVAILABLE") {
     return (
-      <span className="text-[11px] text-emerald-400 font-medium flex items-center gap-1 font-sans whitespace-nowrap shrink-0">
+      <span className="text-[11px] text-ct-success-fg font-medium flex items-center gap-1 font-sans whitespace-nowrap shrink-0">
         <CheckCircle2 className="w-3 h-3 shrink-0" />
         <span>{t("forward.port_ready")}</span>
       </span>

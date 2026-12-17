@@ -76,7 +76,7 @@ export const GroupModal: React.FC<GroupModalProps> = ({
       cancelLabel={t("common.cancel")}
       onConfirm={handleSubmit}
     >
-      <div className="rounded border border-[#21262d] bg-[#161b22] p-3.5">
+      <div className="rounded-ct-md border border-ct-border bg-ct-surface p-3.5">
         <Input
           ref={inputRef}
           type="text"

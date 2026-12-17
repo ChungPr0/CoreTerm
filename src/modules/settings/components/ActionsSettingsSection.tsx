@@ -171,10 +171,10 @@ export const ActionsSettingsSection: React.FC<ActionsSettingsSectionProps> = ({
             />
           )}
           <kbd
-            className={`inline-flex h-6 items-center rounded-md border px-2 font-mono text-[11px] font-medium ${
+            className={`inline-flex h-6 items-center rounded-ct-md border px-2 font-mono text-[11px] font-medium ${
               isCustomized
-                ? "border-sky-500/40 bg-sky-500/10 text-sky-300"
-                : "border-slate-700/80 bg-slate-900/90 text-slate-200"
+                ? "border-ct-accent-border bg-ct-accent-soft text-ct-accent-fg"
+                : "border-ct-border bg-ct-surface text-ct-fg"
             }`}
           >
             {activeChord}
@@ -248,30 +248,30 @@ export const ActionsSettingsSection: React.FC<ActionsSettingsSectionProps> = ({
         onConfirm={commitDraft}
       >
         <div data-shortcut-recorder="true" className="space-y-2.5">
-          <div className="flex h-12 items-center justify-center rounded-lg border border-sky-500/40 bg-slate-950 px-3">
+          <div className="flex h-12 items-center justify-center rounded-ct-lg border border-ct-accent-border bg-ct-input px-3">
             {draftChord ? (
-              <kbd className="font-mono text-sm font-semibold text-sky-300">
+              <kbd className="font-mono text-sm font-semibold text-ct-accent-fg">
                 {draftChord}
               </kbd>
             ) : (
-              <span className="text-xs text-slate-500">
+              <span className="text-xs text-ct-fg-subtle">
                 {t("settings.shortcut_press_keys")}
               </span>
             )}
           </div>
 
           {invalidAttempt ? (
-            <p className="text-[11px] text-amber-400 leading-relaxed">
+            <p className="text-[11px] text-ct-warning-fg leading-relaxed">
               {t("settings.shortcut_invalid")}
             </p>
           ) : conflictDef ? (
-            <p className="text-[11px] text-rose-400 leading-relaxed">
+            <p className="text-[11px] text-ct-danger-fg leading-relaxed">
               {t("settings.shortcut_conflict", {
                 action: t(conflictDef.labelKey),
               })}
             </p>
           ) : (
-            <p className="text-[11px] text-slate-400 leading-relaxed">
+            <p className="text-[11px] text-ct-fg-muted leading-relaxed">
               {t("settings.shortcut_hint")}
             </p>
           )}

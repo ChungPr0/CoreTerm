@@ -33,15 +33,15 @@ export const SftpToolbar: React.FC<SftpToolbarProps> = ({
 
   const statusMeta =
     connState === "CONNECTED"
-      ? { dot: "bg-emerald-400", text: "text-emerald-300", label: t("sftp.connected") }
+      ? { dot: "bg-ct-success", text: "text-ct-success-fg", label: t("sftp.connected") }
       : connState === "CONNECTING"
-        ? { dot: "bg-sky-400 animate-pulse shadow-[0_0_8px_rgba(56,189,248,0.7)]", text: "text-sky-300", label: t("sftp.connecting") }
-        : { dot: "bg-rose-400", text: "text-rose-300", label: t("sftp.disconnected") };
+        ? { dot: "bg-ct-accent animate-pulse", text: "text-ct-accent-fg", label: t("sftp.connecting") }
+        : { dot: "bg-ct-danger", text: "text-ct-danger-fg", label: t("sftp.disconnected") };
 
   return (
     <div
       onContextMenu={onContextMenu}
-      className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-[#21262d] bg-[#161b22] px-3 select-none"
+      className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-ct-border bg-ct-panel px-3 select-none"
     >
       <div
         className="flex min-w-0 flex-1 items-center gap-2 text-xs"
@@ -51,7 +51,7 @@ export const SftpToolbar: React.FC<SftpToolbarProps> = ({
           className={`h-2 w-2 rounded-full shrink-0 ${statusMeta.dot}`}
           data-tooltip={statusMeta.label}
         />
-        <span className="truncate font-semibold text-[#e6edf3]">
+        <span className="truncate font-semibold text-ct-fg">
           {t("sftp.title")} — {hostLabel}
         </span>
       </div>
@@ -64,7 +64,7 @@ export const SftpToolbar: React.FC<SftpToolbarProps> = ({
             tabIndex={-1}
             onClick={() => onOpenInTerminal(remoteCwd)}
             title={t("sftp.open_in_terminal_tooltip")}
-            leftIcon={<Terminal className="h-3.5 w-3.5 text-emerald-400" />}
+            leftIcon={<Terminal className="h-3.5 w-3.5 text-ct-success-fg" />}
           >
             {t("files.open_in_terminal")}
           </Button>
@@ -86,7 +86,7 @@ export const SftpToolbar: React.FC<SftpToolbarProps> = ({
             size="xs"
             onClick={onOpenSftpTab}
             title={t("ctx.sftp_open_tab")}
-            icon={<FolderSync className="h-3.5 w-3.5 text-sky-400" />}
+            icon={<FolderSync className="h-3.5 w-3.5 text-ct-accent-fg" />}
           />
         )}
 
@@ -95,7 +95,7 @@ export const SftpToolbar: React.FC<SftpToolbarProps> = ({
             size="xs"
             onClick={onOpenSshTab}
             title={t("ctx.ssh_open_tab")}
-            icon={<Server className="h-3.5 w-3.5 text-emerald-400" />}
+            icon={<Server className="h-3.5 w-3.5 text-ct-success-fg" />}
           />
         )}
 

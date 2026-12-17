@@ -86,7 +86,7 @@ export const FindBar: React.FC<FindBarProps> = ({
   return (
     <div
       onClick={(e) => e.stopPropagation()}
-      className="absolute top-2.5 right-3 z-30 flex w-[392px] max-w-[calc(100%-24px)] flex-col rounded-xl border border-slate-700/80 bg-slate-900/95 px-2.5 py-1.5 text-xs shadow-[0_12px_32px_rgba(0,0,0,0.7)] backdrop-blur-md select-none"
+      className="absolute top-2.5 right-3 z-30 flex w-[392px] max-w-[calc(100%-24px)] flex-col rounded-ct-xl border border-ct-border bg-ct-elevated/95 px-2.5 py-1.5 text-xs shadow-ct-popover backdrop-blur-md select-none"
     >
       <div className="flex items-center gap-1">
         {allowReplace && onToggleReplace && (
@@ -104,7 +104,7 @@ export const FindBar: React.FC<FindBarProps> = ({
           />
         )}
 
-        <Search className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+        <Search className="w-3.5 h-3.5 text-ct-accent-fg shrink-0" />
         <input
           ref={inputRef}
           type="text"
@@ -138,15 +138,15 @@ export const FindBar: React.FC<FindBarProps> = ({
             }
           }}
           placeholder={t("terminal.find_placeholder")}
-          className={`flex-1 min-w-0 bg-transparent px-1 text-xs placeholder:text-slate-500 outline-none select-text ${
-            isRegexErr ? "text-rose-300" : "text-slate-100"
+          className={`flex-1 min-w-0 bg-transparent px-1 text-xs placeholder:text-ct-fg-subtle outline-none select-text ${
+            isRegexErr ? "text-ct-danger-fg" : "text-ct-fg"
           }`}
         />
 
         <span
           data-tooltip={statusText || undefined}
           className={`max-w-[116px] min-w-[44px] shrink-0 text-right text-[11px] tabular-nums truncate ${
-            isRegexErr ? "text-rose-400 font-sans" : "text-slate-400 font-mono"
+            isRegexErr ? "text-ct-danger-fg font-sans" : "text-ct-fg-muted font-mono"
           }`}
         >
           {statusText}
@@ -154,7 +154,7 @@ export const FindBar: React.FC<FindBarProps> = ({
 
         <IconButton
           size="sm"
-          tone="sky"
+          tone="accent"
           active={caseSensitive}
           onClick={onToggleCaseSensitive}
           title={t("terminal.find_case")}
@@ -164,7 +164,7 @@ export const FindBar: React.FC<FindBarProps> = ({
         {onToggleWholeWord && (
           <IconButton
             size="sm"
-            tone="sky"
+            tone="accent"
             active={wholeWord}
             onClick={onToggleWholeWord}
             title={t("editor.whole_word")}
@@ -174,14 +174,14 @@ export const FindBar: React.FC<FindBarProps> = ({
 
         <IconButton
           size="sm"
-          tone="sky"
+          tone="accent"
           active={regex}
           onClick={onToggleRegex}
           title={t("terminal.find_regex")}
           icon={<Regex className="w-3.5 h-3.5" />}
         />
 
-        <div className="mx-0.5 h-4 w-px bg-slate-800" />
+        <div className="mx-0.5 h-4 w-px bg-ct-border-subtle" />
 
         <IconButton
           size="sm"
@@ -208,8 +208,8 @@ export const FindBar: React.FC<FindBarProps> = ({
       </div>
 
       {allowReplace && showReplace && (
-        <div className="mt-1.5 flex items-center gap-1 border-t border-slate-800/80 pt-1.5 pl-7">
-          <Replace className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+        <div className="mt-1.5 flex items-center gap-1 border-t border-ct-border-subtle pt-1.5 pl-7">
+          <Replace className="w-3.5 h-3.5 text-ct-fg-muted shrink-0" />
           <input
             ref={replaceInputRef}
             type="text"
@@ -233,7 +233,7 @@ export const FindBar: React.FC<FindBarProps> = ({
               }
             }}
             placeholder={t("editor.replace_placeholder")}
-            className="flex-1 min-w-0 bg-transparent px-1 text-xs text-slate-100 placeholder:text-slate-500 outline-none select-text disabled:opacity-50"
+            className="flex-1 min-w-0 bg-transparent px-1 text-xs text-ct-fg placeholder:text-ct-fg-subtle outline-none select-text disabled:opacity-50"
           />
 
           <IconButton

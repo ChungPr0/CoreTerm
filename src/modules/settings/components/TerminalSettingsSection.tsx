@@ -14,6 +14,7 @@ import {
   TERM_SCROLLBACK_MIN,
 } from "@/shared/defaults";
 import { useI18n } from "@/shared/i18n";
+import { useTheme, XTERM_PALETTES } from "@/shared/theme";
 import { Select, Switch } from "@/shared/ui";
 import type { AppSettingsValues, TerminalCursorStyle } from "../types";
 import {
@@ -39,6 +40,8 @@ export const TerminalSettingsSection: React.FC<TerminalSettingsSectionProps> = (
   onResetSection,
 }) => {
   const { t } = useI18n();
+  const { resolvedTheme } = useTheme();
+  const termPalette = XTERM_PALETTES[resolvedTheme];
   const selectedFontValue = TERMINAL_FONT_PRESETS.some(
     (p) => p.value === settings.terminalFontFamily
   )
@@ -108,18 +111,22 @@ export const TerminalSettingsSection: React.FC<TerminalSettingsSectionProps> = (
   const cursorBlinkClass = settings.terminalCursorBlink
     ? "animate-cursor-blink"
     : "";
+  const cursorStyle = { backgroundColor: termPalette.cursor };
   const cursorPreview =
     settings.terminalCursorStyle === "bar" ? (
       <span
-        className={`inline-block w-[2px] h-[1.15em] align-middle bg-[#38bdf8] ${cursorBlinkClass}`}
+        style={cursorStyle}
+        className={`inline-block w-[2px] h-[1.15em] align-middle ${cursorBlinkClass}`}
       />
     ) : settings.terminalCursorStyle === "underline" ? (
       <span
-        className={`inline-block w-[0.6em] h-[2px] align-baseline bg-[#38bdf8] ${cursorBlinkClass}`}
+        style={cursorStyle}
+        className={`inline-block w-[0.6em] h-[2px] align-baseline ${cursorBlinkClass}`}
       />
     ) : (
       <span
-        className={`inline-block w-[0.6em] h-[1.15em] align-middle bg-[#38bdf8] ${cursorBlinkClass}`}
+        style={cursorStyle}
+        className={`inline-block w-[0.6em] h-[1.15em] align-middle ${cursorBlinkClass}`}
       />
     );
 
@@ -134,12 +141,15 @@ export const TerminalSettingsSection: React.FC<TerminalSettingsSectionProps> = (
       />
 
       {showPreview && (
-        <div className="rounded-xl border border-slate-800/90 bg-[#090d16] overflow-hidden">
-          <div className="flex items-center justify-between px-3.5 py-2 border-b border-slate-800/80 bg-slate-950/80">
-            <span className="text-[11px] font-medium text-slate-400">
+        <div
+          style={{ backgroundColor: termPalette.background }}
+          className="rounded-ct-xl border border-ct-border overflow-hidden"
+        >
+          <div className="flex items-center justify-between px-3.5 py-2 border-b border-ct-border-subtle bg-ct-panel">
+            <span className="text-[11px] font-medium text-ct-fg-muted">
               {t("settings.term_preview")}
             </span>
-            <span className="text-[10px] font-mono text-slate-500">
+            <span className="text-[10px] font-mono text-ct-fg-subtle">
               {settings.terminalFontSize}px · {settings.terminalLineHeight.toFixed(2)}
             </span>
           </div>
@@ -148,21 +158,24 @@ export const TerminalSettingsSection: React.FC<TerminalSettingsSectionProps> = (
               fontFamily: settings.terminalFontFamily,
               fontSize: `${settings.terminalFontSize}px`,
               lineHeight: settings.terminalLineHeight,
+              color: termPalette.foreground,
             }}
-            className="p-3.5 text-[#e2e8f0] select-none overflow-x-auto no-scrollbar whitespace-nowrap"
+            className="p-3.5 select-none overflow-x-auto no-scrollbar whitespace-nowrap"
           >
             <div>
-              <span className="text-[#10b981]">user@coreterm</span>
-              <span className="text-[#475569]">:</span>
-              <span className="text-[#3b82f6]">~/workspace</span>
-              <span className="text-[#e2e8f0]">$ ssh prod-db -p 22</span>
+              <span style={{ color: termPalette.green }}>user@coreterm</span>
+              <span style={{ color: termPalette.brightBlack }}>:</span>
+              <span style={{ color: termPalette.blue }}>~/workspace</span>
+              <span>$ ssh prod-db -p 22</span>
             </div>
             <div className="flex items-center gap-1 mt-0.5">
-              <span className="text-[#38bdf8]">❯</span>
-              <span className="text-[#f59e0b]">uptime</span>
-              <span className="text-[#475569]">—</span>
-              <span className="text-[#10b981]">ONLINE</span>
-              <span className="text-[#f43f5e] ml-2">0 errors</span>
+              <span style={{ color: termPalette.cursor }}>❯</span>
+              <span style={{ color: termPalette.yellow }}>uptime</span>
+              <span style={{ color: termPalette.brightBlack }}>—</span>
+              <span style={{ color: termPalette.green }}>ONLINE</span>
+              <span style={{ color: termPalette.red }} className="ml-2">
+                0 errors
+              </span>
               <span className="ml-1">{cursorPreview}</span>
             </div>
           </div>

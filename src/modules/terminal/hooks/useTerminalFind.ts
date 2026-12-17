@@ -1,15 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Terminal } from "@xterm/xterm";
 import type { ISearchOptions, SearchAddon } from "@xterm/addon-search";
-
-const FIND_DECORATIONS: NonNullable<ISearchOptions["decorations"]> = {
-  matchBackground: "#1e3a5f",
-  matchBorder: "#38bdf8",
-  matchOverviewRuler: "#38bdf8",
-  activeMatchBackground: "#b45309",
-  activeMatchBorder: "#f59e0b",
-  activeMatchColorOverviewRuler: "#f59e0b",
-};
+import { XTERM_FIND_DECORATIONS, useTheme } from "@/shared/theme";
 
 interface UseTerminalFindOpts {
   terminalRef: React.MutableRefObject<Terminal | null>;
@@ -24,6 +16,8 @@ export function useTerminalFind({
   isActive,
   findToken,
 }: UseTerminalFindOpts) {
+  const { resolvedTheme } = useTheme();
+  const findDecorations = XTERM_FIND_DECORATIONS[resolvedTheme];
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [caseSensitive, setCaseSensitive] = useState(false);
@@ -92,7 +86,7 @@ export function useTerminalFind({
         caseSensitive,
         regex,
         incremental: true,
-        decorations: FIND_DECORATIONS,
+        decorations: findDecorations,
       });
       setInvalidRegex(false);
     } catch {
@@ -100,7 +94,7 @@ export function useTerminalFind({
       setMatches({ index: 0, count: 0 });
       addon.clearDecorations();
     }
-  }, [isOpen, query, caseSensitive, regex, searchAddonRef, terminalRef]);
+  }, [isOpen, query, caseSensitive, regex, findDecorations, searchAddonRef, terminalRef]);
 
   const stepMatch = useCallback(
     (direction: "next" | "prev") => {
@@ -110,7 +104,7 @@ export function useTerminalFind({
         const opts: ISearchOptions = {
           caseSensitive,
           regex,
-          decorations: FIND_DECORATIONS,
+          decorations: findDecorations,
         };
         if (direction === "next") addon.findNext(query, opts);
         else addon.findPrevious(query, opts);
@@ -119,7 +113,7 @@ export function useTerminalFind({
         setInvalidRegex(true);
       }
     },
-    [query, caseSensitive, regex, searchAddonRef]
+    [query, caseSensitive, regex, findDecorations, searchAddonRef]
   );
 
   const closeFind = useCallback(() => {

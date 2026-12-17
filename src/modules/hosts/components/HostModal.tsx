@@ -52,15 +52,15 @@ export const HostModal: React.FC<HostModalProps> = ({
         isOpen={isOpen}
         onClose={onClose}
         closeDisabled={form.isGroupMenuOpen || !!form.pendingRule || form.isSaving}
-        panelClassName="bg-slate-900 border border-slate-800 rounded-xl shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-full select-none"
+        panelClassName="bg-ct-elevated border border-ct-border rounded-ct-xl shadow-ct-modal w-full max-w-2xl overflow-hidden flex flex-col max-h-full select-none"
       >
         <div
           data-tauri-drag-region="deep"
-          className="px-5 py-3 border-b border-slate-800 flex items-center justify-between shrink-0"
+          className="px-5 py-3 border-b border-ct-border flex items-center justify-between shrink-0"
         >
           <div className="flex items-center gap-2">
-            <Server className="w-4 h-4 text-sky-400" />
-            <h2 className="text-sm font-bold text-slate-100">
+            <Server className="w-4 h-4 text-ct-accent-fg" />
+            <h2 className="text-sm font-bold text-ct-fg">
               {editingHost ? t("host.edit") : t("host.create")}
             </h2>
           </div>
@@ -184,7 +184,7 @@ export const HostModal: React.FC<HostModalProps> = ({
             }}
           />
 
-          <div className="pt-2 flex items-center justify-end gap-2 border-t border-slate-800">
+          <div className="pt-2 flex items-center justify-end gap-2 border-t border-ct-border">
             <Button variant="secondary" onClick={onClose}>
               {t("common.cancel")}
             </Button>

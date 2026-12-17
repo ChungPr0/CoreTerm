@@ -171,7 +171,7 @@ export const TerminalViewport: React.FC<TerminalViewportProps> = ({
   return (
     <div
       style={{ display: isActive ? "flex" : "none" }}
-      className="flex-1 flex flex-col h-full w-full bg-[#090d16] overflow-hidden relative"
+      className="flex-1 flex flex-col h-full w-full bg-ct-app overflow-hidden relative"
     >
       <TerminalFindBar
         isOpen={find.isOpen}
@@ -190,8 +190,8 @@ export const TerminalViewport: React.FC<TerminalViewportProps> = ({
       />
 
       {isConnecting && (
-        <div className="absolute top-0 left-0 right-0 z-30 h-[2px] overflow-hidden bg-sky-950/30 pointer-events-none">
-          <div className="h-full w-1/3 bg-gradient-to-r from-transparent via-[#58a6ff] to-transparent animate-shimmer" />
+        <div className="absolute top-0 left-0 right-0 z-30 h-[2px] overflow-hidden bg-ct-accent-soft pointer-events-none">
+          <div className="h-full w-1/3 bg-gradient-to-r from-transparent via-ct-accent to-transparent animate-shimmer" />
         </div>
       )}
 
@@ -248,21 +248,21 @@ export const TerminalViewport: React.FC<TerminalViewportProps> = ({
           e.stopPropagation();
           onContextMenuTerminal(e, tab, getContextActions());
         }}
-        className="flex-1 w-full h-full p-1.5 overflow-hidden bg-[#090d16] relative"
+        className="flex-1 w-full h-full p-1.5 overflow-hidden bg-ct-app relative"
       >
         <div
           ref={containerRef}
-          className="w-full h-full overflow-hidden xterm-no-scrollback bg-[#090d16]"
+          className="w-full h-full overflow-hidden xterm-no-scrollback bg-ct-app"
         />
 
         {hoveredUrl && (
-          <div className="pointer-events-none absolute bottom-2 left-2.5 z-20 max-w-[75%] rounded-md border border-slate-700/80 bg-slate-950/95 px-2 py-1 text-[11px] text-slate-200 shadow-lg flex items-center gap-1.5">
-            <ExternalLink className="h-3 w-3 shrink-0 text-sky-400" />
-            <span className="shrink-0 font-medium text-sky-300">
+          <div className="pointer-events-none absolute bottom-2 left-2.5 z-20 max-w-[75%] rounded-ct-sm border border-ct-border bg-ct-elevated/95 px-2 py-1 text-[11px] text-ct-fg shadow-ct-popover flex items-center gap-1.5">
+            <ExternalLink className="h-3 w-3 shrink-0 text-ct-accent-fg" />
+            <span className="shrink-0 font-medium text-ct-accent-fg">
               {t("terminal.ctrl_click_open_url")}
             </span>
-            <span className="text-slate-600">·</span>
-            <span className="truncate font-mono text-slate-400">{hoveredUrl}</span>
+            <span className="text-ct-fg-subtle">·</span>
+            <span className="truncate font-mono text-ct-fg-muted">{hoveredUrl}</span>
           </div>
         )}
       </div>
@@ -282,7 +282,7 @@ export const TerminalViewport: React.FC<TerminalViewportProps> = ({
       >
         {pendingPaste && (
           <div className="space-y-2.5">
-            <p className="text-xs text-slate-300 leading-relaxed">
+            <p className="text-xs text-ct-fg-secondary leading-relaxed">
               {pendingPaste.warnUnsafeChars
                 ? t("terminal.paste_warn_control_desc")
                 : pendingPaste.warnLarge && pendingPaste.warnMultiline
@@ -298,7 +298,7 @@ export const TerminalViewport: React.FC<TerminalViewportProps> = ({
                         lines: pendingPaste.lineCount,
                       })}
             </p>
-            <pre className="max-h-36 overflow-auto rounded-md border border-slate-800 bg-slate-950/90 p-2.5 font-mono text-[11px] text-slate-300 whitespace-pre-wrap break-all">
+            <pre className="max-h-36 overflow-auto rounded-ct-sm border border-ct-border bg-ct-subtle p-2.5 font-mono text-[11px] text-ct-fg-secondary whitespace-pre-wrap break-all">
               {pendingPaste.preview}
             </pre>
           </div>

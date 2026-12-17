@@ -1,25 +1,17 @@
+@import "./shared/theme/tokens.css";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
-  :root {
-    --ct-bg-app: #090d16;
-    --ct-bg-editor: #0c0f14;
-    --ct-bg-panel: #0d1117;
-    --ct-bg-surface: #161b22;
-    --ct-border: #21262d;
-    --ct-accent: #58a6ff;
-    --ct-selection-bg: rgba(56, 189, 248, 0.40);
-  }
-
   ::selection {
-    background-color: rgba(56, 189, 248, 0.40) !important;
+    background-color: var(--ct-selection-bg) !important;
     color: inherit;
   }
 
   ::-moz-selection {
-    background-color: rgba(56, 189, 248, 0.40) !important;
+    background-color: var(--ct-selection-bg) !important;
     color: inherit;
   }
 
@@ -27,6 +19,12 @@
   textarea {
     user-select: text;
     -webkit-user-select: text;
+  }
+
+  input:not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not(:disabled),
+  textarea:not(:disabled),
+  [contenteditable="true"] {
+    cursor: var(--ct-cursor-text);
   }
 
   input::-ms-reveal,
@@ -55,7 +53,8 @@ body,
   height: 100%;
   margin: 0;
   padding: 0;
-  background-color: #090d16;
+  background-color: var(--ct-bg-app);
+  color: var(--ct-fg-primary);
   overflow: hidden;
 }
 
@@ -69,10 +68,31 @@ body,
   }
 }
 
-/* Ensure xterm viewport fills its parent cleanly */
+/* Ensure xterm viewport fills its parent cleanly and uses high-contrast text cursor in Light mode */
 .xterm {
   height: 100%;
   width: 100%;
+}
+
+.xterm:not(.enable-mouse-events):not(.xterm-cursor-pointer):not(.column-select),
+.cm-editor .cm-scroller,
+.cm-editor .cm-content,
+.cm-editor .cm-line,
+.cursor-text,
+.select-text {
+  cursor: var(--ct-cursor-text);
+}
+
+.cm-editor .cm-gutters {
+  cursor: default;
+}
+
+.cursor-col-resize {
+  cursor: var(--ct-cursor-col-resize);
+}
+
+.cursor-row-resize {
+  cursor: var(--ct-cursor-row-resize);
 }
 
 .xterm .xterm-viewport {
@@ -91,7 +111,7 @@ body,
   overflow-y: hidden !important;
 }
 
-/* Slim dark scrollbar across terminal & panels */
+/* Theme-aware slim scrollbar across terminal & panels */
 .xterm .xterm-viewport::-webkit-scrollbar,
 ::-webkit-scrollbar {
   width: 5px;
@@ -112,13 +132,13 @@ body,
 
 .xterm .xterm-viewport::-webkit-scrollbar-thumb,
 ::-webkit-scrollbar-thumb {
-  background-color: rgba(148, 163, 184, 0.22);
+  background-color: var(--ct-scrollbar-thumb);
   border-radius: 9999px;
 }
 
 .xterm .xterm-viewport::-webkit-scrollbar-thumb:hover,
 ::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(148, 163, 184, 0.45);
+  background-color: var(--ct-scrollbar-thumb-hover);
 }
 
 @keyframes alert-progress {

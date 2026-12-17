@@ -1,5 +1,7 @@
 import React, { forwardRef, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown } from "lucide-react";
+import { UI_Z_INDEX } from "@/shared/defaults";
+import { MenuItemButton } from "./MenuItemButton";
 import { PopoverMenu } from "./PopoverMenu";
 
 export interface SelectOption {
@@ -154,14 +156,14 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(
 
     const variantClasses =
       variant === "surface"
-        ? "bg-slate-900 border-slate-800"
-        : "bg-slate-950 border-slate-800";
+        ? "bg-ct-surface border-ct-border"
+        : "bg-ct-input border-ct-border";
 
     const errorClasses = error
-      ? "border-rose-500/80 focus:border-rose-500 focus:ring-1 focus:ring-rose-500/30 focus-visible:border-rose-500 focus-visible:ring-2 focus-visible:ring-rose-500/40"
+      ? "border-ct-danger focus:border-ct-danger focus:ring-1 focus:ring-ct-danger-border focus-visible:border-ct-danger focus-visible:ring-2 focus-visible:ring-ct-danger-border"
       : isOpen
-      ? "border-sky-500/80 ring-1 ring-sky-500/30"
-      : "focus:border-sky-500 focus:ring-1 focus:ring-sky-500/30 focus-visible:border-sky-500 focus-visible:ring-2 focus-visible:ring-sky-500/40";
+        ? "border-ct-accent ring-1 ring-ct-ring"
+        : "focus:border-ct-accent focus:ring-1 focus:ring-ct-ring focus-visible:border-ct-accent focus-visible:ring-2 focus-visible:ring-ct-ring";
 
     const widthClass = /\bw-/.test(containerClassName) ? "" : "w-full";
 
@@ -177,16 +179,18 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(
           disabled={disabled}
           onClick={() => !disabled && setIsOpen((prev) => !prev)}
           onKeyDown={handleKeyDown}
-          className={`w-full rounded-lg border text-slate-100 transition-colors focus:outline-none flex items-center justify-between gap-2 text-left select-none ${
-            disabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer hover:border-slate-700"
+          className={`w-full rounded-ct-md border text-ct-fg transition-colors focus:outline-none flex items-center justify-between gap-2 text-left select-none ${
+            disabled
+              ? "opacity-50 cursor-not-allowed"
+              : "cursor-pointer hover:border-ct-border-strong"
           } ${sizeClasses} ${variantClasses} ${errorClasses} ${selectClassName} ${className}`}
         >
           <span className="truncate flex-1">
-            {selectedOption ? selectedOption.label : (placeholder || "")}
+            {selectedOption ? selectedOption.label : placeholder || ""}
           </span>
           <ChevronDown
-            className={`w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform duration-150 ${
-              isOpen ? "rotate-180 text-sky-400" : ""
+            className={`w-3.5 h-3.5 text-ct-fg-muted shrink-0 transition-transform duration-150 ${
+              isOpen ? "rotate-180 text-ct-accent-fg" : ""
             }`}
           />
         </button>
@@ -198,34 +202,26 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(
           portal
           matchAnchorWidth
           maxHeightPx={224}
-          className="z-[90] rounded-lg bg-slate-900 border border-slate-700/90 shadow-2xl py-1 overflow-y-auto select-none"
+          className={`${UI_Z_INDEX.popover} rounded-ct-md bg-ct-elevated border border-ct-border shadow-ct-popover p-1 overflow-y-auto select-none`}
         >
           {parsedOptions.map((opt, idx) => {
             const isSelected = String(opt.value) === String(value);
             return (
-              <button
+              <MenuItemButton
                 key={String(opt.value)}
                 ref={(el) => {
                   optionElsRef.current[idx] = el;
                 }}
-                type="button"
-                tabIndex={-1}
+                active={isSelected}
                 disabled={opt.disabled}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => handleSelect(opt.value)}
-                className={`w-full pl-3 pr-[7px] py-1.5 flex items-center justify-between gap-2 text-left text-xs transition-colors ${
-                  opt.disabled
-                    ? "opacity-40 cursor-not-allowed"
-                    : isSelected
-                    ? "bg-sky-500/15 text-sky-300 font-medium"
-                    : "text-slate-200 hover:bg-slate-800 hover:text-slate-100 cursor-pointer"
-                }`}
               >
                 <span className="truncate">{opt.label}</span>
                 {isSelected && (
-                  <Check className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                  <Check className="w-3.5 h-3.5 text-ct-accent-fg shrink-0" />
                 )}
-              </button>
+              </MenuItemButton>
             );
           })}
         </PopoverMenu>
@@ -239,15 +235,15 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(
     return (
       <div className="space-y-1 w-full">
         {(label || labelExtra) && (
-          <div className="flex items-center justify-between text-slate-300 font-medium">
+          <div className="flex items-center justify-between text-ct-fg-secondary font-medium">
             {label && <label className="block">{label}</label>}
             {labelExtra && <div>{labelExtra}</div>}
           </div>
         )}
         {selectElement}
-        {error && <p className="text-[11px] text-rose-400">{error}</p>}
+        {error && <p className="text-[11px] text-ct-danger-fg">{error}</p>}
         {helperText && !error && (
-          <p className="text-[11px] text-slate-500">{helperText}</p>
+          <p className="text-[11px] text-ct-fg-muted">{helperText}</p>
         )}
       </div>
     );

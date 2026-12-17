@@ -39,15 +39,15 @@ export const PortConflictModal: React.FC<PortConflictModalProps> = ({
           return (
             <div
               key={c.rule_id}
-              className="p-3 rounded border border-[#21262d] bg-[#161b22] flex items-center justify-between gap-3 font-mono text-xs"
+              className="p-3 rounded-ct-md border border-ct-border bg-ct-surface flex items-center justify-between gap-3 font-mono text-xs"
             >
               <div className="whitespace-nowrap shrink-0">
-                <span className="text-[#8b949e]">{t("conflict.port")}: </span>
-                <span className="text-amber-300 font-semibold">
+                <span className="text-ct-fg-muted">{t("conflict.port")}: </span>
+                <span className="text-ct-warning-fg font-semibold">
                   {c.bind_address}:{c.bind_port}
                 </span>
               </div>
-              <div className="text-[#c9d1d9] truncate min-w-0" data-tooltip={processLabel}>
+              <div className="text-ct-fg-secondary truncate min-w-0" data-tooltip={processLabel}>
                 {processLabel}
               </div>
             </div>

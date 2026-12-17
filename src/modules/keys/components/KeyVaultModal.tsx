@@ -29,15 +29,15 @@ export const KeyVaultModal: React.FC<KeyVaultModalProps> = ({
         onClose={onClose}
         closeDisabled={!!vault.pendingDeleteKey || vault.loading}
         zIndexClass="z-[60]"
-        panelClassName="bg-slate-900 border border-slate-800 rounded-xl shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-full select-none"
+        panelClassName="bg-ct-elevated border border-ct-border rounded-ct-xl shadow-ct-modal w-full max-w-2xl overflow-hidden flex flex-col max-h-full select-none"
       >
         <div
           data-tauri-drag-region="deep"
-          className="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between shrink-0"
+          className="px-5 py-3.5 border-b border-ct-border flex items-center justify-between shrink-0"
         >
           <div className="flex items-center gap-2">
-            <KeyRound className="w-4 h-4 text-emerald-400" />
-            <h2 className="text-sm font-bold text-slate-100">{t("vault.title")}</h2>
+            <KeyRound className="w-4 h-4 text-ct-success-fg" />
+            <h2 className="text-sm font-bold text-ct-fg">{t("vault.title")}</h2>
           </div>
           <IconButton
             size="md"

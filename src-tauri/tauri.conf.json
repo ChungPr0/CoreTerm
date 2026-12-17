@@ -19,7 +19,6 @@
         "minHeight": 380,
         "visible": false,
         "decorations": false,
-        "theme": "Dark",
         "backgroundColor": "#090d16",
         "resizable": true,
         "fullscreen": false

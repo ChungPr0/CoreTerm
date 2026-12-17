@@ -35,14 +35,14 @@ export const SettingsSectionHeader: React.FC<SettingsSectionHeaderProps> = ({
   description,
 }) => {
   return (
-    <div className="pb-3 border-b border-slate-800/80">
+    <div className="pb-3 border-b border-ct-border-subtle">
       <div className="flex items-start gap-2.5 min-w-0">
-        <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-800 bg-slate-900 text-sky-400">
+        <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-ct-lg border border-ct-border bg-ct-surface text-ct-accent-fg">
           {icon}
         </div>
         <div className="min-w-0">
-          <h3 className="text-sm font-semibold text-slate-100">{title}</h3>
-          <p className="text-[11px] text-slate-400 leading-relaxed">{description}</p>
+          <h3 className="text-sm font-semibold text-ct-fg">{title}</h3>
+          <p className="text-[11px] text-ct-fg-muted leading-relaxed">{description}</p>
         </div>
       </div>
     </div>
@@ -70,18 +70,18 @@ export const SettingsCard: React.FC<SettingsCardProps> = ({
   );
   if (!hasVisibleChild) return null;
   return (
-    <div className="rounded-xl border border-slate-800/90 bg-slate-950/65">
+    <div className="rounded-ct-xl border border-ct-border bg-ct-surface">
       {(title || headerAction) && (
-        <div className="px-4 py-2 rounded-t-xl border-b border-slate-800/80 bg-slate-900/40 flex items-center justify-between gap-2">
+        <div className="px-4 py-2 rounded-t-ct-xl border-b border-ct-border-subtle bg-ct-subtle flex items-center justify-between gap-2">
           {title && (
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-ct-fg-muted">
               {title}
             </span>
           )}
           {headerAction && <div className="shrink-0">{headerAction}</div>}
         </div>
       )}
-      <div className="divide-y divide-slate-800/70">{validChildren}</div>
+      <div className="divide-y divide-ct-border-subtle">{validChildren}</div>
     </div>
   );
 };
@@ -112,9 +112,9 @@ export const SettingsRow: React.FC<SettingsRowProps> = ({
       }`}
     >
       <div className="min-w-0 flex-1 space-y-0.5">
-        <div className="text-xs font-medium text-slate-200">{title}</div>
+        <div className="text-xs font-medium text-ct-fg">{title}</div>
         {description && (
-          <p className="text-[11px] text-slate-400 leading-relaxed">{description}</p>
+          <p className="text-[11px] text-ct-fg-muted leading-relaxed">{description}</p>
         )}
       </div>
 
@@ -140,7 +140,7 @@ export const SettingsSectionFooter: React.FC<SettingsSectionFooterProps> = ({
   if (!visible || (!onResetSection && !onRequestResetAll)) return null;
 
   return (
-    <div className="pt-3 border-t border-slate-800/80 flex flex-wrap items-center justify-end gap-2.5">
+    <div className="pt-3 border-t border-ct-border-subtle flex flex-wrap items-center justify-end gap-2.5">
       {onResetSection && (
         <Button
           variant="outline"

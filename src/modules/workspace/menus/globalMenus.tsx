@@ -164,7 +164,7 @@ export function useGlobalContextMenu(opts: UseGlobalContextMenuOpts) {
       {
         id: "gen-new-connection",
         label: t("ctx.new_connection"),
-        icon: <Plus className="h-3.5 w-3.5 text-emerald-400" />,
+        icon: <Plus className="h-3.5 w-3.5 text-ct-success-fg" />,
         onSelect: () => onNewHost("Default"),
       },
       ...(onOpenExplorer
@@ -172,7 +172,7 @@ export function useGlobalContextMenu(opts: UseGlobalContextMenuOpts) {
             {
               id: "gen-explorer",
               label: t("ctx.explorer_open_tab"),
-              icon: <FolderOpen className="h-3.5 w-3.5 text-sky-400" />,
+              icon: <FolderOpen className="h-3.5 w-3.5 text-ct-accent-fg" />,
               onSelect: onOpenExplorer,
             } as ContextMenuEntry,
           ]
@@ -180,7 +180,7 @@ export function useGlobalContextMenu(opts: UseGlobalContextMenuOpts) {
       {
         id: "gen-palette",
         label: t("ctx.quick_jump"),
-        icon: <Search className="h-3.5 w-3.5 text-sky-400" />,
+        icon: <Search className="h-3.5 w-3.5 text-ct-accent-fg" />,
         shortcut: getShortcutChord("commandPalette", kb),
         onSelect: onOpenPalette,
       },
@@ -190,7 +190,7 @@ export function useGlobalContextMenu(opts: UseGlobalContextMenuOpts) {
             {
               id: "gen-exit-fullscreen",
               label: t("ctx.exit_fullscreen"),
-              icon: <Minimize2 className="h-3.5 w-3.5 text-sky-400" />,
+              icon: <Minimize2 className="h-3.5 w-3.5 text-ct-accent-fg" />,
               shortcut: getShortcutChord("toggleFullscreen", kb),
               onSelect: onExitFullscreen,
             } as ContextMenuEntry,
@@ -199,7 +199,7 @@ export function useGlobalContextMenu(opts: UseGlobalContextMenuOpts) {
       {
         id: "gen-settings",
         label: t("ctx.settings"),
-        icon: <SettingsIcon className="h-3.5 w-3.5 text-slate-300" />,
+        icon: <SettingsIcon className="h-3.5 w-3.5 text-ct-fg-secondary" />,
         shortcut: getShortcutChord("openSettings", kb),
         onSelect: onOpenSettings,
       },

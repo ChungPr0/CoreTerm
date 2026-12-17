@@ -23,35 +23,34 @@ export function getTabStatusIndicator(
     case "CONNECTING":
     case "HANDSHAKING":
       return {
-        dotClass:
-          "bg-sky-400 animate-pulse shadow-[0_0_8px_rgba(56,189,248,0.75)]",
-        textClass: "text-sky-300",
+        dotClass: "bg-ct-accent animate-pulse",
+        textClass: "text-ct-accent-fg",
         label: t("status.connecting"),
       };
     case "ONLINE":
       return {
-        dotClass: "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.75)]",
-        textClass: "text-emerald-300",
+        dotClass: "bg-ct-success",
+        textClass: "text-ct-success-fg",
         label: t("status.online"),
       };
     case "AUTH_FAILED":
       return {
-        dotClass: "bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.75)]",
-        textClass: "text-rose-300",
+        dotClass: "bg-ct-danger",
+        textClass: "text-ct-danger-fg",
         label: t("status.auth_failed"),
       };
     case "PORT_CONFLICT":
       return {
-        dotClass: "bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.75)]",
-        textClass: "text-rose-300",
+        dotClass: "bg-ct-danger",
+        textClass: "text-ct-danger-fg",
         label: t("status.port_conflict"),
       };
     case "DISCONNECTED":
     case "ERROR":
     default:
       return {
-        dotClass: "bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.75)]",
-        textClass: "text-rose-300",
+        dotClass: "bg-ct-danger",
+        textClass: "text-ct-danger-fg",
         label:
           state === "DISCONNECTED"
             ? t("status.disconnected")
@@ -73,7 +72,8 @@ export function formatTabTooltipTitle(
 
   if (isSettings) return t("settings.title");
   if (isExplorer) {
-    const pathLabel = tab.hostSubtitle && tab.hostSubtitle !== "Local" ? tab.hostSubtitle : "";
+    const pathLabel =
+      tab.hostSubtitle && tab.hostSubtitle !== "Local" ? tab.hostSubtitle : "";
     return pathLabel ? `${t("explorer.title")} — ${pathLabel}` : t("explorer.title");
   }
   if (isEditor) {
@@ -144,10 +144,10 @@ export const TabHostTooltipCard: React.FC<TabHostTooltipCardProps> = ({
       <div className="flex items-start justify-between gap-2.5">
         <div className="flex min-w-0 items-start gap-2">
           <span
-            className={`mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border ${
+            className={`mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-ct-md border ${
               isSsh
-                ? "border-emerald-500/30 bg-emerald-500/15 text-emerald-400"
-                : "border-sky-500/30 bg-sky-500/15 text-sky-400"
+                ? "border-ct-success-border bg-ct-success-soft text-ct-success-fg"
+                : "border-ct-accent-border bg-ct-accent-soft text-ct-accent-fg"
             }`}
           >
             {kind === "ssh" ? (
@@ -161,12 +161,12 @@ export const TabHostTooltipCard: React.FC<TabHostTooltipCardProps> = ({
             )}
           </span>
           <div className="min-w-0">
-            <div className="truncate text-xs font-semibold leading-tight text-slate-100">
+            <div className="truncate text-xs font-semibold leading-tight text-ct-fg">
               {sanitizeTooltipText(title)}
             </div>
             {subtitle && (
               <div
-                className={`mt-0.5 font-mono text-[11px] leading-tight text-slate-400 ${
+                className={`mt-0.5 font-mono text-[11px] leading-tight text-ct-fg-muted ${
                   isPathSubtitle ? "line-clamp-2 break-all" : "truncate"
                 }`}
               >
@@ -176,21 +176,21 @@ export const TabHostTooltipCard: React.FC<TabHostTooltipCardProps> = ({
           </div>
         </div>
         <span
-          className={`shrink-0 rounded border px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide leading-none ${
+          className={`shrink-0 rounded-ct-xs border px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide leading-none ${
             isSsh
-              ? "border-emerald-500/30 bg-emerald-500/30 text-emerald-300"
-              : "border-sky-500/30 bg-sky-500/15 text-sky-300"
+              ? "border-ct-success-border bg-ct-success-soft text-ct-success-fg"
+              : "border-ct-accent-border bg-ct-accent-soft text-ct-accent-fg"
           }`}
         >
           {badgeLabel}
         </span>
       </div>
 
-      <div className="flex items-center justify-between gap-2 border-t border-slate-800/90 pt-1.5">
+      <div className="flex items-center justify-between gap-2 border-t border-ct-border-subtle pt-1.5">
         {isLocalSurface ? (
           <span className="inline-flex min-w-0 items-center gap-1.5 text-[11px] font-medium">
-            <span className="h-2 w-2 shrink-0 rounded-full bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.65)]" />
-            <span className="truncate text-sky-300">
+            <span className="h-2 w-2 shrink-0 rounded-full bg-ct-accent" />
+            <span className="truncate text-ct-accent-fg">
               {hostLabel || t("files.local_pane")}
             </span>
           </span>
@@ -207,22 +207,22 @@ export const TabHostTooltipCard: React.FC<TabHostTooltipCardProps> = ({
         {showFooterBadges && (
           <div className="flex shrink-0 items-center gap-1">
             {isSsh && sftpSplitOpen && (
-              <span className="rounded border border-sky-500/30 bg-sky-500/15 px-1.5 py-0.5 text-[9px] font-semibold leading-none text-sky-300">
+              <span className="rounded-ct-xs border border-ct-accent-border bg-ct-accent-soft px-1.5 py-0.5 text-[9px] font-semibold leading-none text-ct-accent-fg">
                 {t("sftp.title")}
               </span>
             )}
             {forwardCount > 0 && (
-              <span className="rounded border border-sky-500/30 bg-sky-500/15 px-1.5 py-0.5 font-mono text-[9px] font-semibold leading-none text-sky-300">
+              <span className="rounded-ct-xs border border-ct-accent-border bg-ct-accent-soft px-1.5 py-0.5 font-mono text-[9px] font-semibold leading-none text-ct-accent-fg">
                 {t("forward.badge_count", { count: forwardCount })}
               </span>
             )}
             {driveBadge && (
-              <span className="rounded border border-slate-700/80 bg-slate-800/80 px-1.5 py-0.5 font-mono text-[9px] font-semibold leading-none text-slate-300">
+              <span className="rounded-ct-xs border border-ct-border bg-ct-subtle px-1.5 py-0.5 font-mono text-[9px] font-semibold leading-none text-ct-fg-secondary">
                 {driveBadge}
               </span>
             )}
             {kind === "editor" && isDirty && (
-              <span className="rounded border border-amber-500/30 bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-semibold leading-none text-amber-300">
+              <span className="rounded-ct-xs border border-ct-warning-border bg-ct-warning-soft px-1.5 py-0.5 text-[9px] font-semibold leading-none text-ct-warning-fg">
                 {t("editor.unsaved")}
               </span>
             )}

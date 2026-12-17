@@ -45,7 +45,7 @@ export function buildHostMenuItems({
     {
       id: "host-connect",
       label: t("common.connect"),
-      icon: <Play className="h-3.5 w-3.5 text-emerald-400" />,
+      icon: <Play className="h-3.5 w-3.5 text-ct-success-fg" />,
       onSelect: () => {
         onConnectHost(host);
         onDismissSidebar();
@@ -54,7 +54,7 @@ export function buildHostMenuItems({
     {
       id: "host-open-sftp",
       label: t("ctx.sftp_open_tab"),
-      icon: <FolderSync className="h-3.5 w-3.5 text-sky-400" />,
+      icon: <FolderSync className="h-3.5 w-3.5 text-ct-accent-fg" />,
       onSelect: () => {
         onOpenSftp(host);
         onDismissSidebar();
@@ -63,7 +63,7 @@ export function buildHostMenuItems({
     {
       id: "host-edit",
       label: t("common.edit"),
-      icon: <Edit2 className="h-3.5 w-3.5 text-sky-400" />,
+      icon: <Edit2 className="h-3.5 w-3.5 text-ct-accent-fg" />,
       onSelect: () => onEditHost(host.id),
     },
     {
@@ -111,13 +111,13 @@ export function buildSidebarMenuItems({
     {
       id: "sidebar-new-connection",
       label: t("ctx.new_connection"),
-      icon: <Plus className="h-3.5 w-3.5 text-emerald-400" />,
+      icon: <Plus className="h-3.5 w-3.5 text-ct-success-fg" />,
       onSelect: () => onNewHost("Default"),
     },
     {
       id: "sidebar-new-group",
       label: t("ctx.new_group"),
-      icon: <FolderPlus className="h-3.5 w-3.5 text-sky-400" />,
+      icon: <FolderPlus className="h-3.5 w-3.5 text-ct-accent-fg" />,
       onSelect: onOpenGroupModal,
     },
     ...(onOpenExplorer
@@ -125,7 +125,7 @@ export function buildSidebarMenuItems({
           {
             id: "sidebar-explorer",
             label: t("ctx.explorer_open_tab"),
-            icon: <FolderOpen className="h-3.5 w-3.5 text-sky-400" />,
+            icon: <FolderOpen className="h-3.5 w-3.5 text-ct-accent-fg" />,
             onSelect: onOpenExplorer,
           } as ContextMenuEntry,
         ]
@@ -133,14 +133,14 @@ export function buildSidebarMenuItems({
     {
       id: "sidebar-key-vault",
       label: t("vault.title"),
-      icon: <KeyRound className="h-3.5 w-3.5 text-emerald-400" />,
+      icon: <KeyRound className="h-3.5 w-3.5 text-ct-success-fg" />,
       onSelect: onOpenVault,
     },
     { type: "separator", id: "sep-sidebar" },
     {
       id: "sidebar-settings",
       label: t("ctx.settings"),
-      icon: <SettingsIcon className="h-3.5 w-3.5 text-slate-300" />,
+      icon: <SettingsIcon className="h-3.5 w-3.5 text-ct-fg-secondary" />,
       shortcut: getShortcutChord("openSettings", kb),
       onSelect: onOpenSettings,
     },
@@ -168,13 +168,13 @@ export function buildGroupMenuItems({
     {
       id: "group-new-connection",
       label: t("ctx.new_connection_in_group", { group: groupName }),
-      icon: <Plus className="h-3.5 w-3.5 text-emerald-400" />,
+      icon: <Plus className="h-3.5 w-3.5 text-ct-success-fg" />,
       onSelect: () => onNewHost(groupName),
     },
     {
       id: "group-new-group",
       label: t("ctx.new_group"),
-      icon: <FolderPlus className="h-3.5 w-3.5 text-sky-400" />,
+      icon: <FolderPlus className="h-3.5 w-3.5 text-ct-accent-fg" />,
       onSelect: onOpenGroupModal,
     },
   ];
@@ -196,7 +196,7 @@ export function buildGroupMenuItems({
     {
       id: "group-settings",
       label: t("ctx.settings"),
-      icon: <SettingsIcon className="h-3.5 w-3.5 text-slate-300" />,
+      icon: <SettingsIcon className="h-3.5 w-3.5 text-ct-fg-secondary" />,
       shortcut: getShortcutChord("openSettings", kb),
       onSelect: onOpenSettings,
     }

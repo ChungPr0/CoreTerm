@@ -8,7 +8,11 @@ import React, {
   useState,
 } from "react";
 import { AlertCircle, AlertTriangle, CheckCircle2, Info, X } from "lucide-react";
-import { ALERT_DEFAULT_DURATION_MS, ALERT_MAX_VISIBLE } from "@/shared/defaults";
+import {
+  ALERT_DEFAULT_DURATION_MS,
+  ALERT_MAX_VISIBLE,
+  UI_Z_INDEX,
+} from "@/shared/defaults";
 import { useI18n } from "@/shared/i18n";
 import { IconButton } from "./IconButton";
 
@@ -40,24 +44,24 @@ const KIND_STYLES: Record<
   { border: string; icon: React.ReactNode; bar: string }
 > = {
   error: {
-    border: "border-rose-500/45 bg-slate-900/95 text-rose-100",
-    icon: <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />,
-    bar: "bg-rose-500/80",
+    border: "border-ct-danger-border bg-ct-elevated/95 text-ct-fg",
+    icon: <AlertCircle className="w-4 h-4 text-ct-danger-fg shrink-0 mt-0.5" />,
+    bar: "bg-ct-danger",
   },
   warn: {
-    border: "border-amber-500/45 bg-slate-900/95 text-amber-100",
-    icon: <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />,
-    bar: "bg-amber-400/80",
+    border: "border-ct-warning-border bg-ct-elevated/95 text-ct-fg",
+    icon: <AlertTriangle className="w-4 h-4 text-ct-warning-fg shrink-0 mt-0.5" />,
+    bar: "bg-ct-warning",
   },
   success: {
-    border: "border-emerald-500/45 bg-slate-900/95 text-emerald-100",
-    icon: <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />,
-    bar: "bg-emerald-500/80",
+    border: "border-ct-success-border bg-ct-elevated/95 text-ct-fg",
+    icon: <CheckCircle2 className="w-4 h-4 text-ct-success-fg shrink-0 mt-0.5" />,
+    bar: "bg-ct-success",
   },
   info: {
-    border: "border-sky-500/45 bg-slate-900/95 text-sky-100",
-    icon: <Info className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" />,
-    bar: "bg-sky-400/80",
+    border: "border-ct-accent-border bg-ct-elevated/95 text-ct-fg",
+    icon: <Info className="w-4 h-4 text-ct-accent-fg shrink-0 mt-0.5" />,
+    bar: "bg-ct-accent",
   },
 };
 
@@ -97,7 +101,7 @@ const AlertCard: React.FC<{
       role="alert"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
-      className={`pointer-events-auto relative overflow-hidden rounded-lg border shadow-2xl backdrop-blur-md px-3 py-2.5 text-xs flex items-start gap-2.5 ${style.border}`}
+      className={`pointer-events-auto relative overflow-hidden rounded-ct-lg border shadow-ct-popover backdrop-blur-md px-3 py-2.5 text-xs flex items-start gap-2.5 ${style.border}`}
     >
       {style.icon}
       <p className="flex-1 min-w-0 leading-relaxed break-words select-text">
@@ -180,7 +184,9 @@ export const AlertProvider: React.FC<{ children: React.ReactNode }> = ({
     <AlertContext.Provider value={api}>
       {children}
       {items.length > 0 && (
-        <div className="fixed top-11 right-3 z-[120] flex flex-col gap-2 w-[360px] max-w-[calc(100vw-1.5rem)] pointer-events-none select-none">
+        <div
+          className={`fixed top-11 right-3 ${UI_Z_INDEX.alert} flex flex-col gap-2 w-[360px] max-w-[calc(100vw-1.5rem)] pointer-events-none select-none`}
+        >
           {items.map((item) => (
             <AlertCard key={item.id} item={item} onDismiss={dismiss} />
           ))}

@@ -63,7 +63,7 @@ export const HostAuthSection: React.FC<HostAuthSectionProps> = ({
   return (
     <>
       <div>
-        <label className="block text-slate-300 font-medium mb-1">
+        <label className="block text-ct-fg-secondary font-medium mb-1">
           {t("host.auth")}
         </label>
         <SegmentedControl<AuthMethod>
@@ -85,7 +85,7 @@ export const HostAuthSection: React.FC<HostAuthSectionProps> = ({
       </div>
 
       {authMethod === "PASSWORD" ? (
-        <div className="p-3 rounded-lg bg-slate-950/90 border border-slate-800 grid grid-cols-2 gap-3">
+        <div className="p-3 rounded-ct-lg bg-ct-panel border border-ct-border grid grid-cols-2 gap-3">
           <Select
             label={t("host.password_mode")}
             value={passwordMode}
@@ -123,7 +123,7 @@ export const HostAuthSection: React.FC<HostAuthSectionProps> = ({
           />
 
           {passwordMode === "SAVED" && onAutoReconnectChange && (
-            <div className="col-span-2 pt-2.5 border-t border-slate-800/80 flex items-center justify-between gap-3">
+            <div className="col-span-2 pt-2.5 border-t border-ct-border-subtle flex items-center justify-between gap-3">
               <div className="flex items-center h-7 shrink-0 whitespace-nowrap">
                 <Switch
                   checked={autoReconnect}
@@ -134,7 +134,7 @@ export const HostAuthSection: React.FC<HostAuthSectionProps> = ({
 
               {autoReconnect && onReconnectIntervalSecChange && (
                 <div className="flex items-center gap-2 h-7 shrink-0">
-                  <span className="text-[11px] text-slate-400 whitespace-nowrap shrink-0">
+                  <span className="text-[11px] text-ct-fg-muted whitespace-nowrap shrink-0">
                     {t("session.reconnect_interval")}:
                   </span>
                   <Input
@@ -153,9 +153,9 @@ export const HostAuthSection: React.FC<HostAuthSectionProps> = ({
           )}
         </div>
       ) : (
-        <div className="p-3 rounded-lg bg-slate-950/90 border border-slate-800 space-y-2.5">
+        <div className="p-3 rounded-ct-lg bg-ct-panel border border-ct-border space-y-2.5">
           <div>
-            <label className="block text-slate-400 mb-1">
+            <label className="block text-ct-fg-muted mb-1">
               {t("host.select_key")}
             </label>
             <div className="flex items-center gap-2">
@@ -179,8 +179,8 @@ export const HostAuthSection: React.FC<HostAuthSectionProps> = ({
                   size="md"
                   onClick={onOpenKeyVault}
                   title={t("vault.title")}
-                  leftIcon={<KeyRound className="w-3.5 h-3.5 text-emerald-400" />}
-                  className="text-emerald-400 hover:text-emerald-300 border-slate-700/80"
+                  leftIcon={<KeyRound className="w-3.5 h-3.5 text-ct-success-fg" />}
+                  className="text-ct-success-fg hover:text-ct-success-fg border-ct-border"
                 >
                   {t("host.open_vault")}
                 </Button>
@@ -203,7 +203,7 @@ export const HostAuthSection: React.FC<HostAuthSectionProps> = ({
           />
 
           {onAutoReconnectChange && (
-            <div className="pt-2.5 border-t border-slate-800/80 flex items-center justify-between gap-3">
+            <div className="pt-2.5 border-t border-ct-border-subtle flex items-center justify-between gap-3">
               <div className="flex items-center h-7 shrink-0 whitespace-nowrap">
                 <Switch
                   checked={autoReconnect}
@@ -214,7 +214,7 @@ export const HostAuthSection: React.FC<HostAuthSectionProps> = ({
 
               {autoReconnect && onReconnectIntervalSecChange && (
                 <div className="flex items-center gap-2 h-7 shrink-0">
-                  <span className="text-[11px] text-slate-400 whitespace-nowrap shrink-0">
+                  <span className="text-[11px] text-ct-fg-muted whitespace-nowrap shrink-0">
                     {t("session.reconnect_interval")}:
                   </span>
                   <Input

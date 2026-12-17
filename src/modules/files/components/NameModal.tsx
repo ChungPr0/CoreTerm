@@ -117,8 +117,8 @@ export const NameModal: React.FC<NameModalProps> = ({
       confirmDisabled={saving || !trimmed}
       onConfirm={handleSubmit}
     >
-      <div className="rounded border border-[#21262d] bg-[#161b22] px-3.5 py-3">
-        <label className="block text-[11px] font-medium text-[#8b949e] mb-1.5">
+      <div className="rounded-ct-md border border-ct-border bg-ct-subtle px-3.5 py-3">
+        <label className="block text-[11px] font-medium text-ct-fg-muted mb-1.5">
           {`${label} *`}
         </label>
         <Input

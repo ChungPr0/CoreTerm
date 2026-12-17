@@ -58,7 +58,7 @@ export const EditorDiscardModal: React.FC<EditorDiscardModalProps> = ({
         </>
       }
     >
-      <p className="text-slate-300 leading-relaxed">
+      <p className="text-ct-fg-secondary leading-relaxed">
         {confirmDiscard === "close"
           ? t("editor.unsaved_close_msg")
           : t("editor.unsaved_reload_msg")}

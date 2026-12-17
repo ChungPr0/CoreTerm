@@ -1,6 +1,7 @@
 import React from "react";
 import { Copy, Minimize2, Minus, Square, X } from "lucide-react";
 import { useI18n } from "@/shared/i18n";
+import { CaptionButton } from "@/shared/ui";
 import { windowApi } from "../api/windowApi";
 
 interface WindowCaptionControlsProps {
@@ -47,25 +48,19 @@ export const WindowCaptionControls: React.FC<WindowCaptionControlsProps> = ({
       }}
       className="flex items-center h-full shrink-0"
     >
-      <button
-        type="button"
-        tabIndex={-1}
+      <CaptionButton
         onClick={() => windowApi.windowMinimize().catch(() => {})}
         data-tooltip={t("window.minimize")}
         data-tooltip-placement="bottom"
         aria-label={t("window.minimize")}
-        className="h-full w-11 flex items-center justify-center text-slate-400 hover:bg-slate-800 hover:text-slate-100 transition-colors"
       >
         <Minus className="w-3.5 h-3.5" />
-      </button>
-      <button
-        type="button"
-        tabIndex={-1}
+      </CaptionButton>
+      <CaptionButton
         onClick={handleMiddleAction}
         data-tooltip={middleTitle}
         data-tooltip-placement="bottom"
         aria-label={middleTitle}
-        className="h-full w-11 flex items-center justify-center text-slate-400 hover:bg-slate-800 hover:text-slate-100 transition-colors"
       >
         {isFullscreen ? (
           <Minimize2 className="w-3.5 h-3.5" />
@@ -74,10 +69,9 @@ export const WindowCaptionControls: React.FC<WindowCaptionControlsProps> = ({
         ) : (
           <Square className="w-3 h-3" />
         )}
-      </button>
-      <button
-        type="button"
-        tabIndex={-1}
+      </CaptionButton>
+      <CaptionButton
+        tone="close"
         onClick={() => {
           if (onCloseWindow) {
             onCloseWindow();
@@ -88,10 +82,9 @@ export const WindowCaptionControls: React.FC<WindowCaptionControlsProps> = ({
         data-tooltip={`${t("window.close")} (Alt+F4)`}
         data-tooltip-placement="bottom"
         aria-label={`${t("window.close")} (Alt+F4)`}
-        className="h-full w-11 flex items-center justify-center text-slate-400 hover:bg-rose-600 hover:text-white transition-colors"
       >
         <X className="w-4 h-4" />
-      </button>
+      </CaptionButton>
     </div>
   );
 };
