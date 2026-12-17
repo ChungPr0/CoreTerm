@@ -13,6 +13,7 @@ import {
   Select,
   Switch,
 } from "../index";
+import { shouldDismissOnBackdropClick } from "../ModalShell";
 import {
   createAsyncClickController,
   isPromiseLike,
@@ -219,6 +220,20 @@ describe("Shared UI Form Components", () => {
       expect(Input.displayName).toBe("Input");
       expect(Select.displayName).toBe("Select");
       expect(MenuItemButton.displayName).toBe("MenuItemButton");
+    });
+  });
+
+  describe("ModalShell Backdrop Dismiss", () => {
+    it("only dismisses when both mousedown and click originate on the backdrop itself", () => {
+      // Dragging text from inside modal out to backdrop: mousedown inside (false), click on backdrop (true)
+      expect(shouldDismissOnBackdropClick(false, true, true, false)).toBe(false);
+      // Mousedown on backdrop, released inside panel
+      expect(shouldDismissOnBackdropClick(true, false, true, false)).toBe(false);
+      // Intentional click on backdrop when allowed
+      expect(shouldDismissOnBackdropClick(true, true, true, false)).toBe(true);
+      // Blocked when closeOnBackdrop is false or closeDisabled is true
+      expect(shouldDismissOnBackdropClick(true, true, false, false)).toBe(false);
+      expect(shouldDismissOnBackdropClick(true, true, true, true)).toBe(false);
     });
   });
 });

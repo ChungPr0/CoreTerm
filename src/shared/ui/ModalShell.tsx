@@ -35,6 +35,15 @@ function isTopmostModalPanel(panel: HTMLElement | null): boolean {
   return panels.length > 0 && panels[panels.length - 1] === panel;
 }
 
+export function shouldDismissOnBackdropClick(
+  startedOnBackdrop: boolean,
+  endedOnBackdrop: boolean,
+  closeOnBackdrop: boolean,
+  closeDisabled: boolean
+): boolean {
+  return startedOnBackdrop && endedOnBackdrop && closeOnBackdrop && !closeDisabled;
+}
+
 export const ModalShell: React.FC<ModalShellProps> = ({
   isOpen,
   onClose,
@@ -49,9 +58,13 @@ export const ModalShell: React.FC<ModalShellProps> = ({
   children,
 }) => {
   const panelRef = useRef<HTMLDivElement | null>(null);
+  const backdropMouseDownRef = useRef(false);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      backdropMouseDownRef.current = false;
+      return;
+    }
     const previouslyFocused = document.activeElement as HTMLElement | null;
 
     const raf = window.requestAnimationFrame(() => {
@@ -122,8 +135,22 @@ export const ModalShell: React.FC<ModalShellProps> = ({
   return (
     <div
       data-modal-root="true"
-      onClick={() => {
-        if (closeOnBackdrop && !closeDisabled) onClose?.();
+      onMouseDown={(e) => {
+        backdropMouseDownRef.current = e.button === 0 && e.target === e.currentTarget;
+      }}
+      onClick={(e) => {
+        const startedOnBackdrop = backdropMouseDownRef.current;
+        backdropMouseDownRef.current = false;
+        if (
+          shouldDismissOnBackdropClick(
+            startedOnBackdrop,
+            e.target === e.currentTarget,
+            closeOnBackdrop,
+            closeDisabled
+          )
+        ) {
+          onClose?.();
+        }
       }}
       className={`${positionClassName} ${zIndexClass} ${backdropClassName} flex ${containerClassName}`}
     >
@@ -131,7 +158,6 @@ export const ModalShell: React.FC<ModalShellProps> = ({
         ref={panelRef}
         data-modal-panel="true"
         tabIndex={-1}
-        onClick={(e) => e.stopPropagation()}
         className={`outline-none ${panelClassName}`}
       >
         {children}

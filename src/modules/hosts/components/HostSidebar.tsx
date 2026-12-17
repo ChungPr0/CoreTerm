@@ -73,6 +73,7 @@ export const HostSidebar: React.FC<HostSidebarProps> = ({
   const settingsShortcut = getShortcutChord("openSettings", keybindings);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const asideRef = useRef<HTMLElement>(null);
+  const backdropMouseDownRef = useRef(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const listScrollRef = useRef<HTMLDivElement>(null);
   const groupElsRef = useRef<Map<string, HTMLDivElement>>(new Map());
@@ -187,7 +188,16 @@ export const HostSidebar: React.FC<HostSidebarProps> = ({
     <>
       {isOpen && (
         <div
-          onClick={onClose}
+          onMouseDown={(e) => {
+            backdropMouseDownRef.current = e.button === 0 && e.target === e.currentTarget;
+          }}
+          onClick={(e) => {
+            const startedOnBackdrop = backdropMouseDownRef.current;
+            backdropMouseDownRef.current = false;
+            if (startedOnBackdrop && e.target === e.currentTarget) {
+              onClose();
+            }
+          }}
           onContextMenu={(e) => {
             e.preventDefault();
             e.stopPropagation();
