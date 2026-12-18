@@ -55,6 +55,15 @@ function formatResponsePayload(entry: McpActivityEntryDto, mode: ViewMode): stri
   }
 }
 
+function formatRequestPayload(raw: string, mode: ViewMode): string {
+  if (mode === "json" || !raw) return raw;
+  try {
+    return JSON.stringify(JSON.parse(raw), null, 2);
+  } catch {
+    return raw;
+  }
+}
+
 export const McpPayloadInspector: React.FC<McpPayloadInspectorProps> = ({
   entry,
   splitSideBySide,
@@ -69,7 +78,10 @@ export const McpPayloadInspector: React.FC<McpPayloadInspectorProps> = ({
     () => (entry ? formatResponsePayload(entry, viewMode) : ""),
     [entry, viewMode]
   );
-  const requestText = entry?.request_json || "";
+  const requestText = useMemo(
+    () => (entry ? formatRequestPayload(entry.request_json || "", viewMode) : ""),
+    [entry, viewMode]
+  );
 
   const copyPayload = async (text: string) => {
     if (!text) return;
@@ -118,40 +130,45 @@ export const McpPayloadInspector: React.FC<McpPayloadInspectorProps> = ({
     onShowMenu(e.clientX, e.clientY, items);
   };
 
-  const controls = (
-    <div className="flex items-center gap-1.5 shrink-0">
-      <Select
-        selectSize="sm"
-        value={viewMode}
-        onChange={(e) => setViewMode(e.target.value as ViewMode)}
-        options={[
-          { value: "json", label: t("mcp.console_view_json") },
-          { value: "formatted", label: t("mcp.console_view_formatted") },
-        ]}
-        containerClassName="w-28 shrink-0"
-      />
-      <IconButton
-        size="xs"
-        disabled={!entry}
-        onClick={() =>
-          void copyPayload(
-            splitSideBySide || activePane === "response" ? formattedResponse : requestText
-          )
-        }
-        title={t("common.copy")}
-        icon={<Copy className="w-3.5 h-3.5" />}
-      />
-    </div>
+  const viewSelect = (
+    <Select
+      selectSize="sm"
+      value={viewMode}
+      onChange={(e) => setViewMode(e.target.value as ViewMode)}
+      options={[
+        { value: "json", label: t("mcp.console_view_json") },
+        { value: "formatted", label: t("mcp.console_view_formatted") },
+      ]}
+      containerClassName="w-28 shrink-0"
+    />
   );
 
   return (
     <div className="h-full flex flex-col min-h-0">
       {splitSideBySide ? (
         <div className="h-8 pb-1 grid grid-cols-2 items-center shrink-0 text-xs font-medium text-ct-fg-secondary">
-          <span className="truncate">{t("mcp.console_request")}</span>
+          <div className="pr-2 flex items-center justify-between gap-2 min-w-0">
+            <span className="truncate">{t("mcp.console_request")}</span>
+            <IconButton
+              size="xs"
+              disabled={!requestText}
+              onClick={() => void copyPayload(requestText)}
+              title={t("mcp.ctx_copy_request")}
+              icon={<Copy className="w-3.5 h-3.5" />}
+            />
+          </div>
           <div className="pl-2.5 flex items-center justify-between gap-2 min-w-0">
             <span className="truncate">{t("mcp.console_response")}</span>
-            {controls}
+            <div className="flex items-center gap-1.5 shrink-0">
+              {viewSelect}
+              <IconButton
+                size="xs"
+                disabled={!formattedResponse}
+                onClick={() => void copyPayload(formattedResponse)}
+                title={t("mcp.ctx_copy_response")}
+                icon={<Copy className="w-3.5 h-3.5" />}
+              />
+            </div>
           </div>
         </div>
       ) : (
@@ -166,11 +183,26 @@ export const McpPayloadInspector: React.FC<McpPayloadInspectorProps> = ({
               { value: "response", label: t("mcp.console_response") },
             ]}
           />
-          {controls}
+          <div className="flex items-center gap-1.5 shrink-0">
+            {viewSelect}
+            <IconButton
+              size="xs"
+              disabled={!(activePane === "request" ? requestText : formattedResponse)}
+              onClick={() =>
+                void copyPayload(activePane === "response" ? formattedResponse : requestText)
+              }
+              title={activePane === "response" ? t("mcp.ctx_copy_response") : t("mcp.ctx_copy_request")}
+              icon={<Copy className="w-3.5 h-3.5" />}
+            />
+          </div>
         </div>
       )}
 
-      {splitSideBySide ? (
+      {!entry ? (
+        <div className="flex-1 min-h-0 flex items-center justify-center rounded-ct-sm border border-ct-border bg-ct-panel px-3 text-xs text-ct-fg-muted">
+          {t("mcp.console_select_row_hint")}
+        </div>
+      ) : splitSideBySide ? (
         <div className="flex-1 min-h-0 grid grid-cols-2 divide-x divide-ct-border overflow-hidden rounded-ct-sm border border-ct-border bg-ct-panel">
           <pre
             onContextMenu={(e) => openPayloadMenu(e, requestText)}

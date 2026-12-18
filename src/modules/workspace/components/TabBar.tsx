@@ -255,7 +255,7 @@ export const TabBar: React.FC<TabBarProps> = ({
             mcpPendingCount > 0
               ? t("mcp.badge_tooltip_pending", { count: mcpPendingCount })
               : t("mcp.badge_tooltip_on", {
-                  clients: mcpStatus?.connected_clients.length ?? 0,
+                  clients: (mcpStatus?.connected_clients ?? []).filter((c) => c.connected).length,
                   tunnels: mcpStatus?.active_tunnels.length ?? 0,
                 })
           }
@@ -263,7 +263,9 @@ export const TabBar: React.FC<TabBarProps> = ({
           leftIcon={<Plug className="w-3 h-3" />}
           className={`mr-2 h-6 min-w-[54px] px-2 text-[10px] font-semibold tabular-nums ${
             mcpPendingCount > 0
-              ? "bg-ct-warning-soft border-ct-warning-border text-ct-warning-fg animate-pulse"
+              ? `bg-ct-warning-soft border-ct-warning-border text-ct-warning-fg ${
+                  isModalOpen ? "" : "animate-pulse"
+                }`
               : "bg-ct-accent-soft border-ct-accent-border text-ct-accent-fg hover:bg-ct-accent-soft-hover"
           }`}
         >

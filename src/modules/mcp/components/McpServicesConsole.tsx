@@ -44,9 +44,30 @@ type ConsoleTab = "session" | "tool_calls" | "tunnels";
 type StatusFilter = "ALL" | "SUCCESS" | "REDACTED" | "DENIED" | "ERROR";
 
 const MIN_DOCK_HEIGHT = 240;
-const DEFAULT_DOCK_HEIGHT = 360;
-const MIN_INSPECTOR_HEIGHT = 48;
-const DEFAULT_INSPECTOR_HEIGHT = 88;
+const DEFAULT_DOCK_HEIGHT = 400;
+const MIN_INSPECTOR_HEIGHT = 64;
+const DEFAULT_INSPECTOR_HEIGHT = 152;
+const STORAGE_DOCK_HEIGHT = "coreterm.mcp.dockHeight";
+const STORAGE_INSPECTOR_HEIGHT = "coreterm.mcp.inspectorHeight";
+
+function readStoredHeight(key: string, fallback: number, min: number): number {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return fallback;
+    const parsed = Number.parseInt(raw, 10);
+    return Number.isFinite(parsed) && parsed >= min ? parsed : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeStoredHeight(key: string, value: number): void {
+  try {
+    window.localStorage.setItem(key, String(Math.round(value)));
+  } catch {
+    // Ignore storage quota or privacy-mode errors
+  }
+}
 
 function formatTime(ms: number): string {
   try {
@@ -62,16 +83,14 @@ function formatTime(ms: number): string {
 
 function formatSessionDuration(connectedAtMs: number, disconnectedAtMs: number | null, nowMs: number): string {
   const end = disconnectedAtMs ?? nowMs;
-  const diff = Math.max(0, end - connectedAtMs);
-  const ms = diff % 1000;
-  const totalSec = Math.floor(diff / 1000);
+  const totalSec = Math.floor(Math.max(0, end - connectedAtMs) / 1000);
   const sec = totalSec % 60;
   const totalMin = Math.floor(totalSec / 60);
   const min = totalMin % 60;
   const hrs = Math.floor(totalMin / 60);
-  if (hrs > 0) return `${hrs} h ${min} m ${sec} s ${ms} ms`;
-  if (min > 0) return `${min} m ${sec} s ${ms} ms`;
-  return `${sec} s ${ms} ms`;
+  if (hrs > 0) return `${hrs}h ${min}m ${sec}s`;
+  if (min > 0) return `${min}m ${sec}s`;
+  return `${sec}s`;
 }
 
 function formatVersion(version: string): string {
@@ -117,10 +136,22 @@ export const McpServicesConsole: React.FC<McpServicesConsoleProps> = ({
   const [splitSideBySide, setSplitSideBySide] = useState(false);
   const [autoSelectLatest, setAutoSelectLatest] = useState(true);
   const [isMaximized, setIsMaximized] = useState(false);
-  const [dockHeight, setDockHeight] = useState(DEFAULT_DOCK_HEIGHT);
-  const [inspectorHeight, setInspectorHeight] = useState(DEFAULT_INSPECTOR_HEIGHT);
+  const [confirmPause, setConfirmPause] = useState(false);
+  const [dockHeight, setDockHeight] = useState(() =>
+    readStoredHeight(STORAGE_DOCK_HEIGHT, DEFAULT_DOCK_HEIGHT, MIN_DOCK_HEIGHT)
+  );
+  const [inspectorHeight, setInspectorHeight] = useState(() =>
+    readStoredHeight(STORAGE_INSPECTOR_HEIGHT, DEFAULT_INSPECTOR_HEIGHT, MIN_INSPECTOR_HEIGHT)
+  );
   const [nowMs, setNowMs] = useState(() => Date.now());
   const toolCallsAreaRef = useRef<HTMLDivElement | null>(null);
+  const tableContainerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!confirmPause) return;
+    const id = window.setTimeout(() => setConfirmPause(false), 3000);
+    return () => window.clearTimeout(id);
+  }, [confirmPause]);
 
   useEffect(() => {
     if (activeTab !== "session") return;
@@ -182,10 +213,8 @@ export const McpServicesConsole: React.FC<McpServicesConsoleProps> = ({
   );
 
   const selectedClient: McpClientInfoDto | null = useMemo(() => {
-    if (selectedClientId) {
-      return clients.find((c) => c.client_id === selectedClientId) ?? null;
-    }
-    return clients[0] ?? null;
+    if (!selectedClientId) return null;
+    return clients.find((c) => c.client_id === selectedClientId) ?? null;
   }, [clients, selectedClientId]);
 
   useEffect(() => {
@@ -197,22 +226,34 @@ export const McpServicesConsole: React.FC<McpServicesConsoleProps> = ({
         const maxH = Math.max(MIN_DOCK_HEIGHT, Math.floor(window.innerHeight * 0.82));
         const nextDock = Math.max(MIN_DOCK_HEIGHT, Math.min(maxH, drag.startHeight + deltaY));
         setDockHeight(nextDock);
-        setInspectorHeight((cur) => Math.min(cur, Math.max(MIN_INSPECTOR_HEIGHT, nextDock - 148)));
+        writeStoredHeight(STORAGE_DOCK_HEIGHT, nextDock);
+        setInspectorHeight((cur) => {
+          const clamped = Math.min(cur, Math.max(MIN_INSPECTOR_HEIGHT, nextDock - 148));
+          if (clamped !== cur) writeStoredHeight(STORAGE_INSPECTOR_HEIGHT, clamped);
+          return clamped;
+        });
       } else {
         const areaH = toolCallsAreaRef.current?.clientHeight ?? dockHeight;
         // Allow dragging the Request/Response pane all the way up over the table above it.
         const maxInsp = Math.max(MIN_INSPECTOR_HEIGHT, areaH - 42);
-        setInspectorHeight(
-          Math.max(MIN_INSPECTOR_HEIGHT, Math.min(maxInsp, drag.startHeight + deltaY))
+        const nextInsp = Math.max(
+          MIN_INSPECTOR_HEIGHT,
+          Math.min(maxInsp, drag.startHeight + deltaY)
         );
+        setInspectorHeight(nextInsp);
+        writeStoredHeight(STORAGE_INSPECTOR_HEIGHT, nextInsp);
       }
     };
     const onMouseUp = () => {
-      dragRef.current = null;
+      if (dragRef.current) {
+        dragRef.current = null;
+        document.body.style.cursor = "";
+      }
     };
     window.addEventListener("mousemove", onMouseMove);
     window.addEventListener("mouseup", onMouseUp);
     return () => {
+      document.body.style.cursor = "";
       window.removeEventListener("mousemove", onMouseMove);
       window.removeEventListener("mouseup", onMouseUp);
     };
@@ -221,16 +262,24 @@ export const McpServicesConsole: React.FC<McpServicesConsoleProps> = ({
   const handleTableKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (filteredActivity.length === 0) return;
     const idx = filteredActivity.findIndex((item) => item.id === selectedEntryId);
+    let nextId: string | null = null;
     if (e.key === "ArrowDown") {
       e.preventDefault();
       setAutoSelectLatest(false);
       const next = Math.min(filteredActivity.length - 1, idx < 0 ? 0 : idx + 1);
-      setSelectedEntryId(filteredActivity[next].id);
+      nextId = filteredActivity[next].id;
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       setAutoSelectLatest(false);
       const prev = Math.max(0, idx <= 0 ? 0 : idx - 1);
-      setSelectedEntryId(filteredActivity[prev].id);
+      nextId = filteredActivity[prev].id;
+    }
+    if (nextId) {
+      setSelectedEntryId(nextId);
+      const row = tableContainerRef.current?.querySelector<HTMLElement>(
+        `tr[data-row-id="${CSS.escape(nextId)}"]`
+      );
+      row?.scrollIntoView({ block: "nearest" });
     }
   };
 
@@ -358,8 +407,11 @@ export const McpServicesConsole: React.FC<McpServicesConsoleProps> = ({
       {/* Top Dock Resize Handle */}
       {!isMaximized && (
         <div
+          role="separator"
+          aria-orientation="horizontal"
           onMouseDown={(e) => {
             e.preventDefault();
+            document.body.style.cursor = "row-resize";
             dragRef.current = {
               kind: "dock",
               startY: e.clientY,
@@ -401,8 +453,16 @@ export const McpServicesConsole: React.FC<McpServicesConsoleProps> = ({
             <IconButton
               size="xs"
               tone="danger"
-              onClick={() => setEnabled(false).then(() => onClose())}
-              title={t("mcp.drawer_pause")}
+              active={confirmPause}
+              onClick={() => {
+                if (!confirmPause) {
+                  setConfirmPause(true);
+                  return;
+                }
+                setConfirmPause(false);
+                void setEnabled(false).then(() => onClose());
+              }}
+              title={confirmPause ? t("mcp.console_pause_confirm") : t("mcp.drawer_pause")}
               icon={<PowerOff className="w-3.5 h-3.5" />}
             />
           )}
@@ -562,6 +622,16 @@ export const McpServicesConsole: React.FC<McpServicesConsoleProps> = ({
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder={t("mcp.console_search_placeholder")}
                     leftIcon={<Search className="w-3.5 h-3.5" />}
+                    rightIcon={
+                      searchQuery ? (
+                        <IconButton
+                          size="xs"
+                          onClick={() => setSearchQuery("")}
+                          title={t("mcp.console_clear_search")}
+                          icon={<X className="w-3 h-3" />}
+                        />
+                      ) : undefined
+                    }
                   />
                 </div>
 
@@ -572,19 +642,20 @@ export const McpServicesConsole: React.FC<McpServicesConsoleProps> = ({
                   containerClassName="w-36 shrink-0"
                   options={[
                     { value: "ALL", label: t("mcp.console_status_all") },
-                    { value: "SUCCESS", label: "SUCCESS" },
-                    { value: "REDACTED", label: "REDACTED" },
-                    { value: "DENIED", label: "DENIED" },
-                    { value: "ERROR", label: "ERROR" },
+                    { value: "SUCCESS", label: t("mcp.console_status_success") },
+                    { value: "REDACTED", label: t("mcp.console_status_redacted") },
+                    { value: "DENIED", label: t("mcp.console_status_denied") },
+                    { value: "ERROR", label: t("mcp.console_status_error") },
                   ]}
                 />
               </div>
 
               {/* 6-Column High-Density Data Table */}
               <div
+                ref={tableContainerRef}
                 tabIndex={0}
                 onKeyDown={handleTableKeyDown}
-                className="flex-1 min-h-0 overflow-auto outline-none mx-2.5 mt-2 rounded-ct-sm border border-ct-border bg-ct-app"
+                className="flex-1 min-h-0 overflow-auto outline-none focus-visible:ring-1 focus-visible:ring-ct-accent mx-2.5 mt-2 rounded-ct-sm border border-ct-border bg-ct-app"
               >
                 <table className="w-full border-separate border-spacing-0 text-left text-xs">
                   <thead className="text-[11px] font-medium text-ct-fg-muted">
@@ -624,9 +695,13 @@ export const McpServicesConsole: React.FC<McpServicesConsoleProps> = ({
                     ) : (
                       filteredActivity.map((item) => {
                         const isSelected = item.id === selectedEntryId;
+                        const shortTool = item.tool_name.replace(/^coreterm_/, "");
+                        const clientLabel = item.client_name || "MCP Client";
                         return (
                           <tr
                             key={item.id}
+                            data-row-id={item.id}
+                            aria-selected={isSelected}
                             onClick={() => {
                               setAutoSelectLatest(false);
                               setSelectedEntryId(item.id);
@@ -641,11 +716,17 @@ export const McpServicesConsole: React.FC<McpServicesConsoleProps> = ({
                             <td className="border-b border-ct-border-subtle py-1 px-2.5 tabular-nums whitespace-nowrap text-ct-fg-muted">
                               {formatTime(item.timestamp_ms)}
                             </td>
-                            <td className="border-b border-ct-border-subtle py-1 px-2.5 font-medium text-ct-fg truncate max-w-[240px]">
-                              {item.tool_name.replace(/^coreterm_/, "")}
+                            <td
+                              title={shortTool}
+                              className="border-b border-ct-border-subtle py-1 px-2.5 font-medium text-ct-fg truncate max-w-[240px]"
+                            >
+                              {shortTool}
                             </td>
-                            <td className="border-b border-ct-border-subtle py-1 px-2.5 truncate max-w-[160px]">
-                              {item.client_name || "MCP Client"}
+                            <td
+                              title={clientLabel}
+                              className="border-b border-ct-border-subtle py-1 px-2.5 truncate max-w-[160px]"
+                            >
+                              {clientLabel}
                             </td>
                             <td
                               className={`border-b border-ct-border-subtle py-1 px-2.5 font-semibold uppercase whitespace-nowrap ${statusTextClass(
@@ -657,7 +738,10 @@ export const McpServicesConsole: React.FC<McpServicesConsoleProps> = ({
                             <td className="border-b border-ct-border-subtle py-1 px-2.5 text-right tabular-nums whitespace-nowrap text-ct-fg-muted">
                               {item.duration_ms} ms
                             </td>
-                            <td className="border-b border-ct-border-subtle py-1 px-2.5 truncate max-w-[160px] text-ct-fg-muted">
+                            <td
+                              title={item.target || undefined}
+                              className="border-b border-ct-border-subtle py-1 px-2.5 truncate max-w-[160px] text-ct-fg-muted"
+                            >
                               {item.target || "—"}
                             </td>
                           </tr>
@@ -670,8 +754,11 @@ export const McpServicesConsole: React.FC<McpServicesConsoleProps> = ({
 
               {/* Inspector Splitter */}
               <div
+                role="separator"
+                aria-orientation="horizontal"
                 onMouseDown={(e) => {
                   e.preventDefault();
+                  document.body.style.cursor = "row-resize";
                   dragRef.current = {
                     kind: "inspector",
                     startY: e.clientY,
@@ -686,7 +773,7 @@ export const McpServicesConsole: React.FC<McpServicesConsoleProps> = ({
               {/* Request / Response Inspector */}
               <div
                 style={{ height: `${inspectorHeight}px` }}
-                className="shrink-0 min-h-[48px] overflow-hidden px-2.5 pb-2"
+                className="shrink-0 min-h-[64px] overflow-hidden px-2.5 pb-2"
               >
                 <McpPayloadInspector
                   entry={selectedEntry}
@@ -707,9 +794,28 @@ export const McpServicesConsole: React.FC<McpServicesConsoleProps> = ({
                     {selectedClient.client_name}
                   </dd>
 
+                  <dt className="text-ct-fg-muted">{t("mcp.console_session_state")}</dt>
+                  <dd className="flex items-center gap-1.5 text-ct-fg">
+                    <span
+                      className={`w-2 h-2 rounded-full shrink-0 ${
+                        selectedClient.connected ? "bg-ct-success" : "bg-ct-fg-disabled"
+                      }`}
+                    />
+                    <span>
+                      {selectedClient.connected
+                        ? t("mcp.console_state_live")
+                        : t("mcp.console_state_closed")}
+                    </span>
+                  </dd>
+
                   <dt className="text-ct-fg-muted">{t("mcp.console_session_version")}</dt>
                   <dd className="text-ct-fg font-mono select-text">
                     {selectedClient.client_version ? formatVersion(selectedClient.client_version) : "—"}
+                  </dd>
+
+                  <dt className="text-ct-fg-muted">{t("mcp.console_session_protocol")}</dt>
+                  <dd className="text-ct-fg font-mono select-text">
+                    {selectedClient.protocol_version || "—"}
                   </dd>
 
                   <dt className="text-ct-fg-muted">{t("mcp.console_session_transport")}</dt>
@@ -730,7 +836,11 @@ export const McpServicesConsole: React.FC<McpServicesConsoleProps> = ({
                   <dd className="text-ct-fg tabular-nums">{selectedClient.call_count}</dd>
                 </dl>
               ) : (
-                <p className="text-xs text-ct-fg-muted">{t("mcp.drawer_no_clients")}</p>
+                <p className="text-xs text-ct-fg-muted">
+                  {clients.length > 0
+                    ? t("mcp.console_select_session_hint")
+                    : t("mcp.drawer_no_clients")}
+                </p>
               )}
 
               {(status?.trusted_hosts.length ?? 0) > 0 && (
@@ -811,6 +921,9 @@ export const McpServicesConsole: React.FC<McpServicesConsoleProps> = ({
                               variant="ghost"
                               size="xs"
                               leftIcon={<ExternalLink className="w-3 h-3" />}
+                              title={t("mcp.console_tunnel_open_title", {
+                                url: `http://${tun.bind_address}:${tun.bind_port}`,
+                              })}
                               onClick={() =>
                                 windowApi.windowOpenUrl(
                                   `http://${tun.bind_address}:${tun.bind_port}`
