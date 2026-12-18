@@ -125,9 +125,9 @@ export const NewTabDropdown: React.FC<NewTabDropdownProps> = ({
         isModalOpen ? "opacity-45 pointer-events-none" : ""
       }`}
     >
-      <div className="flex items-center rounded-ct-sm overflow-hidden border border-transparent hover:border-ct-border bg-transparent hover:bg-ct-surface/70 transition-colors">
+      <div className="flex items-center h-6 rounded-ct-sm overflow-hidden border border-ct-border bg-ct-surface/75 hover:bg-ct-surface transition-colors">
         <IconButton
-          size="md"
+          size="sm"
           {...plusTipProps}
           onClick={(e) => {
             setIsOpen(false);
@@ -145,18 +145,18 @@ export const NewTabDropdown: React.FC<NewTabDropdownProps> = ({
               ? `${t("app.new_tab_tooltip", { name: defaultShellProfile.name })} (${newTabShortcut}) — ${adminHint}`
               : t("app.no_shell_hint")
           }
-          icon={<Plus className="w-4 h-4" />}
-          className="rounded-none border-0"
+          icon={<Plus className="w-3.5 h-3.5" />}
+          className="h-6 w-6 rounded-none border-0"
         />
         <Button
           variant="ghost"
-          size="sm"
+          size="xs"
           tabIndex={-1}
           onClick={toggleMenu}
           title={!isOpen && !isModalOpen && !isContextMenuOpen ? t("app.new_tab_menu") : undefined}
           data-tooltip-placement="bottom"
           aria-label={t("app.new_tab_menu")}
-          className="h-7 px-1 rounded-none border-0 border-l border-ct-border-subtle"
+          className="h-6 px-1 rounded-none border-0 border-l border-ct-border"
         >
           <ChevronDown className="w-3.5 h-3.5" />
         </Button>

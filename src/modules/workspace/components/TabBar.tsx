@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ArrowUpCircle, Menu, Plug, RefreshCw, Shield } from "lucide-react";
+import { ArrowUpCircle, Menu, Plug, PowerOff, RefreshCw, Settings, Shield } from "lucide-react";
 import type {
   SettingsCategoryId,
   ShellProfile,
@@ -10,7 +10,7 @@ import type { KeybindingOverrides, TabWidthMode } from "@/modules/settings";
 import { useMcpStore } from "@/modules/mcp";
 import { useUpdaterStore } from "@/modules/updater";
 import { useI18n } from "@/shared/i18n";
-import { Button, IconButton } from "@/shared/ui";
+import { Button, IconButton, type ContextMenuEntry } from "@/shared/ui";
 import { getEditableInput } from "@/shared/utils/editableTarget";
 import { getShortcutChord } from "@/shared/utils/shortcuts";
 import { useTabDrag } from "../hooks/useTabDrag";
@@ -54,6 +54,7 @@ interface TabBarProps {
   onCloseWindow?: () => void;
   onContextMenuTab: (e: React.MouseEvent, tab: TerminalTabItem) => void;
   onContextMenuTabBar?: (e: React.MouseEvent) => void;
+  onShowMenu?: (x: number, y: number, items: ContextMenuEntry[]) => void;
 }
 
 export const TabBar: React.FC<TabBarProps> = ({
@@ -92,6 +93,7 @@ export const TabBar: React.FC<TabBarProps> = ({
   onCloseWindow,
   onContextMenuTab,
   onContextMenuTabBar,
+  onShowMenu,
 }) => {
   const { t } = useI18n();
   const [middleWidth, setMiddleWidth] = useState<number>(900);
@@ -103,6 +105,8 @@ export const TabBar: React.FC<TabBarProps> = ({
   const mcpStatus = useMcpStore((s) => s.status);
   const mcpPendingCount = useMcpStore((s) => s.pendingApprovals.length);
   const toggleMcpDrawer = useMcpStore((s) => s.toggleDrawer);
+  const setMcpDrawerOpen = useMcpStore((s) => s.setDrawerOpen);
+  const setMcpEnabled = useMcpStore((s) => s.setEnabled);
 
   const {
     draggingTabId,
@@ -247,10 +251,49 @@ export const TabBar: React.FC<TabBarProps> = ({
         <Button
           key={mcpPendingCount > 0 ? "mcp-pending" : "mcp-active"}
           variant="outline"
-          size="xs"
+          active={mcpPendingCount === 0}
+          size={mcpPendingCount > 0 ? "xs" : "icon"}
           tabIndex={-1}
           disabled={isModalOpen}
           onClick={toggleMcpDrawer}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (isModalOpen || !onShowMenu) return;
+            onShowMenu(e.clientX, e.clientY, [
+              {
+                id: "mcp-badge-console",
+                label: t("mcp.console_title"),
+                icon: <Plug className="w-3.5 h-3.5" />,
+                onSelect: () => toggleMcpDrawer(),
+              },
+              {
+                id: "mcp-badge-settings",
+                label: t("mcp.drawer_open_settings"),
+                icon: <Settings className="w-3.5 h-3.5" />,
+                onSelect: () => onOpenSettings("mcp"),
+              },
+              ...(mcpStatus?.enabled
+                ? [
+                    { type: "separator" as const, id: "mcp-badge-sep" },
+                    {
+                      id: "mcp-badge-disable",
+                      label: t("mcp.drawer_pause"),
+                      icon: <PowerOff className="w-3.5 h-3.5" />,
+                      danger: true,
+                      onSelect: () => {
+                        void setMcpEnabled(false).then(() => setMcpDrawerOpen(false));
+                      },
+                    },
+                  ]
+                : []),
+            ]);
+          }}
+          aria-label={
+            mcpPendingCount > 0
+              ? t("mcp.badge_pending", { count: mcpPendingCount })
+              : t("mcp.badge_label")
+          }
           title={
             mcpPendingCount > 0
               ? t("mcp.badge_tooltip_pending", { count: mcpPendingCount })
@@ -260,18 +303,16 @@ export const TabBar: React.FC<TabBarProps> = ({
                 })
           }
           data-tooltip-placement="bottom"
-          leftIcon={<Plug className="w-3 h-3" />}
-          className={`mr-2 h-6 min-w-[54px] px-2 text-[10px] font-semibold tabular-nums ${
+          className={`mr-2 text-[10px] font-semibold tabular-nums ${
             mcpPendingCount > 0
-              ? `bg-ct-warning-soft border-ct-warning-border text-ct-warning-fg ${
+              ? `h-6 px-1.5 gap-1 !bg-ct-warning-soft !border-ct-warning-border !text-ct-warning-fg ${
                   isModalOpen ? "" : "animate-pulse"
                 }`
-              : "bg-ct-accent-soft border-ct-accent-border text-ct-accent-fg hover:bg-ct-accent-soft-hover"
+              : "!h-6 !w-6 rounded-ct-sm"
           }`}
         >
-          {mcpPendingCount > 0
-            ? t("mcp.badge_pending", { count: mcpPendingCount })
-            : t("mcp.badge_label")}
+          <Plug className="w-3.5 h-3.5 shrink-0" />
+          {mcpPendingCount > 0 && <span>{mcpPendingCount}</span>}
         </Button>
       )}
 

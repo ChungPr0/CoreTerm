@@ -197,7 +197,7 @@ export const TabItem: React.FC<TabItemProps> = ({
         !isDragged &&
         (isActive
           ? "bg-ct-app text-ct-fg border-ct-border shadow-ct-sm z-10"
-          : "bg-ct-panel/60 text-ct-fg-muted border-transparent hover:bg-ct-hover hover:text-ct-fg")
+          : "bg-ct-panel/75 text-ct-fg-muted border-ct-border hover:bg-ct-hover hover:border-ct-border-strong hover:text-ct-fg")
       }`}
     >
       {(isActive || isDragged) && (

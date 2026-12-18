@@ -54,6 +54,22 @@ export const McpSettingsSection: React.FC<McpSettingsSectionProps> = ({ query })
     return () => window.clearTimeout(id);
   }, [confirmRegen]);
 
+  const httpPort = status?.http_port ?? 38450;
+  const parsedDraft = Number.parseInt(portDraft, 10);
+  const isDraftValid = Number.isFinite(parsedDraft) && parsedDraft >= 1024 && parsedDraft <= 65535;
+  const effectivePort = isDraftValid ? parsedDraft : httpPort;
+  const sseUrl = `http://127.0.0.1:${effectivePort}/sse`;
+  const streamUrl = `http://127.0.0.1:${effectivePort}/stream`;
+
+  // Auto-commit valid port edits (including stepper clicks) without requiring Enter or blur.
+  useEffect(() => {
+    if (!status || !isDraftValid || parsedDraft === httpPort) return;
+    const id = window.setTimeout(() => {
+      void setHttpConfig(true, parsedDraft).catch((err) => alert.error(String(err)));
+    }, 400);
+    return () => window.clearTimeout(id);
+  }, [alert, httpPort, isDraftValid, parsedDraft, setHttpConfig, status]);
+
   const stdioConfigJson = useMemo(() => {
     const exe = status?.executable_path || "coreterm.exe";
     return JSON.stringify(
@@ -71,13 +87,12 @@ export const McpSettingsSection: React.FC<McpSettingsSectionProps> = ({ query })
   }, [status?.executable_path]);
 
   const sseConfigJson = useMemo(() => {
-    const url = status?.http_sse_url || "http://127.0.0.1:38450/sse";
     const token = status?.http_token || "";
     return JSON.stringify(
       {
         mcpServers: {
           coreterm: {
-            url,
+            url: sseUrl,
             headers: {
               Authorization: `Bearer ${token}`,
             },
@@ -87,16 +102,15 @@ export const McpSettingsSection: React.FC<McpSettingsSectionProps> = ({ query })
       null,
       2
     );
-  }, [status?.http_sse_url, status?.http_token]);
+  }, [sseUrl, status?.http_token]);
 
   const httpStreamConfigJson = useMemo(() => {
-    const url = status?.http_url || "http://127.0.0.1:38450/stream";
     const token = status?.http_token || "";
     return JSON.stringify(
       {
         mcpServers: {
           coreterm: {
-            url,
+            url: streamUrl,
             headers: {
               Authorization: `Bearer ${token}`,
             },
@@ -106,7 +120,7 @@ export const McpSettingsSection: React.FC<McpSettingsSectionProps> = ({ query })
       null,
       2
     );
-  }, [status?.http_url, status?.http_token]);
+  }, [streamUrl, status?.http_token]);
 
   const showEnable = matchesSettingsQuery(
     query,
@@ -145,16 +159,12 @@ export const McpSettingsSection: React.FC<McpSettingsSectionProps> = ({ query })
   }
 
   const enabled = Boolean(status?.enabled);
-  const httpPort = status?.http_port ?? 38450;
   const httpNotRunning = enabled && status?.http_enabled && !status?.http_running;
-  const sseUrl = status?.http_sse_url || `http://127.0.0.1:${httpPort}/sse`;
-  const streamUrl = status?.http_url || `http://127.0.0.1:${httpPort}/stream`;
   const liveClientCount = (status?.connected_clients ?? []).filter((c) => c.connected).length;
   const trustedCount = status?.trusted_hosts.length ?? 0;
 
   const commitPort = () => {
-    const parsed = Number.parseInt(portDraft, 10);
-    const valid = Number.isFinite(parsed) && parsed >= 1024 && parsed <= 65535 ? parsed : 38450;
+    const valid = isDraftValid ? parsedDraft : 38450;
     setPortDraft(String(valid));
     if (valid !== httpPort) {
       void setHttpConfig(true, valid).catch((err) => alert.error(String(err)));

@@ -575,6 +575,7 @@ export const App: React.FC = () => {
       onCloseWindow={requestCloseWindow}
       onContextMenuTab={menus.openTabMenu}
       onContextMenuTabBar={menus.openTabBarMenu}
+      onShowMenu={openMenu}
     />
   );
 
