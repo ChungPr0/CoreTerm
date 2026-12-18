@@ -7,6 +7,10 @@ fn default_new_instance_behavior() -> String {
     "attach".to_string()
 }
 
+fn default_mcp_http_enabled() -> bool {
+    true
+}
+
 fn default_mcp_http_port() -> u16 {
     38450
 }
@@ -17,7 +21,7 @@ pub struct StartupPrefs {
     pub new_instance_behavior: String,
     #[serde(default)]
     pub mcp_enabled: bool,
-    #[serde(default)]
+    #[serde(default = "default_mcp_http_enabled")]
     pub mcp_http_enabled: bool,
     #[serde(default = "default_mcp_http_port")]
     pub mcp_http_port: u16,
@@ -30,7 +34,7 @@ impl Default for StartupPrefs {
         Self {
             new_instance_behavior: default_new_instance_behavior(),
             mcp_enabled: false,
-            mcp_http_enabled: false,
+            mcp_http_enabled: default_mcp_http_enabled(),
             mcp_http_port: default_mcp_http_port(),
             mcp_http_token: None,
         }

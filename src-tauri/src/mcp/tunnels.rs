@@ -216,11 +216,11 @@ fn normalize_bind_address(raw: &str) -> Result<String, String> {
     if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("localhost") {
         return Ok("127.0.0.1".to_string());
     }
-    if matches!(trimmed, "127.0.0.1" | "::1" | "0.0.0.0") {
+    if matches!(trimmed, "127.0.0.1" | "::1") {
         return Ok(trimmed.to_string());
     }
     Err(format!(
-        "Unsupported bind_address '{trimmed}'. Allowed: 127.0.0.1, localhost, ::1, 0.0.0.0."
+        "Unsupported bind_address '{trimmed}'. MCP tunnels are restricted to loopback: 127.0.0.1, localhost, ::1."
     ))
 }
 
@@ -233,6 +233,7 @@ mod tests {
         assert_eq!(normalize_bind_address("").unwrap(), "127.0.0.1");
         assert_eq!(normalize_bind_address("localhost").unwrap(), "127.0.0.1");
         assert_eq!(normalize_bind_address("::1").unwrap(), "::1");
+        assert!(normalize_bind_address("0.0.0.0").is_err());
         assert!(normalize_bind_address("192.168.1.5").is_err());
     }
 }

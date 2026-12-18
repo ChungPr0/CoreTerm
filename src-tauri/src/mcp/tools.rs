@@ -378,11 +378,29 @@ async fn handle_read_tab_output(
     };
 
     match ctx.tabs.read_tab_output(tab_id, tail_lines, grep).await {
-        Ok(payload) => {
+        Ok(mut payload) => {
             if let Some(err_msg) = payload.get("error").and_then(Value::as_str) {
                 return (None, summary, tool_err_result(err_msg));
             }
             let title = payload.get("title").and_then(Value::as_str).map(ToString::to_string);
+            let mut total_redacted = 0usize;
+            if let Some(obj) = payload.as_object_mut() {
+                if let Some(sel) = obj.get("selected_text").and_then(Value::as_str) {
+                    let (redacted, c) = redact_sensitive_text(sel);
+                    total_redacted += c;
+                    obj.insert("selected_text".to_string(), Value::String(redacted));
+                }
+                if let Some(arr) = obj.get_mut("lines").and_then(Value::as_array_mut) {
+                    for item in arr.iter_mut() {
+                        if let Some(line) = item.as_str() {
+                            let (redacted, c) = redact_sensitive_text(line);
+                            total_redacted += c;
+                            *item = Value::String(redacted);
+                        }
+                    }
+                }
+                obj.insert("redacted_secrets".to_string(), json!(total_redacted));
+            }
             (title, summary, json_ok_result(&payload))
         }
         Err(e) => (None, summary, tool_err_result(e)),
@@ -476,7 +494,8 @@ async fn handle_upsert_host(
         .check_or_request(
             RiskLevel::ApprovalRequired,
             "coreterm_upsert_host",
-            existing_id,
+            // Never allow session trust to bypass saved host profile modifications.
+            None,
             Some(&alias),
             ctx.client_name,
             summary.clone(),
@@ -610,7 +629,7 @@ async fn handle_ssh_exec(
         Err(e) => return (None, command.to_string(), tool_err_result(e.to_string())),
     };
 
-    let risk = classify_ssh_command(command, use_sudo);
+    let risk = classify_ssh_command(command, cwd, use_sudo);
     let summary = if use_sudo {
         format!("sudo {command}")
     } else {
@@ -837,7 +856,15 @@ async fn handle_sftp_write_file(
         Err(e) => return (None, format!("SFTP write {path}"), tool_err_result(e.to_string())),
     };
     let summary = format!("SFTP write {path} ({} bytes)", content.len());
-    let preview: String = content.chars().take(1200).collect();
+    let total_chars = content.chars().count();
+    let preview = if total_chars > 1200 {
+        let head: String = content.chars().take(1200).collect();
+        format!(
+            "{head}\n\n... [TRUNCATED: showing 1200 of {total_chars} chars — full file not shown]"
+        )
+    } else {
+        content.to_string()
+    };
     let decision = match ctx
         .approvals
         .check_or_request(
@@ -1002,7 +1029,8 @@ async fn handle_open_tunnel(
         .check_or_request(
             RiskLevel::ApprovalRequired,
             "coreterm_open_tunnel",
-            Some(&detail.id),
+            // Persisting a port-forward rule on the host profile must always prompt.
+            if persist_rule { None } else { Some(detail.id.as_str()) },
             Some(&detail.alias),
             ctx.client_name,
             summary.clone(),

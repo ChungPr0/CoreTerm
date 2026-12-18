@@ -70,7 +70,14 @@ async fn handle_http_connection(
         return;
     };
 
-    // Block cross-origin browser requests (DNS rebinding / CSRF guard).
+    // Block cross-origin browser requests and DNS rebinding via Host/Origin headers.
+    if let Some(host) = req.header("host") {
+        if !is_allowed_local_host(host) {
+            let _ =
+                write_http_response(&mut stream, 403, "Forbidden", None, "Forbidden Host").await;
+            return;
+        }
+    }
     if let Some(origin) = req.header("origin") {
         if !is_allowed_local_origin(origin) {
             let _ =
@@ -363,13 +370,40 @@ async fn write_http_response(
     stream.flush().await
 }
 
+fn is_allowed_local_host(authority: &str) -> bool {
+    let lower = authority.trim().to_ascii_lowercase();
+    let host = if let Some(rest) = lower.strip_prefix("[::1]") {
+        if rest.is_empty() {
+            "[::1]"
+        } else if let Some(port) = rest.strip_prefix(':') {
+            if !port.is_empty() && port.chars().all(|c| c.is_ascii_digit()) {
+                "[::1]"
+            } else {
+                return false;
+            }
+        } else {
+            return false;
+        }
+    } else if let Some((h, port)) = lower.split_once(':') {
+        if port.is_empty() || !port.chars().all(|c| c.is_ascii_digit()) {
+            return false;
+        }
+        h
+    } else {
+        lower.as_str()
+    };
+    matches!(host, "127.0.0.1" | "localhost" | "[::1]")
+}
+
 fn is_allowed_local_origin(origin: &str) -> bool {
     let lower = origin.trim().to_ascii_lowercase();
-    lower.starts_with("http://127.0.0.1")
-        || lower.starts_with("http://localhost")
-        || lower.starts_with("https://127.0.0.1")
-        || lower.starts_with("https://localhost")
-        || lower == "null"
+    let Some(rest) = lower
+        .strip_prefix("http://")
+        .or_else(|| lower.strip_prefix("https://"))
+    else {
+        return false;
+    };
+    is_allowed_local_host(rest)
 }
 
 fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
@@ -391,7 +425,14 @@ mod tests {
     fn validates_local_origins_and_constant_time_token() {
         assert!(is_allowed_local_origin("http://127.0.0.1:1420"));
         assert!(is_allowed_local_origin("http://localhost:3000"));
+        assert!(is_allowed_local_origin("http://[::1]:38450"));
+        assert!(is_allowed_local_host("127.0.0.1:38450"));
+        assert!(is_allowed_local_host("localhost"));
         assert!(!is_allowed_local_origin("https://evil.example.com"));
+        assert!(!is_allowed_local_origin("http://localhost.evil.com"));
+        assert!(!is_allowed_local_origin("https://127.0.0.1.evil.com"));
+        assert!(!is_allowed_local_origin("null"));
+        assert!(!is_allowed_local_host("localhost.evil.com:38450"));
         assert!(constant_time_eq(b"secret123", b"secret123"));
         assert!(!constant_time_eq(b"secret123", b"secret124"));
         assert!(!constant_time_eq(b"short", b"longer"));

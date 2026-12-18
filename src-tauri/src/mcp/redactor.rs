@@ -87,6 +87,15 @@ fn redact_single_line(line: &str) -> (String, usize) {
         return (line.to_string(), 0);
     }
 
+    // 0. Single-line / minified JSON object or array (e.g. `{"host":"db","password":"secret"}`)
+    if (trimmed.starts_with('{') || trimmed.starts_with('['))
+        && (trimmed.ends_with('}') || trimmed.ends_with(']') || trimmed.ends_with("},") || trimmed.ends_with("],"))
+    {
+        if let Some(res) = try_redact_json_line(line) {
+            return res;
+        }
+    }
+
     // 1. JSON string array element like `"POSTGRES_PASSWORD=supersecret",` (from `docker inspect`)
     if let Some(res) = try_redact_quoted_env_item(line) {
         return res;
@@ -97,18 +106,143 @@ fn redact_single_line(line: &str) -> (String, usize) {
         return res;
     }
 
-    // 3. JSON / YAML `"password": "secret"` or `password: secret`
+    // 3. Structured credential files (`/etc/shadow`, `.htpasswd`, `.pgpass`, `.netrc`)
+    if let Some(res) = try_redact_credential_file_line(line) {
+        return res;
+    }
+
+    // 4. JSON / YAML `"password": "secret"` or `password: secret`
     if let Some(res) = try_redact_colon_kv(line) {
         return res;
     }
 
-    // 4. Inline Bearer tokens
-    if let Some(pos) = line.find("Bearer ") {
+    // 5. Inline Bearer tokens (case-insensitive)
+    if let Some(pos) = line.to_ascii_lowercase().find("bearer ") {
         let prefix = &line[..pos + 7];
         return (format!("{prefix}[REDACTED]"), 1);
     }
 
     (line.to_string(), 0)
+}
+
+fn redact_json_value(val: &mut serde_json::Value, count: &mut usize) {
+    match val {
+        serde_json::Value::Object(map) => {
+            for (k, v) in map.iter_mut() {
+                if looks_like_secret_key(k) {
+                    if !matches!(v, serde_json::Value::Null) && v != "[REDACTED]" {
+                        *v = serde_json::Value::String("[REDACTED]".to_string());
+                        *count += 1;
+                    }
+                } else {
+                    redact_json_value(v, count);
+                }
+            }
+        }
+        serde_json::Value::Array(arr) => {
+            for item in arr.iter_mut() {
+                if let serde_json::Value::String(s) = item {
+                    if let Some(eq) = s.find('=') {
+                        let key = &s[..eq];
+                        let val_part = &s[eq + 1..];
+                        if !val_part.is_empty() && looks_like_secret_key(key) {
+                            *s = format!("{key}=[REDACTED]");
+                            *count += 1;
+                            continue;
+                        }
+                    }
+                }
+                redact_json_value(item, count);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn try_redact_json_line(line: &str) -> Option<(String, usize)> {
+    let trimmed = line.trim();
+    let trailing_comma = trimmed.ends_with(',');
+    let raw_json = trimmed.strip_suffix(',').unwrap_or(trimmed);
+    let mut val: serde_json::Value = serde_json::from_str(raw_json).ok()?;
+    let mut count = 0usize;
+    redact_json_value(&mut val, &mut count);
+    if count == 0 {
+        return None;
+    }
+    let indent_len = line.len() - line.trim_start().len();
+    let indent = &line[..indent_len];
+    let serialized = serde_json::to_string(&val).ok()?;
+    let comma = if trailing_comma { "," } else { "" };
+    Some((format!("{indent}{serialized}{comma}"), count))
+}
+
+fn try_redact_credential_file_line(line: &str) -> Option<(String, usize)> {
+    let trimmed = line.trim();
+
+    // `.netrc` style: `machine foo login bar password secret`
+    if trimmed.to_ascii_lowercase().contains("password ") {
+        let parts: Vec<&str> = line.split_whitespace().collect();
+        if parts.len() >= 2 && parts.iter().any(|p| p.eq_ignore_ascii_case("password")) {
+            let mut out = Vec::with_capacity(parts.len());
+            let mut count = 0usize;
+            let mut redact_next = false;
+            for p in parts {
+                if redact_next {
+                    out.push("[REDACTED]");
+                    count += 1;
+                    redact_next = false;
+                } else {
+                    if p.eq_ignore_ascii_case("password") {
+                        redact_next = true;
+                    }
+                    out.push(p);
+                }
+            }
+            if count > 0 {
+                let indent_len = line.len() - line.trim_start().len();
+                return Some((format!("{}{}", &line[..indent_len], out.join(" ")), count));
+            }
+        }
+    }
+
+    // `/etc/shadow` or `.htpasswd`: `user:$hash...` (second colon field starts with `$` or `{SHA}`)
+    if let Some((user, rest)) = trimmed.split_once(':') {
+        if !user.is_empty() && !user.contains(char::is_whitespace) {
+            let (hash_field, tail) = match rest.split_once(':') {
+                Some((h, t)) => (h, Some(t)),
+                None => (rest, None),
+            };
+            if hash_field.starts_with('$') || hash_field.starts_with("{SHA}") {
+                let indent_len = line.len() - line.trim_start().len();
+                let indent = &line[..indent_len];
+                let rebuilt = match tail {
+                    Some(t) => format!("{indent}{user}:[REDACTED]:{t}"),
+                    None => format!("{indent}{user}:[REDACTED]"),
+                };
+                return Some((rebuilt, 1));
+            }
+        }
+    }
+
+    // `.pgpass`: 5 colon-separated fields `host:port:db:user:password`
+    let fields: Vec<&str> = trimmed.split(':').collect();
+    if fields.len() == 5
+        && !fields[0].is_empty()
+        && !fields[4].is_empty()
+        && (fields[1] == "*" || fields[1].chars().all(|c| c.is_ascii_digit()))
+    {
+        let indent_len = line.len() - line.trim_start().len();
+        let indent = &line[..indent_len];
+        return Some((
+            format!(
+                "{indent}{}:{}:{}:{}:[REDACTED]",
+                fields[0], fields[1], fields[2], fields[3]
+            ),
+            1,
+        ));
+    }
+
+    None
 }
 
 fn try_redact_quoted_env_item(line: &str) -> Option<(String, usize)> {
@@ -220,5 +354,25 @@ b3BlbnNzaC1rZXktdjEAAAAA
         assert!(out.contains("[REDACTED_PRIVATE_KEY_LINE]"));
         assert!(!out.contains("top-secret-jwt"));
         assert!(!out.contains("b3BlbnNzaC1rZXktdjEAAAAA"));
+    }
+
+    #[test]
+    fn redacts_minified_json_and_credential_file_formats() {
+        let input = r#"{"host":"db","password":"minified-secret","auth":"dXNlcjpwYXNz"}
+root:$6$salt$secrethash:19000:0:99999:7:::
+admin:$apr1$xyz$htpasswdhash
+db.internal:5432:prod:postgres:pgpass-secret
+machine api.example.com login bot password netrc-secret
+authorization: bearer lowercase-token-value"#;
+        let (out, count) = redact_sensitive_text(input);
+        assert!(count >= 7);
+        assert!(!out.contains("minified-secret"));
+        assert!(!out.contains("dXNlcjpwYXNz"));
+        assert!(!out.contains("secrethash"));
+        assert!(!out.contains("htpasswdhash"));
+        assert!(!out.contains("pgpass-secret"));
+        assert!(!out.contains("netrc-secret"));
+        assert!(!out.contains("lowercase-token-value"));
+        assert!(out.contains("\"host\":\"db\""));
     }
 }

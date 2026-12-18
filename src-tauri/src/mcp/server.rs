@@ -6,7 +6,7 @@ use dashmap::DashMap;
 use serde::Serialize;
 use serde_json::Value;
 use tauri::{AppHandle, Emitter};
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio_util::sync::CancellationToken;
 use tracing::{info, warn};
 use uuid::Uuid;
@@ -29,6 +29,7 @@ use super::tunnels::{McpTunnelDto, McpTunnelManager};
 
 const MAX_RPC_LINE_BYTES: usize = 4 * 1024 * 1024;
 const MAX_RETAINED_DISCONNECTED_CLIENTS: usize = 20;
+const MAX_CONNECTED_HTTP_SESSIONS: usize = 64;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -269,6 +270,20 @@ impl McpService {
 
     pub fn register_http_session(&self, sid: &str, transport: &str) {
         if !self.clients.contains_key(sid) {
+            // Cap connected HTTP sessions to prevent unbounded memory growth from arbitrary session IDs.
+            let mut http_connected: Vec<(String, u64)> = self
+                .clients
+                .iter()
+                .filter(|e| e.value().connected && e.value().transport != "stdio")
+                .map(|e| (e.key().clone(), e.value().connected_at_ms))
+                .collect();
+            if http_connected.len() >= MAX_CONNECTED_HTTP_SESSIONS {
+                http_connected.sort_by_key(|(_, ts)| *ts);
+                let evict = http_connected.len() - MAX_CONNECTED_HTTP_SESSIONS + 1;
+                for (old_id, _) in http_connected.into_iter().take(evict) {
+                    self.clients.remove(&old_id);
+                }
+            }
             self.clients.insert(
                 sid.to_string(),
                 McpClientInfoDto {
@@ -296,7 +311,13 @@ impl McpService {
         body: &str,
     ) -> (String, Option<String>) {
         let sid = incoming_session_id
-            .filter(|s| !s.trim().is_empty())
+            .map(|s| s.trim().to_string())
+            .filter(|s| {
+                !s.is_empty()
+                    && s.len() <= 128
+                    && s.bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+            })
             .unwrap_or_else(|| Uuid::new_v4().to_string());
 
         self.register_http_session(&sid, transport);
@@ -427,9 +448,10 @@ impl McpService {
             tauri::async_runtime::spawn(fut);
         }
 
-        // Start local HTTP (/sse + /stream) automatically alongside Named Pipe when MCP is enabled.
-        self.http_enabled.store(true, Ordering::Relaxed);
-        self.start_http();
+        // Start local HTTP (/sse + /stream) alongside Named Pipe only when enabled in prefs.
+        if self.http_enabled.load(Ordering::Relaxed) {
+            self.start_http();
+        }
     }
 
     fn start_http(&self) {
@@ -608,9 +630,12 @@ impl McpService {
 
         loop {
             line.clear();
-            let read_res = tokio::select! {
-                _ = token.cancelled() => break,
-                res = reader.read_line(&mut line) => res,
+            let read_res = {
+                let mut limited = (&mut reader).take((MAX_RPC_LINE_BYTES as u64) + 1);
+                tokio::select! {
+                    _ = token.cancelled() => break,
+                    res = limited.read_line(&mut line) => res,
+                }
             };
 
             match read_res {
