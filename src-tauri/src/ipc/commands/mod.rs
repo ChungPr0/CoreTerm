@@ -35,4 +35,5 @@ pub struct AppState {
     pub launch_dir: Option<String>,
     pub launch_files: Vec<String>,
     pub is_secondary_window: bool,
+    pub started_in_background: bool,
 }

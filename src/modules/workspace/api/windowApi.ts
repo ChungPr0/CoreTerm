@@ -137,6 +137,10 @@ export const windowApi = {
     return invoke<void>("window_close", {});
   },
 
+  windowHideToTray(): Promise<void> {
+    return invoke<void>("window_hide_to_tray", {});
+  },
+
   windowOpenUrl(url: string): Promise<void> {
     return invoke<void>("window_open_url", { url });
   },

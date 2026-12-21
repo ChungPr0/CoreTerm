@@ -35,8 +35,8 @@ use crate::ipc::commands::{
     local_list_dir, local_list_drives, local_read_file, local_rename, local_set_hidden,
     local_write_file, mcp_clear_activity, mcp_clear_disconnected_clients, mcp_clear_session_trust,
     mcp_close_tunnel, mcp_get_status, mcp_list_activity, mcp_list_tunnels,
-    mcp_regenerate_http_token, mcp_resolve_approval, mcp_resolve_tab_query, mcp_set_enabled,
-    mcp_set_http_config,
+    mcp_regenerate_http_token, mcp_resolve_approval, mcp_resolve_tab_query,
+    mcp_set_background_enabled, mcp_set_enabled, mcp_set_http_config,
     port_check_available, port_forward_delete, port_forward_probe, port_forward_toggle,
     port_forward_upsert, session_clear_pty, session_connect, session_disconnect, session_reconnect,
     session_resize_pty, session_submit_host_key, session_submit_secret, session_write_stdin,
@@ -48,7 +48,8 @@ use crate::ipc::commands::{
     sftp_write_file,
     startup_get_status, startup_set_enabled, startup_sync_prefs, updater_check, updater_download,
     updater_get_info, updater_install, window_apply_ime_mode,
-    window_close, window_get_position, window_get_size, window_is_fullscreen, window_is_maximized,
+    window_close, window_get_position, window_get_size, window_hide_to_tray, window_is_fullscreen,
+    window_is_maximized,
     window_minimize, window_open_url, window_present, window_restore_focus,
     window_set_always_on_top, window_set_launch_size, window_set_position, window_set_size,
     window_set_theme, window_set_title, window_sys_command, window_toggle_fullscreen,
@@ -76,10 +77,22 @@ pub fn run() {
         JobObjectSupervisor::new().expect("Failed to initialize Windows Job Object Supervisor");
 
     let force_new_window = std::env::args().skip(1).any(|arg| arg == "--new-window");
+    let start_in_background = !force_new_window
+        && std::env::args()
+            .skip(1)
+            .any(|arg| arg == crate::infra::os::startup::BACKGROUND_LAUNCH_FLAG);
 
     let mut builder = tauri::Builder::default();
     if !force_new_window {
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
+            // Ignore silent background relaunches when the primary instance is already running.
+            if argv
+                .iter()
+                .skip(1)
+                .any(|arg| arg == crate::infra::os::startup::BACKGROUND_LAUNCH_FLAG)
+            {
+                return;
+            }
             let base_dir = std::path::Path::new(&cwd);
             let targets: Vec<LaunchTarget> = argv
                 .into_iter()
@@ -87,13 +100,17 @@ pub fn run() {
                 .filter_map(|arg| parse_clean_launch_target_with_base(&arg, Some(base_dir)))
                 .collect();
 
+            let was_hidden = app
+                .get_webview_window("main")
+                .is_some_and(|w| !w.is_visible().unwrap_or(false));
+
             let live_prefs = app
                 .path()
                 .app_data_dir()
                 .ok()
                 .map(|dir| crate::infra::os::startup_prefs::read_startup_prefs_from_dir(&dir))
                 .unwrap_or_default();
-            if live_prefs.new_instance_behavior == "new_window" {
+            if live_prefs.new_instance_behavior == "new_window" && !was_hidden {
                 if let Ok(exe) = std::env::current_exe() {
                     let mut cmd = std::process::Command::new(exe);
                     cmd.arg("--new-window");
@@ -115,13 +132,20 @@ pub fn run() {
                 return;
             }
 
+            if let Some(state) = app.try_state::<AppState>() {
+                state.mcp.mark_user_opened_window();
+            }
             if let Some(main_win) = app.get_webview_window("main") {
                 let _ = main_win.show();
                 let _ = main_win.unminimize();
                 let _ = main_win.set_focus();
             }
             if targets.is_empty() {
-                let _ = app.emit(EVENT_OPEN_NEW_TAB, ());
+                if was_hidden {
+                    crate::infra::os::tray::restore_main_window(app, false);
+                } else {
+                    let _ = app.emit(EVENT_OPEN_NEW_TAB, ());
+                }
                 return;
             }
             for target in targets {
@@ -176,7 +200,7 @@ pub fn run() {
 
             let tab_secrets = TabSecretStore::new();
             let pty_manager = PtySessionManager::new(job_supervisor.clone(), tab_secrets.clone());
-            if launch_dir.is_none() && launch_files.is_empty() {
+            if !start_in_background && launch_dir.is_none() && launch_files.is_empty() {
                 pty_manager.prewarm_local_shell(DEFAULT_TERM_COLS, DEFAULT_TERM_ROWS);
             }
             let shell_scan_manager = pty_manager.clone();
@@ -195,6 +219,7 @@ pub fn run() {
             );
             if !force_new_window {
                 mcp.start_if_enabled();
+                crate::infra::os::tray::sync_tray_icon(app.handle(), mcp.is_background_active());
             }
 
             if let Some(main_win) = app.get_webview_window("main") {
@@ -210,20 +235,22 @@ pub fn run() {
                         }
                     }
                 });
-                let fallback_win = main_win.clone();
-                tauri::async_runtime::spawn(async move {
-                    tokio::time::sleep(std::time::Duration::from_millis(
-                        FALLBACK_WINDOW_SHOW_MS,
-                    ))
-                    .await;
-                    if !fallback_win.is_visible().unwrap_or(false) {
-                        let _ = fallback_win.show();
-                    }
-                });
+                if !start_in_background {
+                    let fallback_win = main_win.clone();
+                    tauri::async_runtime::spawn(async move {
+                        tokio::time::sleep(std::time::Duration::from_millis(
+                            FALLBACK_WINDOW_SHOW_MS,
+                        ))
+                        .await;
+                        if !fallback_win.is_visible().unwrap_or(false) {
+                            let _ = fallback_win.show();
+                        }
+                    });
+                }
             }
 
             crate::infra::os::context_menu::sync_context_menu_if_enabled(&app_data_dir);
-            crate::infra::os::startup::sync_startup_if_enabled();
+            crate::infra::os::startup::sync_startup_if_enabled(&app_data_dir);
 
             app.manage(AppState {
                 hosts,
@@ -236,6 +263,7 @@ pub fn run() {
                 launch_dir,
                 launch_files,
                 is_secondary_window: force_new_window,
+                started_in_background: start_in_background,
             });
             Ok(())
         })
@@ -320,6 +348,7 @@ pub fn run() {
             updater_install,
             mcp_get_status,
             mcp_set_enabled,
+            mcp_set_background_enabled,
             mcp_set_http_config,
             mcp_regenerate_http_token,
             mcp_clear_disconnected_clients,
@@ -350,6 +379,7 @@ pub fn run() {
             window_minimize,
             window_toggle_maximize,
             window_close,
+            window_hide_to_tray,
             window_open_url,
         ])
         .build(tauri::generate_context!())

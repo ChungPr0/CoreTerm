@@ -864,6 +864,8 @@
     "desc": "Allow local AI agents to inspect open tabs, run SSH commands, edit SFTP files, and open temporary port forwards through CoreTerm.",
     "enable_title": "Enable Local MCP Server",
     "enable_desc": "Listen on an owner-only Windows Named Pipe for stdio and localhost HTTP/SSE endpoints",
+    "background_title": "Run MCP in background",
+    "background_desc": "Keep MCP Server active in the System Tray when you close CoreTerm, and start silently with Windows",
     "http_port_label": "HTTP Port",
     "http_token_label": "Bearer Token",
     "http_regen_token": "Regenerate",

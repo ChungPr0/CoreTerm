@@ -52,6 +52,7 @@ pub struct McpClientInfoDto {
 pub struct McpStatusDto {
     pub enabled: bool,
     pub running: bool,
+    pub background_enabled: bool,
     pub pipe_name: String,
     pub executable_path: String,
     pub http_enabled: bool,
@@ -70,6 +71,7 @@ pub struct McpStatusDto {
 pub struct McpService {
     enabled: Arc<AtomicBool>,
     running: Arc<AtomicBool>,
+    background_enabled: Arc<AtomicBool>,
     http_enabled: Arc<AtomicBool>,
     http_running: Arc<AtomicBool>,
     http_port: Arc<std::sync::atomic::AtomicU16>,
@@ -127,6 +129,7 @@ impl McpService {
         Self {
             enabled: Arc::new(AtomicBool::new(prefs.mcp_enabled)),
             running: Arc::new(AtomicBool::new(false)),
+            background_enabled: Arc::new(AtomicBool::new(prefs.mcp_background_enabled)),
             http_enabled: Arc::new(AtomicBool::new(prefs.mcp_http_enabled)),
             http_running: Arc::new(AtomicBool::new(false)),
             http_port: Arc::new(std::sync::atomic::AtomicU16::new(prefs.mcp_http_port)),
@@ -156,6 +159,14 @@ impl McpService {
 
     pub fn is_enabled(&self) -> bool {
         self.enabled.load(Ordering::Relaxed)
+    }
+
+    pub fn is_background_active(&self) -> bool {
+        self.is_enabled() && self.background_enabled.load(Ordering::Relaxed)
+    }
+
+    pub fn mark_user_opened_window(&self) {
+        self.approvals.mark_user_opened_window();
     }
 
     fn snapshot_clients(&self) -> Vec<McpClientInfoDto> {
@@ -201,6 +212,7 @@ impl McpService {
         McpStatusDto {
             enabled: self.enabled.load(Ordering::Relaxed),
             running: self.running.load(Ordering::Relaxed),
+            background_enabled: self.background_enabled.load(Ordering::Relaxed),
             pipe_name: self.pipe_name.clone(),
             executable_path: Self::current_exe_string(),
             http_enabled: self.http_enabled.load(Ordering::Relaxed),
@@ -406,6 +418,13 @@ impl McpService {
         self.approvals.clear_session_trust();
     }
 
+    fn sync_background_integration(&self) {
+        if let Some(ref app) = self.app {
+            crate::infra::os::tray::sync_tray_icon(app, self.is_background_active());
+        }
+        crate::infra::os::startup::sync_background_startup(&self.app_data_dir);
+    }
+
     pub fn set_enabled(&self, enabled: bool) -> Result<McpStatusDto, String> {
         startup_prefs::write_mcp_enabled(&self.app_data_dir, enabled)?;
         self.enabled.store(enabled, Ordering::Relaxed);
@@ -414,6 +433,14 @@ impl McpService {
         } else {
             self.stop();
         }
+        self.sync_background_integration();
+        Ok(self.status())
+    }
+
+    pub fn set_background_enabled(&self, enabled: bool) -> Result<McpStatusDto, String> {
+        startup_prefs::write_mcp_background_enabled(&self.app_data_dir, enabled)?;
+        self.background_enabled.store(enabled, Ordering::Relaxed);
+        self.sync_background_integration();
         Ok(self.status())
     }
 

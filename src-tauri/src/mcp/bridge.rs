@@ -1,9 +1,16 @@
 use std::io::{self, BufRead, BufReader, Write};
+use std::time::{Duration, Instant};
+
+use crate::infra::os::startup::BACKGROUND_LAUNCH_FLAG;
+use crate::infra::os::startup_prefs;
 
 use super::pipe_security::default_mcp_pipe_name;
 use super::protocol::dispatch_offline_rpc_line;
 
 pub const MCP_BRIDGE_FLAG: &str = "--mcp";
+const AUTO_WAKE_COOLDOWN: Duration = Duration::from_secs(10);
+const AUTO_WAKE_POLL_INTERVAL: Duration = Duration::from_millis(100);
+const AUTO_WAKE_MAX_WAIT: Duration = Duration::from_secs(3);
 
 /// Runs the lightweight `coreterm.exe --mcp` stdio JSON-RPC 2.0 relay.
 ///
@@ -19,6 +26,7 @@ pub fn run_mcp_stdio_bridge() -> i32 {
 
     let mut pipe: Option<BufReader<std::fs::File>> = try_open_pipe(&pipe_name);
     let mut cached_initialize: Option<String> = None;
+    let mut last_auto_wake: Option<Instant> = None;
     let mut line = String::new();
 
     loop {
@@ -44,7 +52,8 @@ pub fn run_mcp_stdio_bridge() -> i32 {
         let mut forwarded = false;
         for attempt in 0..2 {
             if pipe.is_none() {
-                pipe = try_open_pipe(&pipe_name);
+                pipe = try_open_pipe(&pipe_name)
+                    .or_else(|| try_auto_wake_and_open_pipe(&pipe_name, &mut last_auto_wake));
                 // Replay cached `initialize` after GUI restart / late startup so CoreTerm
                 // captures the real AI client name & version instead of `coreterm.exe`.
                 if !is_init {
@@ -119,6 +128,41 @@ pub fn run_mcp_stdio_bridge() -> i32 {
 pub fn run_mcp_stdio_bridge() -> i32 {
     eprintln!("CoreTerm MCP stdio bridge is currently supported on Windows only.");
     1
+}
+
+#[cfg(windows)]
+fn try_auto_wake_and_open_pipe(
+    pipe_name: &str,
+    last_attempt: &mut Option<Instant>,
+) -> Option<BufReader<std::fs::File>> {
+    if let Some(prev) = *last_attempt {
+        if prev.elapsed() < AUTO_WAKE_COOLDOWN {
+            return None;
+        }
+    }
+    let prefs = startup_prefs::read_startup_prefs_early();
+    if !prefs.mcp_enabled || !prefs.mcp_background_enabled {
+        return None;
+    }
+    *last_attempt = Some(Instant::now());
+
+    let exe = std::env::current_exe().ok()?;
+    use std::os::windows::process::CommandExt;
+    let mut cmd = std::process::Command::new(exe);
+    cmd.arg(BACKGROUND_LAUNCH_FLAG)
+        .creation_flags(crate::infra::os::CREATE_NO_WINDOW);
+    if cmd.spawn().is_err() {
+        return None;
+    }
+
+    let deadline = Instant::now() + AUTO_WAKE_MAX_WAIT;
+    while Instant::now() < deadline {
+        std::thread::sleep(AUTO_WAKE_POLL_INTERVAL);
+        if let Some(p) = try_open_pipe(pipe_name) {
+            return Some(p);
+        }
+    }
+    None
 }
 
 #[cfg(windows)]

@@ -1,4 +1,5 @@
 use std::collections::VecDeque;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -71,6 +72,7 @@ pub struct McpApprovalCoordinator {
     session_trusted_hosts: Arc<DashMap<String, u64>>,
     activity: Arc<Mutex<VecDeque<McpActivityEntryDto>>>,
     app: Arc<Mutex<Option<AppHandle>>>,
+    surfaced_from_hidden: Arc<AtomicBool>,
 }
 
 impl McpApprovalCoordinator {
@@ -80,6 +82,24 @@ impl McpApprovalCoordinator {
             session_trusted_hosts: Arc::new(DashMap::new()),
             activity: Arc::new(Mutex::new(VecDeque::with_capacity(MAX_ACTIVITY_ENTRIES))),
             app: Arc::new(Mutex::new(app)),
+            surfaced_from_hidden: Arc::new(AtomicBool::new(false)),
+        }
+    }
+
+    pub fn mark_user_opened_window(&self) {
+        self.surfaced_from_hidden.store(false, Ordering::SeqCst);
+    }
+
+    fn maybe_hide_after_approval(&self) {
+        if !self.pending.is_empty() {
+            return;
+        }
+        if self.surfaced_from_hidden.swap(false, Ordering::SeqCst) {
+            if let Some(app) = self.get_app() {
+                if let Some(win) = app.get_webview_window("main") {
+                    let _ = win.hide();
+                }
+            }
         }
     }
 
@@ -145,6 +165,7 @@ impl McpApprovalCoordinator {
             if let Some(app) = self.get_app() {
                 let _ = app.emit(EVENT_MCP_APPROVAL_RESOLVED, request_id);
             }
+            self.maybe_hide_after_approval();
             true
         } else {
             false
@@ -158,6 +179,7 @@ impl McpApprovalCoordinator {
                 let _ = pending.tx.send(ApprovalDecision::Deny);
             }
         }
+        self.maybe_hide_after_approval();
     }
 
     /// Requests approval from the CoreTerm GUI user if required by `risk`.
@@ -216,7 +238,9 @@ impl McpApprovalCoordinator {
         };
 
         let _ = app.emit(EVENT_MCP_APPROVAL_REQUEST, &payload);
-        surface_main_window_for_attention(&app);
+        if surface_main_window_for_attention(&app) {
+            self.surfaced_from_hidden.store(true, Ordering::SeqCst);
+        }
 
         let decision = match tokio::time::timeout(Duration::from_secs(APPROVAL_TIMEOUT_SECS), rx)
             .await
@@ -226,6 +250,7 @@ impl McpApprovalCoordinator {
             Err(_) => {
                 self.pending.remove(&request_id);
                 let _ = app.emit(EVENT_MCP_APPROVAL_RESOLVED, &request_id);
+                self.maybe_hide_after_approval();
                 return Err(format!(
                     "Approval timed out after {APPROVAL_TIMEOUT_SECS}s in CoreTerm UI."
                 ));
@@ -246,11 +271,16 @@ impl McpApprovalCoordinator {
     }
 }
 
-fn surface_main_window_for_attention(app: &AppHandle) {
+/// Surfaces the main window and returns `true` if it was previously hidden (e.g. in System Tray).
+fn surface_main_window_for_attention(app: &AppHandle) -> bool {
     if let Some(win) = app.get_webview_window("main") {
+        let was_hidden = !win.is_visible().unwrap_or(false);
         let _ = win.unminimize();
         let _ = win.show();
         let _ = win.set_focus();
+        was_hidden
+    } else {
+        false
     }
 }
 

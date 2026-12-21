@@ -864,6 +864,8 @@
     "desc": "Cho phép các AI Agent nội bộ đọc tab đang mở, chạy lệnh SSH, sửa file SFTP và mở cổng Port Forward tạm thời thông qua CoreTerm.",
     "enable_title": "Bật MCP Server nội bộ",
     "enable_desc": "Lắng nghe trên Windows Named Pipe riêng tư cho stdio và endpoint HTTP/SSE nội bộ",
+    "background_title": "Chạy ngầm MCP khi đóng ứng dụng",
+    "background_desc": "Giữ MCP Server chạy dưới khay hệ thống (System Tray) khi đóng cửa sổ và tự khởi động ẩn cùng Windows",
     "http_port_label": "Cổng HTTP",
     "http_token_label": "Bearer Token",
     "http_regen_token": "Tạo lại",

@@ -8,6 +8,7 @@ pub mod job_object;
 pub mod known_folders;
 pub mod startup;
 pub mod startup_prefs;
+pub mod tray;
 pub mod window;
 
 #[cfg(windows)]

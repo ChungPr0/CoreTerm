@@ -36,6 +36,7 @@ interface UseSessionControllerOpts {
   onDismissSidebar: () => void;
   onFocusTerminal: () => void;
   onHostUpdated?: (host: HostFullConfigDto) => void;
+  onExitWindow?: () => void;
 }
 
 export function useSessionController({
@@ -47,10 +48,13 @@ export function useSessionController({
   onDismissSidebar,
   onFocusTerminal,
   onHostUpdated,
+  onExitWindow,
 }: UseSessionControllerOpts) {
   const startMouseDrag = useWindowMouseDrag();
   const onHostUpdatedRef = useRef(onHostUpdated);
   onHostUpdatedRef.current = onHostUpdated;
+  const onExitWindowRef = useRef(onExitWindow);
+  onExitWindowRef.current = onExitWindow;
 
   useEffect(() => {
     let active = true;
@@ -111,8 +115,16 @@ export function useSessionController({
       onFocusTerminal();
       return;
     }
-    windowApi.windowClose().catch(() => {});
+    if (onExitWindowRef.current) {
+      onExitWindowRef.current();
+    } else {
+      windowApi.windowClose().catch(() => {});
+    }
   }, [isAppElevated, onFocusTerminal]);
+
+  const closeAllTabsForTray = useCallback(() => {
+    useTabsStore.getState().clearAllTabs(disposeTab);
+  }, [disposeTab]);
 
   const selectTab = useCallback(
     (tabId: string) => {
@@ -368,6 +380,7 @@ export function useSessionController({
     closeTabById,
     forceCloseTabById,
     closeTabForWindowExit,
+    closeAllTabsForTray,
     handleCloseTab,
     closeOtherTabs,
     abortAuthPromptTab,

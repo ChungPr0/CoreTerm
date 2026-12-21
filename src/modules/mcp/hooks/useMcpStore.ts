@@ -20,6 +20,7 @@ interface McpStoreState {
   clearDisconnectedClients: () => Promise<void>;
   refreshActivity: () => Promise<void>;
   setEnabled: (enabled: boolean) => Promise<McpStatusDto>;
+  setBackgroundEnabled: (enabled: boolean) => Promise<McpStatusDto>;
   resolveApproval: (requestId: string, decision: McpApprovalDecision) => Promise<void>;
   clearSessionTrust: () => Promise<void>;
   clearActivity: () => Promise<void>;
@@ -79,6 +80,12 @@ export const useMcpStore = create<McpStoreState>((set, get) => ({
       status,
       pendingApprovals: enabled ? s.pendingApprovals : [],
     }));
+    return status;
+  },
+
+  setBackgroundEnabled: async (enabled: boolean) => {
+    const status = await mcpApi.setBackgroundEnabled(enabled);
+    set({ status });
     return status;
   },
 

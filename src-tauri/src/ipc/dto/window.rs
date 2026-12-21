@@ -6,4 +6,6 @@ pub struct AppStatusDto {
     pub has_native_border: bool,
     #[serde(default)]
     pub is_secondary_window: bool,
+    #[serde(default)]
+    pub started_in_background: bool,
 }

@@ -35,6 +35,10 @@ import {
   useUpdaterStore,
 } from "@/modules/updater";
 import { planWindowClose, TabBar, useTabsStore, windowApi } from "@/modules/workspace";
+import {
+  loadSessionSnapshot,
+  saveSessionSnapshot,
+} from "@/modules/workspace/utils/sessionStorage";
 import { APP_PRELOADERS, AppModals, type CloseTabsPromptState } from "./AppModals";
 import { useAppBootstrap } from "./useAppBootstrap";
 import { useAppMenus } from "./useAppMenus";
@@ -108,6 +112,14 @@ export const App: React.FC = () => {
   const handleRequestCloseWindow = useCallback(() => {
     requestCloseWindowRef.current();
   }, []);
+  const trayShowWindowRef = useRef<(payload?: { open_mcp_settings?: boolean }) => void>(() => {});
+  const handleTrayShowWindow = useCallback((payload?: { open_mcp_settings?: boolean }) => {
+    trayShowWindowRef.current(payload);
+  }, []);
+  const finishWindowExitRef = useRef<() => void>(() => {});
+  const handleExitFromEmptyTabs = useCallback(() => {
+    finishWindowExitRef.current();
+  }, []);
 
   const {
     settings,
@@ -115,8 +127,11 @@ export const App: React.FC = () => {
     isShellsLoaded,
     isAppElevated,
     hasNativeBorder,
+    isSecondaryWindow,
     addCustomShell,
     presentWindow,
+    resetPresented,
+    setSnapshotTrackingReady,
   } = useAppBootstrap({
     preloaders: PRELOADERS,
     localHostLabel: t("files.local_pane"),
@@ -125,6 +140,7 @@ export const App: React.FC = () => {
     onOpenFile: handleOpenFileFromExternal,
     onOpenNewTab: handleOpenNewTabFromExternal,
     onRequestCloseWindow: handleRequestCloseWindow,
+    onTrayShowWindow: handleTrayShowWindow,
   });
 
   const defaultShellProfile = useMemo(() => {
@@ -161,6 +177,7 @@ export const App: React.FC = () => {
     onDismissSidebar: () => setIsSidebarOpen(false),
     onFocusTerminal: focusTerminal,
     onHostUpdated: () => void hosts.loadProfiles(),
+    onExitWindow: handleExitFromEmptyTabs,
   });
 
   handleOpenNewTabFromExternalRef.current = () => {
@@ -189,8 +206,56 @@ export const App: React.FC = () => {
       });
       return;
     }
+    const mcpStatus = useMcpStore.getState().status;
+    if (
+      !isSecondaryWindow &&
+      mcpStatus?.enabled &&
+      mcpStatus?.background_enabled
+    ) {
+      const curState = useTabsStore.getState();
+      if (curState.tabs.some((tab) => tab.tabKind !== "settings")) {
+        saveSessionSnapshot(curState.tabs, curState.activeTabId);
+      }
+      setSnapshotTrackingReady(false);
+      dismissExternalOverlaysRef.current();
+      setMcpDrawerOpen(false);
+      sessions.closeAllTabsForTray();
+      resetPresented();
+      windowApi.windowHideToTray().catch(() => {});
+      return;
+    }
     windowApi.windowClose().catch(() => {});
-  }, [alert, t]);
+  }, [alert, isSecondaryWindow, resetPresented, sessions, setMcpDrawerOpen, setSnapshotTrackingReady, t]);
+  finishWindowExitRef.current = finishWindowExitAction;
+
+  trayShowWindowRef.current = (payload) => {
+    dismissExternalOverlaysRef.current();
+    const openMcp = Boolean(payload?.open_mcp_settings);
+    if (useTabsStore.getState().tabs.length === 0) {
+      if (openMcp) {
+        sessions.openSettingsTab("mcp");
+      } else if (settings.startupBehavior === "restore_session") {
+        const snapshot = loadSessionSnapshot();
+        const restored =
+          snapshot && snapshot.tabs.length > 0
+            ? useTabsStore.getState().restoreSessionTabs(snapshot, {
+                isAppElevated,
+              })
+            : false;
+        if (!restored) {
+          sessions.newLocalTab();
+        }
+      } else {
+        sessions.newLocalTab();
+      }
+    } else if (openMcp) {
+      sessions.openSettingsTab("mcp");
+    }
+    if (!isSecondaryWindow) {
+      setSnapshotTrackingReady(true);
+    }
+    void presentWindow();
+  };
 
   const startWindowExitFlow = useCallback(
     (installUpdate: boolean) => {

@@ -3,6 +3,7 @@ import {
   EVENT_OPEN_DIRECTORY,
   EVENT_OPEN_FILE,
   EVENT_OPEN_NEW_TAB,
+  EVENT_TRAY_SHOW_WINDOW,
   EVENT_WINDOW_CLOSE_REQUESTED,
 } from "@/shared/api/ipcEvents";
 import { invoke, listenEvent } from "@/shared/api/tauriClient";
@@ -30,6 +31,7 @@ interface UseAppBootstrapOpts {
   onOpenFile?: () => void;
   onOpenNewTab?: () => void;
   onRequestCloseWindow?: () => void;
+  onTrayShowWindow?: (payload?: { open_mcp_settings?: boolean }) => void;
 }
 
 export function useAppBootstrap({
@@ -40,6 +42,7 @@ export function useAppBootstrap({
   onOpenFile,
   onOpenNewTab,
   onRequestCloseWindow,
+  onTrayShowWindow,
 }: UseAppBootstrapOpts) {
   const settings = useSettingsStore((s) => s.settings);
   const addCustomShell = useSettingsStore((s) => s.addCustomShell);
@@ -51,6 +54,7 @@ export function useAppBootstrap({
   );
   const [isAppElevated, setIsAppElevated] = useState(false);
   const [hasNativeBorder, setHasNativeBorder] = useState(false);
+  const [isSecondaryWindow, setIsSecondaryWindow] = useState(false);
 
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
@@ -64,10 +68,22 @@ export function useAppBootstrap({
   onOpenNewTabRef.current = onOpenNewTab;
   const onRequestCloseWindowRef = useRef(onRequestCloseWindow);
   onRequestCloseWindowRef.current = onRequestCloseWindow;
+  const onTrayShowWindowRef = useRef(onTrayShowWindow);
+  onTrayShowWindowRef.current = onTrayShowWindow;
   const onFocusTerminalRef = useRef(onFocusTerminal);
   onFocusTerminalRef.current = onFocusTerminal;
   const presentedRef = useRef(false);
   const fallbackTimerRef = useRef<number | null>(null);
+  const snapshotTrackingReadyRef = useRef(false);
+  const isSecondaryWindowRef = useRef(false);
+
+  const setSnapshotTrackingReady = useCallback((ready: boolean) => {
+    snapshotTrackingReadyRef.current = ready;
+  }, []);
+
+  const resetPresented = useCallback(() => {
+    presentedRef.current = false;
+  }, []);
 
   const presentWindow = useCallback(
     async (size?: Partial<LaunchWinSize>): Promise<boolean> => {
@@ -129,7 +145,7 @@ export function useAppBootstrap({
 
   useEffect(() => {
     let cancelled = false;
-    let snapshotTrackingReady = false;
+    snapshotTrackingReadyRef.current = false;
     fallbackTimerRef.current = window.setTimeout(() => {
       if (!cancelled) void presentWindow();
     }, 900);
@@ -145,20 +161,40 @@ export function useAppBootstrap({
       .then((status) => {
         setIsAppElevated(status.is_elevated);
         setHasNativeBorder(status.has_native_border);
+        const secondary = Boolean(status.is_secondary_window);
+        isSecondaryWindowRef.current = secondary;
+        setIsSecondaryWindow(secondary);
         if (status.is_elevated) useTabsStore.getState().markLocalTabsAdmin();
         return {
           elevated: status.is_elevated,
-          isSecondaryWindow: Boolean(status.is_secondary_window),
+          isSecondaryWindow: secondary,
+          startedInBackground: Boolean(status.started_in_background),
         };
       })
-      .catch(() => ({ elevated: false, isSecondaryWindow: false }));
+      .catch(() => ({
+        elevated: false,
+        isSecondaryWindow: false,
+        startedInBackground: false,
+      }));
 
     const bootstrapPromise = Promise.all([
       sessionApi.appGetLaunchDir().catch(() => null),
       sessionApi.appGetLaunchFiles().catch(() => [] as string[]),
       statusPromise,
-    ]).then(async ([dir, files, { elevated, isSecondaryWindow }]) => {
+    ]).then(async ([dir, files, { elevated, isSecondaryWindow: secondary, startedInBackground }]) => {
       if (cancelled) return;
+      if (startedInBackground && !dir && files.length === 0) {
+        if (fallbackTimerRef.current !== null) {
+          window.clearTimeout(fallbackTimerRef.current);
+          fallbackTimerRef.current = null;
+        }
+        useTabsStore.getState().clearAllTabs((tab) => {
+          if (tab.tabKind !== "sftp") {
+            sessionApi.sessionDisconnect(tab.tabId).catch(() => {});
+          }
+        });
+        return;
+      }
       if (dir) useTabsStore.getState().setLaunchDir(dir);
       if (files.length > 0) {
         useTabsStore.getState().openLaunchFiles(files, localHostLabelRef.current, {
@@ -169,7 +205,7 @@ export function useAppBootstrap({
         });
         void presentWindow();
       } else if (
-        !isSecondaryWindow &&
+        !secondary &&
         !dir &&
         settingsRef.current.startupBehavior === "restore_session"
       ) {
@@ -203,8 +239,8 @@ export function useAppBootstrap({
         }
       }
 
-      if (cancelled || isSecondaryWindow) return;
-      snapshotTrackingReady = true;
+      if (cancelled || secondary) return;
+      snapshotTrackingReadyRef.current = true;
       const curState = useTabsStore.getState();
       if (curState.tabs.some((t) => t.tabKind !== "settings")) {
         saveSessionSnapshot(curState.tabs, curState.activeTabId);
@@ -220,7 +256,7 @@ export function useAppBootstrap({
     window.addEventListener("storage", onStorageSync);
 
     const unsubscribeSnapshot = useTabsStore.subscribe((state) => {
-      if (!snapshotTrackingReady) return;
+      if (!snapshotTrackingReadyRef.current) return;
       if (state.tabs.some((t) => t.tabKind !== "settings")) {
         saveSessionSnapshot(state.tabs, state.activeTabId);
       }
@@ -231,8 +267,10 @@ export function useAppBootstrap({
     let unlistenOpenFile: (() => void) | undefined;
     let unlistenOpenNewTab: (() => void) | undefined;
     let unlistenCloseReq: (() => void) | undefined;
+    let unlistenTrayShow: (() => void) | undefined;
     listenEvent<string>(EVENT_OPEN_DIRECTORY, (dir) => {
       if (dir) {
+        if (!isSecondaryWindowRef.current) snapshotTrackingReadyRef.current = true;
         onOpenDirectoryRef.current?.();
         useTabsStore.getState().openDirectoryInTab(dir);
         onFocusTerminalRef.current?.();
@@ -249,6 +287,7 @@ export function useAppBootstrap({
 
     listenEvent<string>(EVENT_OPEN_FILE, (filePath) => {
       if (filePath) {
+        if (!isSecondaryWindowRef.current) snapshotTrackingReadyRef.current = true;
         onOpenFileRef.current?.();
         useTabsStore.getState().openLocalFileInTab(filePath, localHostLabelRef.current);
       }
@@ -290,6 +329,18 @@ export function useAppBootstrap({
       })
       .catch(() => {});
 
+    listenEvent<{ open_mcp_settings?: boolean }>(EVENT_TRAY_SHOW_WINDOW, (payload) => {
+      onTrayShowWindowRef.current?.(payload);
+    })
+      .then((fn) => {
+        if (!active) {
+          fn();
+        } else {
+          unlistenTrayShow = fn;
+        }
+      })
+      .catch(() => {});
+
     return () => {
       active = false;
       cancelled = true;
@@ -299,6 +350,7 @@ export function useAppBootstrap({
       if (unlistenOpenFile) unlistenOpenFile();
       if (unlistenOpenNewTab) unlistenOpenNewTab();
       if (unlistenCloseReq) unlistenCloseReq();
+      if (unlistenTrayShow) unlistenTrayShow();
       if (fallbackTimerRef.current !== null) {
         window.clearTimeout(fallbackTimerRef.current);
         fallbackTimerRef.current = null;
@@ -314,7 +366,10 @@ export function useAppBootstrap({
     isShellsLoaded,
     isAppElevated,
     hasNativeBorder,
+    isSecondaryWindow,
     addCustomShell,
     presentWindow,
+    resetPresented,
+    setSnapshotTrackingReady,
   };
 }

@@ -14,6 +14,7 @@ interface UseSshSessionsOpts {
   onDismissSidebar: () => void;
   onFocusTerminal: () => void;
   onHostUpdated?: (host: HostFullConfigDto) => void;
+  onExitWindow?: () => void;
 }
 
 export function useSshSessions(opts: UseSshSessionsOpts) {
@@ -85,6 +86,7 @@ export function useSshSessions(opts: UseSshSessionsOpts) {
     closeTabById: controller.closeTabById,
     forceCloseTabById: controller.forceCloseTabById,
     closeTabForWindowExit: controller.closeTabForWindowExit,
+    closeAllTabsForTray: controller.closeAllTabsForTray,
     abortAuthTab: controller.abortAuthPromptTab,
     handleCloseTab: controller.handleCloseTab,
     reorderTab,

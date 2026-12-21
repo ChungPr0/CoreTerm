@@ -14,6 +14,7 @@ pub async fn app_get_status(state: State<'_, AppState>) -> AppResult<AppStatusDt
         is_elevated: os::is_process_elevated(),
         has_native_border: os::has_native_window_border(),
         is_secondary_window: state.is_secondary_window,
+        started_in_background: state.started_in_background,
     })
 }
 
@@ -51,11 +52,14 @@ pub async fn startup_get_status() -> AppResult<bool> {
 }
 
 #[tauri::command(rename_all = "snake_case")]
-pub async fn startup_set_enabled(enabled: bool) -> AppResult<bool> {
+pub async fn startup_set_enabled(app: tauri::AppHandle, enabled: bool) -> AppResult<bool> {
     if enabled {
         os::startup::register_startup().map_err(AppError::Internal)?;
     } else {
         os::startup::unregister_startup().map_err(AppError::Internal)?;
+        if let Ok(app_data_dir) = app.path().app_data_dir() {
+            os::startup::sync_background_startup(&app_data_dir);
+        }
     }
     Ok(os::startup::is_startup_registered())
 }
@@ -269,6 +273,23 @@ pub async fn window_restore_focus(window: tauri::WebviewWindow) -> AppResult<()>
 pub async fn window_close(window: tauri::WebviewWindow) -> AppResult<()> {
     os::allow_window_close();
     let _ = window.close();
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn window_hide_to_tray(
+    app: tauri::AppHandle,
+    window: tauri::WebviewWindow,
+    state: State<'_, AppState>,
+) -> AppResult<()> {
+    if !state.mcp.is_background_active() {
+        os::allow_window_close();
+        let _ = window.close();
+        return Ok(());
+    }
+    state.mcp.clear_session_trust();
+    os::tray::sync_tray_icon(&app, true);
+    let _ = window.hide();
     Ok(())
 }
 

@@ -64,6 +64,7 @@ interface TabsStoreState {
     onEmpty?: () => void
   ) => void;
   closeOtherTabs: (keepTabId: string, onDispose?: TabDisposeCallback) => void;
+  clearAllTabs: (onDispose?: TabDisposeCallback) => void;
   reorderTab: (tabId: string, toIndex: number) => void;
   bumpReconnectToken: (tabId: string, source?: "tab" | "auto" | "banner") => void;
   toggleSftpSplit: (tabId: string) => void;
@@ -343,6 +344,23 @@ export const useTabsStore = create<TabsStoreState>((set, get) => ({
       openedSftpTabs: nextOpened,
       sftpModalByTab: nextModals,
       editorCloseSeqByTab: nextEditorClose,
+    });
+  },
+
+  clearAllTabs: (onDispose) => {
+    const state = get();
+    if (onDispose) {
+      for (const tab of state.tabs) {
+        onDispose(tab, Boolean(state.openedSftpTabs[tab.tabId]));
+      }
+    }
+    set({
+      tabs: [],
+      activeTabId: null,
+      renamingTabId: null,
+      openedSftpTabs: {},
+      sftpModalByTab: {},
+      editorCloseSeqByTab: {},
     });
   },
 

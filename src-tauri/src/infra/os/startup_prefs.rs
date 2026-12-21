@@ -21,6 +21,8 @@ pub struct StartupPrefs {
     pub new_instance_behavior: String,
     #[serde(default)]
     pub mcp_enabled: bool,
+    #[serde(default)]
+    pub mcp_background_enabled: bool,
     #[serde(default = "default_mcp_http_enabled")]
     pub mcp_http_enabled: bool,
     #[serde(default = "default_mcp_http_port")]
@@ -34,6 +36,7 @@ impl Default for StartupPrefs {
         Self {
             new_instance_behavior: default_new_instance_behavior(),
             mcp_enabled: false,
+            mcp_background_enabled: false,
             mcp_http_enabled: default_mcp_http_enabled(),
             mcp_http_port: default_mcp_http_port(),
             mcp_http_token: None,
@@ -96,6 +99,12 @@ pub fn write_mcp_enabled(dir: &Path, enabled: bool) -> Result<(), String> {
     save_startup_prefs(dir, &prefs)
 }
 
+pub fn write_mcp_background_enabled(dir: &Path, enabled: bool) -> Result<(), String> {
+    let mut prefs = read_startup_prefs_from_dir(dir);
+    prefs.mcp_background_enabled = enabled;
+    save_startup_prefs(dir, &prefs)
+}
+
 pub fn write_mcp_http_prefs(
     dir: &Path,
     http_enabled: bool,
@@ -133,6 +142,9 @@ mod tests {
 
         write_mcp_enabled(dir.path(), true).expect("write mcp_enabled");
         assert!(read_startup_prefs_from_dir(dir.path()).mcp_enabled);
+
+        write_mcp_background_enabled(dir.path(), true).expect("write mcp_background_enabled");
+        assert!(read_startup_prefs_from_dir(dir.path()).mcp_background_enabled);
 
         write_mcp_http_prefs(dir.path(), true, 39100, Some("tok123".to_string()))
             .expect("write http prefs");

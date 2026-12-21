@@ -37,6 +37,7 @@ export interface McpTunnelDto {
 export interface McpStatusDto {
   enabled: boolean;
   running: boolean;
+  background_enabled: boolean;
   pipe_name: string;
   executable_path: string;
   http_enabled: boolean;
@@ -92,6 +93,8 @@ export interface McpTabQueryEventDto {
 export const mcpApi = {
   getStatus: () => invoke<McpStatusDto>("mcp_get_status"),
   setEnabled: (enabled: boolean) => invoke<McpStatusDto>("mcp_set_enabled", { enabled }),
+  setBackgroundEnabled: (enabled: boolean) =>
+    invoke<McpStatusDto>("mcp_set_background_enabled", { enabled }),
   setHttpConfig: (enabled: boolean, port: number) =>
     invoke<McpStatusDto>("mcp_set_http_config", { enabled, port }),
   regenerateHttpToken: () => invoke<McpStatusDto>("mcp_regenerate_http_token"),
