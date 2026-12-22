@@ -30,8 +30,8 @@ use super::tunnels::{McpTunnelDto, McpTunnelManager};
 const MAX_RPC_LINE_BYTES: usize = 4 * 1024 * 1024;
 const MAX_RETAINED_DISCONNECTED_CLIENTS: usize = 20;
 const MAX_CONNECTED_HTTP_SESSIONS: usize = 64;
-const HTTP_STREAM_IDLE_TIMEOUT_MS: u64 = 10 * 60 * 1000;
-const HTTP_STREAM_REAPER_INTERVAL_SECS: u64 = 30;
+const HTTP_STREAM_IDLE_TIMEOUT_MS: u64 = 2 * 60 * 1000;
+const HTTP_STREAM_REAPER_INTERVAL_SECS: u64 = 15;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -443,6 +443,18 @@ impl McpService {
         self.approvals.resolve_approval(request_id, decision)
     }
 
+    pub fn list_pending_approvals(&self) -> Vec<super::approval::McpApprovalRequestDto> {
+        self.approvals.list_pending()
+    }
+
+    pub fn pending_approval_count(&self) -> usize {
+        self.approvals.pending_count()
+    }
+
+    pub fn present_approval_popup(&self, height: f64) {
+        self.approvals.present_approval_popup(height);
+    }
+
     pub fn list_activity(&self) -> Vec<McpActivityEntryDto> {
         self.approvals.list_activity()
     }
@@ -459,6 +471,7 @@ impl McpService {
         if let Some(ref app) = self.app {
             crate::infra::os::tray::sync_tray_icon(app, self.is_background_active());
         }
+        #[cfg(not(test))]
         crate::infra::os::startup::sync_background_startup(&self.app_data_dir);
     }
 
@@ -927,5 +940,43 @@ mod tests {
 
         svc.disconnect_http_session("fresh-http");
         assert!(!svc.has_http_session("fresh-http"));
+    }
+
+    #[tokio::test]
+    async fn background_preference_persists_across_mcp_enable_toggle() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let db = SqliteDb::init_in_memory().expect("init in-memory db");
+        let vault = SecretVault::new_in_memory();
+        let hosts = HostService::new(db.clone(), vault.clone());
+        let keys = KeyService::new(db, vault, dir.path()).expect("keys");
+        let sftp = SftpSessionManager::new(TabSecretStore::new());
+        let pipe_name = format!(r"\\.\pipe\coreterm_mcp_bg_{}", Uuid::new_v4().simple());
+
+        let svc = McpService::with_pipe_name(
+            dir.path().to_path_buf(),
+            hosts,
+            keys,
+            sftp,
+            ActiveTunnelRegistry::new(),
+            None,
+            pipe_name,
+        );
+        svc.http_enabled.store(false, Ordering::Relaxed);
+
+        svc.set_enabled(true).expect("enable mcp");
+        svc.set_background_enabled(true).expect("enable background");
+        assert!(svc.is_background_active());
+
+        let off = svc.set_enabled(false).expect("disable mcp");
+        assert!(!off.enabled);
+        assert!(off.background_enabled);
+        assert!(!svc.is_background_active());
+
+        let back_on = svc.set_enabled(true).expect("re-enable mcp");
+        assert!(back_on.enabled);
+        assert!(back_on.background_enabled);
+        assert!(svc.is_background_active());
+
+        svc.stop();
     }
 }

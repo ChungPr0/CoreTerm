@@ -82,9 +82,10 @@ pub fn all_tool_definitions() -> Value {
                         "group_name": { "type": "string" },
                         "tags": { "type": "array", "items": { "type": "string" } },
                         "auth_method": { "type": "string", "enum": ["SSH_KEY", "PASSWORD"] },
-                        "ssh_key_id": { "type": "string", "description": "Vault SSH key ID from coreterm_list_ssh_keys" }
+                        "ssh_key_id": { "type": "string", "description": "Vault SSH key ID from coreterm_list_ssh_keys" },
+                        "reason": { "type": "string", "description": "Brief purpose in the user's language shown in CoreTerm's approval dialog" }
                     },
-                    "required": ["alias", "host", "username"],
+                    "required": ["alias", "host", "username", "reason"],
                     "additionalProperties": false
                 }
             },
@@ -94,9 +95,10 @@ pub fn all_tool_definitions() -> Value {
                 "inputSchema": {
                     "type": "object",
                     "properties": {
-                        "host": { "type": "string", "description": "Host ID or exact alias" }
+                        "host": { "type": "string", "description": "Host ID or exact alias" },
+                        "reason": { "type": "string", "description": "Brief purpose in the user's language shown in CoreTerm's approval dialog" }
                     },
-                    "required": ["host"],
+                    "required": ["host", "reason"],
                     "additionalProperties": false
                 }
             },
@@ -110,9 +112,10 @@ pub fn all_tool_definitions() -> Value {
                         "command": { "type": "string", "description": "Shell command to execute" },
                         "cwd": { "type": "string", "description": "Optional remote working directory" },
                         "sudo": { "type": "boolean", "description": "Run via sudo (CoreTerm handles sudo password securely via UI prompt)" },
-                        "timeout_sec": { "type": "integer", "minimum": 1, "maximum": 300, "description": "Timeout in seconds (default 30, max 300)" }
+                        "timeout_sec": { "type": "integer", "minimum": 1, "maximum": 300, "description": "Timeout in seconds (default 30, max 300)" },
+                        "reason": { "type": "string", "description": "Brief purpose in the user's language shown in CoreTerm's approval dialog if confirmation is needed" }
                     },
-                    "required": ["host", "command"],
+                    "required": ["host", "command", "reason"],
                     "additionalProperties": false
                 }
             },
@@ -124,7 +127,8 @@ pub fn all_tool_definitions() -> Value {
                     "properties": {
                         "host": { "type": "string", "description": "Host ID or alias" },
                         "path": { "type": "string", "description": "Remote directory path (default '~')" },
-                        "sudo": { "type": "boolean", "description": "Use elevated sudo SFTP session" }
+                        "sudo": { "type": "boolean", "description": "Use elevated sudo SFTP session" },
+                        "reason": { "type": "string", "description": "Optional brief purpose shown if sudo approval is required" }
                     },
                     "required": ["host"],
                     "additionalProperties": false
@@ -140,7 +144,8 @@ pub fn all_tool_definitions() -> Value {
                         "path": { "type": "string", "description": "Remote file path" },
                         "start_line": { "type": "integer", "minimum": 1 },
                         "end_line": { "type": "integer", "minimum": 1 },
-                        "sudo": { "type": "boolean" }
+                        "sudo": { "type": "boolean" },
+                        "reason": { "type": "string", "description": "Brief purpose in the user's language shown if sensitive-file or sudo approval is required" }
                     },
                     "required": ["host", "path"],
                     "additionalProperties": false
@@ -155,9 +160,10 @@ pub fn all_tool_definitions() -> Value {
                         "host": { "type": "string", "description": "Host ID or alias" },
                         "path": { "type": "string", "description": "Remote file path" },
                         "content": { "type": "string", "description": "Full UTF-8 file content to write" },
-                        "sudo": { "type": "boolean" }
+                        "sudo": { "type": "boolean" },
+                        "reason": { "type": "string", "description": "Brief purpose in the user's language shown in CoreTerm's approval dialog" }
                     },
-                    "required": ["host", "path", "content"],
+                    "required": ["host", "path", "content", "reason"],
                     "additionalProperties": false
                 }
             },
@@ -169,9 +175,10 @@ pub fn all_tool_definitions() -> Value {
                     "properties": {
                         "host": { "type": "string", "description": "Host ID or alias" },
                         "path": { "type": "string", "description": "Remote path to delete" },
-                        "sudo": { "type": "boolean" }
+                        "sudo": { "type": "boolean" },
+                        "reason": { "type": "string", "description": "Brief purpose in the user's language shown in CoreTerm's approval dialog" }
                     },
-                    "required": ["host", "path"],
+                    "required": ["host", "path", "reason"],
                     "additionalProperties": false
                 }
             },
@@ -198,9 +205,10 @@ pub fn all_tool_definitions() -> Value {
                         "target_host": { "type": "string", "description": "Remote destination host (default '127.0.0.1')" },
                         "target_port": { "type": "integer", "minimum": 1, "maximum": 65535 },
                         "label": { "type": "string", "description": "Optional human-readable label (e.g. 'Uptime Kuma Web')" },
-                        "persist_rule": { "type": "boolean", "description": "Also save this LOCAL forward permanently on the host profile (default false)" }
+                        "persist_rule": { "type": "boolean", "description": "Also save this LOCAL forward permanently on the host profile (default false)" },
+                        "reason": { "type": "string", "description": "Brief purpose in the user's language shown in CoreTerm's approval dialog" }
                     },
-                    "required": ["host", "bind_port", "target_port"],
+                    "required": ["host", "bind_port", "target_port", "reason"],
                     "additionalProperties": false
                 }
             },
@@ -212,7 +220,8 @@ pub fn all_tool_definitions() -> Value {
                     "properties": {
                         "tunnel_id": { "type": "string", "description": "Active ephemeral tunnel ID from coreterm_list_tunnels" },
                         "bind_port": { "type": "integer", "minimum": 1, "maximum": 65535, "description": "Local bind port of an active ephemeral tunnel" },
-                        "rule_id": { "type": "string", "description": "Saved host port-forwarding rule ID to delete" }
+                        "rule_id": { "type": "string", "description": "Saved host port-forwarding rule ID to delete" },
+                        "reason": { "type": "string", "description": "Brief purpose in the user's language shown in CoreTerm's approval dialog" }
                     },
                     "additionalProperties": false
                 }
@@ -243,6 +252,14 @@ fn cap_utf8(input: &str, max_bytes: usize) -> String {
         end -= 1;
     }
     format!("{}\n… [truncated {} bytes]", &input[..end], input.len() - end)
+}
+
+fn extract_reason(args: &Value) -> Option<String> {
+    args.get("reason")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|s| cap_utf8(s, 512))
 }
 
 pub async fn execute_tool_call(
@@ -498,6 +515,7 @@ async fn handle_upsert_host(
             None,
             Some(&alias),
             ctx.client_name,
+            extract_reason(args),
             summary.clone(),
             serde_json::to_string_pretty(args).unwrap_or_default(),
         )
@@ -589,6 +607,7 @@ async fn handle_delete_host(
             Some(&detail.id),
             Some(&detail.alias),
             ctx.client_name,
+            extract_reason(args),
             summary.clone(),
             summary.clone(),
         )
@@ -648,6 +667,7 @@ async fn handle_ssh_exec(
             Some(&detail.id),
             Some(&detail.alias),
             ctx.client_name,
+            extract_reason(args),
             summary.clone(),
             detail_text,
         )
@@ -736,6 +756,7 @@ async fn handle_sftp_list_dir(
             Some(&detail.id),
             Some(&detail.alias),
             ctx.client_name,
+            extract_reason(args),
             summary.clone(),
             summary.clone(),
         )
@@ -797,6 +818,7 @@ async fn handle_sftp_read_file(
             Some(&detail.id),
             Some(&detail.alias),
             ctx.client_name,
+            extract_reason(args),
             summary.clone(),
             format!("path: {path}\nsudo: {use_sudo}"),
         )
@@ -873,6 +895,7 @@ async fn handle_sftp_write_file(
             Some(&detail.id),
             Some(&detail.alias),
             ctx.client_name,
+            extract_reason(args),
             summary.clone(),
             format!("path: {path}\nsudo: {use_sudo}\n---\n{preview}"),
         )
@@ -925,6 +948,7 @@ async fn handle_sftp_delete(
             Some(&detail.id),
             Some(&detail.alias),
             ctx.client_name,
+            extract_reason(args),
             summary.clone(),
             format!("path: {path}\nsudo: {use_sudo}"),
         )
@@ -1033,6 +1057,7 @@ async fn handle_open_tunnel(
             if persist_rule { None } else { Some(detail.id.as_str()) },
             Some(&detail.alias),
             ctx.client_name,
+            extract_reason(args),
             summary.clone(),
             format!(
                 "host: {} ({}@{}:{})\nlocal: {}:{}\nremote: {}:{}\npersist_rule: {}",
@@ -1153,6 +1178,7 @@ async fn handle_close_tunnel(
             None,
             None,
             ctx.client_name,
+            extract_reason(args),
             summary.clone(),
             summary.clone(),
         )

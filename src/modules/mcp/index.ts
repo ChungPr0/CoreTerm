@@ -9,7 +9,7 @@ export {
   type McpTabQueryEventDto,
   type McpTunnelDto,
 } from "./api/mcpApi";
-export { McpApprovalModal } from "./components/McpApprovalModal";
+export { McpApprovalModal, McpApprovalPopupApp } from "./components/McpApprovalModal";
 export { McpServicesConsole } from "./components/McpServicesConsole";
 export { McpSettingsSection } from "./components/McpSettingsSection";
 export { useMcpStore, useMcpEvents } from "./hooks/useMcpStore";

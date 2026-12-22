@@ -182,30 +182,26 @@ async fn handle_http_connection(
                 }
             }
 
+            let is_stateless_one_shot = !is_init && incoming_sid.is_none();
             let session_for_call = if is_init { None } else { incoming_sid };
             let (resolved_sid, resp_opt) = svc
                 .handle_http_rpc(session_for_call, "HTTP Stream", &req.body)
                 .await;
+            if is_stateless_one_shot {
+                svc.disconnect_http_session(&resolved_sid);
+            }
+            let header_sid = if is_stateless_one_shot {
+                None
+            } else {
+                Some(resolved_sid.as_str())
+            };
             match resp_opt {
                 Some(json_body) => {
-                    let _ = write_http_response(
-                        &mut stream,
-                        200,
-                        "OK",
-                        Some(resolved_sid.as_str()),
-                        &json_body,
-                    )
-                    .await;
+                    let _ =
+                        write_http_response(&mut stream, 200, "OK", header_sid, &json_body).await;
                 }
                 None => {
-                    let _ = write_http_response(
-                        &mut stream,
-                        202,
-                        "Accepted",
-                        Some(resolved_sid.as_str()),
-                        "",
-                    )
-                    .await;
+                    let _ = write_http_response(&mut stream, 202, "Accepted", header_sid, "").await;
                 }
             }
         }

@@ -270,8 +270,13 @@ pub async fn window_restore_focus(window: tauri::WebviewWindow) -> AppResult<()>
 }
 
 #[tauri::command]
-pub async fn window_close(window: tauri::WebviewWindow) -> AppResult<()> {
+pub async fn window_close(app: tauri::AppHandle, window: tauri::WebviewWindow) -> AppResult<()> {
     os::allow_window_close();
+    if window.label() == "main" {
+        if let Some(popup) = app.get_webview_window(crate::mcp::approval::APPROVAL_POPUP_WINDOW_LABEL) {
+            let _ = popup.close();
+        }
+    }
     let _ = window.close();
     Ok(())
 }
@@ -284,6 +289,9 @@ pub async fn window_hide_to_tray(
 ) -> AppResult<()> {
     if !state.mcp.is_background_active() {
         os::allow_window_close();
+        if let Some(popup) = app.get_webview_window(crate::mcp::approval::APPROVAL_POPUP_WINDOW_LABEL) {
+            let _ = popup.close();
+        }
         let _ = window.close();
         return Ok(());
     }

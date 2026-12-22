@@ -218,9 +218,11 @@ export const McpSettingsSection: React.FC<McpSettingsSectionProps> = ({ query })
             <SettingsRow
               title={t("mcp.background_title")}
               description={t("mcp.background_desc")}
+              disabled={!enabled}
             >
               <Switch
                 checked={backgroundEnabled}
+                disabled={!enabled}
                 aria-label={t("mcp.background_title")}
                 onChange={(next) => {
                   void setBackgroundEnabled(next).catch((err) => {

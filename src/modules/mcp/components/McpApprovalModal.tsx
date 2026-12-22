@@ -1,9 +1,11 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { AlertTriangle, Clock, Copy, EyeOff, ShieldAlert, ShieldCheck, X } from "lucide-react";
 import { useI18n } from "@/shared/i18n";
 import { Button, IconButton, ModalShell, useAlert } from "@/shared/ui";
 import { copyText } from "@/shared/utils/clipboard";
-import type { McpApprovalDecision, McpApprovalRequestDto } from "../api/mcpApi";
+import { mcpApi, type McpApprovalDecision, type McpApprovalRequestDto } from "../api/mcpApi";
+import { useMcpEvents, useMcpStore } from "../hooks/useMcpStore";
 
 const APPROVAL_TIMEOUT_MS = 120_000;
 const QUEUE_SWITCH_GUARD_MS = 250;
@@ -14,105 +16,122 @@ interface McpApprovalModalProps {
   onResolve: (requestId: string, decision: McpApprovalDecision) => Promise<void>;
 }
 
-export const McpApprovalModal: React.FC<McpApprovalModalProps> = ({
-  request,
-  queueCount,
-  onResolve,
-}) => {
-  const { t } = useI18n();
-  const alert = useAlert();
-  const [submitting, setSubmitting] = useState(false);
-  const [guardLocked, setGuardLocked] = useState(false);
-  const [nowMs, setNowMs] = useState(() => Date.now());
-  const prevRequestIdRef = useRef<string | null>(null);
+interface McpApprovalCardProps {
+  request: McpApprovalRequestDto;
+  queueCount: number;
+  onResolve: (requestId: string, decision: McpApprovalDecision) => Promise<void>;
+  standalonePopup?: boolean;
+}
 
-  const requestId = request?.request_id ?? null;
+const McpApprovalCard = React.forwardRef<HTMLDivElement, McpApprovalCardProps>(
+  ({ request, queueCount, onResolve, standalonePopup = false }, ref) => {
+    const { t } = useI18n();
+    const alert = useAlert();
+    const [submitting, setSubmitting] = useState(false);
+    const [guardLocked, setGuardLocked] = useState(false);
+    const [nowMs, setNowMs] = useState(() => Date.now());
+    const prevRequestIdRef = useRef<string | null>(null);
 
-  useEffect(() => {
-    if (!requestId) {
-      prevRequestIdRef.current = null;
+    const requestId = request.request_id;
+
+    useEffect(() => {
+      const wasAnotherRequest =
+        prevRequestIdRef.current !== null && prevRequestIdRef.current !== requestId;
+      prevRequestIdRef.current = requestId;
       setSubmitting(false);
-      setGuardLocked(false);
-      return;
-    }
+      setNowMs(Date.now());
 
-    const wasAnotherRequest =
-      prevRequestIdRef.current !== null && prevRequestIdRef.current !== requestId;
-    prevRequestIdRef.current = requestId;
-    setSubmitting(false);
-    setNowMs(Date.now());
+      // Brief click guard when advancing to the next queued approval to prevent accidental double-approvals.
+      let guardTimer: number | undefined;
+      if (wasAnotherRequest) {
+        setGuardLocked(true);
+        guardTimer = window.setTimeout(() => setGuardLocked(false), QUEUE_SWITCH_GUARD_MS);
+      } else {
+        setGuardLocked(false);
+      }
 
-    // Brief click guard when advancing to the next queued approval to prevent accidental double-approvals.
-    let guardTimer: number | undefined;
-    if (wasAnotherRequest) {
-      setGuardLocked(true);
-      guardTimer = window.setTimeout(() => setGuardLocked(false), QUEUE_SWITCH_GUARD_MS);
-    } else {
-      setGuardLocked(false);
-    }
+      const intervalId = window.setInterval(() => setNowMs(Date.now()), 1000);
+      return () => {
+        window.clearInterval(intervalId);
+        if (guardTimer !== undefined) window.clearTimeout(guardTimer);
+      };
+    }, [requestId]);
 
-    const intervalId = window.setInterval(() => setNowMs(Date.now()), 1000);
-    return () => {
-      window.clearInterval(intervalId);
-      if (guardTimer !== undefined) window.clearTimeout(guardTimer);
+    const actionsDisabled = submitting || guardLocked;
+    const remainingSecs = Math.max(
+      0,
+      Math.ceil((request.created_at_ms + APPROVAL_TIMEOUT_MS - nowMs) / 1000)
+    );
+    const isUrgent = remainingSecs <= 20;
+
+    const handleDecision = async (decision: McpApprovalDecision) => {
+      if (actionsDisabled) return;
+      setSubmitting(true);
+      try {
+        await onResolve(request.request_id, decision);
+      } finally {
+        setSubmitting(false);
+      }
     };
-  }, [requestId]);
 
-  if (!request) return null;
+    useEffect(() => {
+      if (!standalonePopup) return;
+      const onKeyDown = (e: KeyboardEvent) => {
+        if (e.key === "Escape" && !actionsDisabled) {
+          e.preventDefault();
+          void handleDecision("deny");
+        }
+      };
+      window.addEventListener("keydown", onKeyDown);
+      return () => window.removeEventListener("keydown", onKeyDown);
+    });
 
-  const actionsDisabled = submitting || guardLocked;
-  const remainingSecs = Math.max(
-    0,
-    Math.ceil((request.created_at_ms + APPROVAL_TIMEOUT_MS - nowMs) / 1000)
-  );
-  const isUrgent = remainingSecs <= 20;
+    const isDestructive = request.risk_level === "destructive";
+    const isSensitive = request.risk_level === "sensitive_read";
 
-  const handleDecision = async (decision: McpApprovalDecision) => {
-    if (actionsDisabled) return;
-    setSubmitting(true);
-    try {
-      await onResolve(request.request_id, decision);
-    } finally {
-      setSubmitting(false);
-    }
-  };
+    const title = isDestructive
+      ? t("mcp.approval_title_destructive")
+      : isSensitive
+        ? t("mcp.approval_title_sensitive")
+        : t("mcp.approval_title_default");
 
-  const isDestructive = request.risk_level === "destructive";
-  const isSensitive = request.risk_level === "sensitive_read";
+    const badgeTone = isDestructive
+      ? "bg-ct-danger-soft border-ct-danger-border text-ct-danger-fg"
+      : isSensitive
+        ? "bg-ct-warning-soft border-ct-warning-border text-ct-warning-fg"
+        : "bg-ct-accent-soft border-ct-accent-border text-ct-accent-fg";
 
-  const title = isDestructive
-    ? t("mcp.approval_title_destructive")
-    : isSensitive
-      ? t("mcp.approval_title_sensitive")
-      : t("mcp.approval_title_default");
+    const icon = isDestructive ? (
+      <AlertTriangle className="w-4 h-4" />
+    ) : isSensitive ? (
+      <EyeOff className="w-4 h-4" />
+    ) : (
+      <ShieldAlert className="w-4 h-4" />
+    );
 
-  const badgeTone = isDestructive
-    ? "bg-ct-danger-soft border-ct-danger-border text-ct-danger-fg"
-    : isSensitive
-      ? "bg-ct-warning-soft border-ct-warning-border text-ct-warning-fg"
-      : "bg-ct-accent-soft border-ct-accent-border text-ct-accent-fg";
+    const reasonText = request.reason?.trim() || "";
 
-  const icon = isDestructive ? (
-    <AlertTriangle className="w-4 h-4" />
-  ) : isSensitive ? (
-    <EyeOff className="w-4 h-4" />
-  ) : (
-    <ShieldAlert className="w-4 h-4" />
-  );
+    const handleHeaderMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+      if (!standalonePopup || e.button !== 0) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest("button")) return;
+      void getCurrentWindow().startDragging().catch(() => {});
+    };
 
-  return (
-    <ModalShell
-      isOpen={true}
-      onClose={() => {
-        void handleDecision("deny");
-      }}
-      closeDisabled={actionsDisabled}
-      closeOnBackdrop={false}
-      zIndexClass="z-[95]"
-      panelClassName="w-full max-w-lg bg-ct-panel border border-ct-border rounded-ct-xl shadow-ct-modal overflow-hidden"
-    >
-      <div role="alertdialog" aria-modal="true" aria-labelledby="mcp-approval-title">
-        <div className="px-4 py-3 border-b border-ct-border flex items-center justify-between gap-3">
+    return (
+      <div
+        ref={ref}
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="mcp-approval-title"
+        className={standalonePopup ? "w-full bg-ct-panel select-none" : undefined}
+      >
+        <div
+          onMouseDown={handleHeaderMouseDown}
+          className={`px-4 py-3 border-b border-ct-border flex items-center justify-between gap-3 ${
+            standalonePopup ? "cursor-move" : ""
+          }`}
+        >
           <div className="flex items-center gap-2.5 min-w-0">
             <div
               className={`w-7 h-7 rounded-ct-md border flex items-center justify-center shrink-0 ${badgeTone}`}
@@ -160,6 +179,17 @@ export const McpApprovalModal: React.FC<McpApprovalModalProps> = ({
         </div>
 
         <div className="p-4 space-y-3">
+          {reasonText && (
+            <div className="px-3 py-2 rounded-ct-md bg-ct-accent-soft border border-ct-accent-border space-y-0.5">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-ct-accent-fg">
+                {t("mcp.approval_reason")}
+              </div>
+              <div className="text-xs text-ct-fg leading-relaxed break-words select-text">
+                {reasonText}
+              </div>
+            </div>
+          )}
+
           {request.host_label && (
             <div className="flex items-center justify-between text-xs px-3 py-1.5 rounded-ct-md bg-ct-elevated border border-ct-border">
               <span className="text-ct-fg-muted">{t("mcp.approval_host")}</span>
@@ -187,7 +217,11 @@ export const McpApprovalModal: React.FC<McpApprovalModalProps> = ({
                 icon={<Copy className="w-3 h-3" />}
               />
             </div>
-            <pre className="p-3 text-[11px] font-mono text-ct-fg-secondary max-h-56 overflow-auto whitespace-pre-wrap break-all select-text">
+            <pre
+              className={`p-3 text-[11px] font-mono text-ct-fg-secondary overflow-auto whitespace-pre-wrap break-all select-text ${
+                standalonePopup ? "max-h-44" : "max-h-56"
+              }`}
+            >
               {request.detail}
             </pre>
           </div>
@@ -254,6 +288,71 @@ export const McpApprovalModal: React.FC<McpApprovalModalProps> = ({
           )}
         </div>
       </div>
+    );
+  }
+);
+McpApprovalCard.displayName = "McpApprovalCard";
+
+export const McpApprovalModal: React.FC<McpApprovalModalProps> = ({
+  request,
+  queueCount,
+  onResolve,
+}) => {
+  if (!request) return null;
+
+  return (
+    <ModalShell
+      isOpen={true}
+      onClose={() => {
+        void onResolve(request.request_id, "deny");
+      }}
+      closeOnBackdrop={false}
+      zIndexClass="z-[95]"
+      panelClassName="w-full max-w-lg bg-ct-panel border border-ct-border rounded-ct-xl shadow-ct-modal overflow-hidden"
+    >
+      <McpApprovalCard request={request} queueCount={queueCount} onResolve={onResolve} />
     </ModalShell>
+  );
+};
+
+/** Standalone frameless popup rendered inside the compact `mcp-approval` window when CoreTerm is hidden in Tray. */
+export const McpApprovalPopupApp: React.FC = () => {
+  useMcpEvents();
+  const pendingApprovals = useMcpStore((s) => s.pendingApprovals);
+  const resolveApproval = useMcpStore((s) => s.resolveApproval);
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const request = pendingApprovals[0] ?? null;
+
+  useLayoutEffect(() => {
+    const el = cardRef.current;
+    if (!request || !el) return;
+
+    const syncSizeAndShow = () => {
+      const h = Math.ceil(el.getBoundingClientRect().height);
+      if (h > 0) {
+        void mcpApi.presentApprovalPopup(h).catch(() => {});
+      }
+    };
+
+    syncSizeAndShow();
+    const ro = new ResizeObserver(syncSizeAndShow);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [request]);
+
+  if (!request) {
+    return <div className="w-full h-full bg-ct-panel" />;
+  }
+
+  return (
+    <div className="w-full bg-ct-panel overflow-hidden">
+      <McpApprovalCard
+        ref={cardRef}
+        request={request}
+        queueCount={pendingApprovals.length}
+        onResolve={resolveApproval}
+        standalonePopup={true}
+      />
+    </div>
   );
 };

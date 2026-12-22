@@ -4,7 +4,8 @@ use tauri::State;
 use crate::ipc::commands::AppState;
 use crate::ipc::error::{AppError, AppResult};
 use crate::mcp::{
-    ApprovalDecision, McpActivityEntryDto, McpClientInfoDto, McpStatusDto, McpTunnelDto,
+    ApprovalDecision, McpActivityEntryDto, McpApprovalRequestDto, McpClientInfoDto, McpStatusDto,
+    McpTunnelDto,
 };
 
 #[tauri::command]
@@ -65,6 +66,22 @@ pub async fn mcp_resolve_approval(
     decision: ApprovalDecision,
 ) -> AppResult<bool> {
     Ok(state.mcp.resolve_approval(&request_id, decision))
+}
+
+#[tauri::command]
+pub async fn mcp_list_pending_approvals(
+    state: State<'_, AppState>,
+) -> AppResult<Vec<McpApprovalRequestDto>> {
+    Ok(state.mcp.list_pending_approvals())
+}
+
+#[tauri::command(rename_all = "snake_case")]
+pub async fn mcp_present_approval_popup(
+    state: State<'_, AppState>,
+    height: f64,
+) -> AppResult<()> {
+    state.mcp.present_approval_popup(height);
+    Ok(())
 }
 
 #[tauri::command(rename_all = "snake_case")]

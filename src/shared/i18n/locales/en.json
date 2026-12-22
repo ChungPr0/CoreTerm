@@ -901,6 +901,7 @@
     "approval_title_destructive": "Destructive Action Approval",
     "approval_title_default": "MCP Action Approval",
     "approval_subtitle": "Requested by {{client}} via {{tool}}",
+    "approval_reason": "Purpose",
     "approval_host": "Target Host",
     "approval_allow_redacted": "Allow Redacted",
     "approval_allow_raw": "Allow Raw",

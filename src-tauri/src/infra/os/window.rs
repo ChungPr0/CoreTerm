@@ -161,6 +161,16 @@ pub fn apply_window_theme(window: &tauri::WebviewWindow, is_dark: bool) {
                 std::mem::size_of::<u32>() as u32,
             );
             HAS_NATIVE_WINDOW_BORDER.store(hr == 0, Ordering::Relaxed);
+
+            // Ensure frameless non-resizable popup windows also get native Win11 rounded corners & shadow.
+            const DWMWA_WINDOW_CORNER_PREFERENCE_ATTR: u32 = 33;
+            const DWMWCP_ROUND_PREF: i32 = 2;
+            let _ = DwmSetWindowAttribute(
+                raw_hwnd,
+                DWMWA_WINDOW_CORNER_PREFERENCE_ATTR,
+                (&DWMWCP_ROUND_PREF as *const i32).cast::<c_void>(),
+                std::mem::size_of::<i32>() as u32,
+            );
         }
     }
 }

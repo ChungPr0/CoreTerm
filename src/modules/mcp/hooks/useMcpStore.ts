@@ -15,6 +15,7 @@ interface McpStoreState {
   pendingApprovals: McpApprovalRequestDto[];
   isDrawerOpen: boolean;
   refreshStatus: () => Promise<void>;
+  refreshPendingApprovals: () => Promise<void>;
   setHttpConfig: (enabled: boolean, port: number) => Promise<McpStatusDto>;
   regenerateHttpToken: () => Promise<McpStatusDto>;
   clearDisconnectedClients: () => Promise<void>;
@@ -45,6 +46,24 @@ export const useMcpStore = create<McpStoreState>((set, get) => ({
       set({ status });
     } catch {
       // Ignore outside Tauri runtime (e.g. unit tests)
+    }
+  },
+
+  refreshPendingApprovals: async () => {
+    try {
+      const list = await mcpApi.listPendingApprovals();
+      set((s) => {
+        const merged = [...list];
+        for (const existing of s.pendingApprovals) {
+          if (!merged.some((item) => item.request_id === existing.request_id)) {
+            merged.push(existing);
+          }
+        }
+        merged.sort((a, b) => a.created_at_ms - b.created_at_ms);
+        return { pendingApprovals: merged };
+      });
+    } catch {
+      // Ignore outside Tauri runtime
     }
   },
 
@@ -154,6 +173,7 @@ export function useMcpEvents(): void {
 
     void store.refreshStatus();
     void store.refreshActivity();
+    void store.refreshPendingApprovals();
 
     Promise.all([
       mcpApi.onApprovalRequest((req) => useMcpStore.getState().pushApproval(req)),

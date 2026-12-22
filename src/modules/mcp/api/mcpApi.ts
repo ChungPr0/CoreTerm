@@ -60,6 +60,7 @@ export interface McpApprovalRequestDto {
   host_label: string | null;
   client_name: string | null;
   risk_level: "read_only" | "sensitive_read" | "approval_required" | "destructive";
+  reason?: string | null;
   summary: string;
   detail: string;
   can_redact: boolean;
@@ -103,6 +104,10 @@ export const mcpApi = {
     invoke<McpClientInfoDto[]>("mcp_clear_disconnected_clients"),
   resolveApproval: (requestId: string, decision: McpApprovalDecision) =>
     invoke<boolean>("mcp_resolve_approval", { request_id: requestId, decision }),
+  listPendingApprovals: () =>
+    invoke<McpApprovalRequestDto[]>("mcp_list_pending_approvals"),
+  presentApprovalPopup: (height: number) =>
+    invoke<void>("mcp_present_approval_popup", { height }),
   resolveTabQuery: (requestId: string, payload: unknown) =>
     invoke<boolean>("mcp_resolve_tab_query", { request_id: requestId, payload }),
   listActivity: () => invoke<McpActivityEntryDto[]>("mcp_list_activity"),

@@ -91,6 +91,7 @@ interface SettingsRowProps {
   description?: string;
   visible?: boolean;
   stacked?: boolean;
+  disabled?: boolean;
   children: React.ReactNode;
 }
 
@@ -99,6 +100,7 @@ export const SettingsRow: React.FC<SettingsRowProps> = ({
   description,
   visible = true,
   stacked = false,
+  disabled = false,
   children,
 }) => {
   if (!visible) return null;
@@ -111,7 +113,7 @@ export const SettingsRow: React.FC<SettingsRowProps> = ({
           : "flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
       }`}
     >
-      <div className="min-w-0 flex-1 space-y-0.5">
+      <div className={`min-w-0 flex-1 space-y-0.5 ${disabled ? "opacity-50" : ""}`}>
         <div className="text-xs font-medium text-ct-fg">{title}</div>
         {description && (
           <p className="text-[11px] text-ct-fg-muted leading-relaxed">{description}</p>

@@ -901,6 +901,7 @@
     "approval_title_destructive": "Cảnh báo thao tác phá hủy",
     "approval_title_default": "Phê duyệt hành động MCP",
     "approval_subtitle": "Yêu cầu bởi {{client}} qua {{tool}}",
+    "approval_reason": "Mục đích",
     "approval_host": "Máy chủ đích",
     "approval_allow_redacted": "Cho phép đã che dữ liệu",
     "approval_allow_raw": "Cho phép nguyên bản",
