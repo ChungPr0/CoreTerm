@@ -19,6 +19,7 @@ export interface McpClientInfoDto {
   process_name: string | null;
   connected: boolean;
   connected_at_ms: number;
+  last_active_at_ms: number;
   disconnected_at_ms: number | null;
   call_count: number;
 }

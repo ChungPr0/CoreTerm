@@ -142,16 +142,49 @@ async fn handle_http_connection(
         }
         // Streamable HTTP transport: DELETE /stream or /mcp
         ("DELETE", "/stream" | "/mcp") => {
-            if let Some(sid) = req.header("mcp-session-id") {
-                svc.disconnect_http_session(sid);
+            if let Some(sid) = req
+                .header("mcp-session-id")
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+            {
+                if svc.has_http_session(sid) {
+                    svc.disconnect_http_session(sid);
+                }
             }
             let _ = write_http_response(&mut stream, 200, "OK", None, "").await;
         }
-        // Streamable HTTP transport: POST /stream or /mcp
+        // Streamable HTTP transport: POST /stream or /mcp (MCP 2025-03-26)
         ("POST", "/stream" | "/mcp") => {
-            let session_id = req.header("mcp-session-id").map(ToString::to_string);
+            let incoming_sid = req
+                .header("mcp-session-id")
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(ToString::to_string);
+            let is_init = is_initialize_rpc(&req.body);
+
+            // Per MCP 2025-03-26 Streamable HTTP spec:
+            // - Non-initialize requests referencing an unknown/expired Mcp-Session-Id receive 404 Not Found
+            //   so compliant clients automatically re-initialize instead of silently spawning ghost sessions.
+            // - Only `initialize` (or stateless calls without a session header) allocates a new session ID.
+            if !is_init {
+                if let Some(ref sid) = incoming_sid {
+                    if !svc.has_http_session(sid) {
+                        let _ = write_http_response(
+                            &mut stream,
+                            404,
+                            "Not Found",
+                            None,
+                            "Unknown or expired Mcp-Session-Id",
+                        )
+                        .await;
+                        return;
+                    }
+                }
+            }
+
+            let session_for_call = if is_init { None } else { incoming_sid };
             let (resolved_sid, resp_opt) = svc
-                .handle_http_rpc(session_id, "HTTP Stream", &req.body)
+                .handle_http_rpc(session_for_call, "HTTP Stream", &req.body)
                 .await;
             match resp_opt {
                 Some(json_body) => {
@@ -406,6 +439,14 @@ fn is_allowed_local_origin(origin: &str) -> bool {
     is_allowed_local_host(rest)
 }
 
+fn is_initialize_rpc(body: &str) -> bool {
+    let Ok(serde_json::Value::Object(map)) = serde_json::from_str::<serde_json::Value>(body.trim())
+    else {
+        return false;
+    };
+    map.get("method").and_then(serde_json::Value::as_str) == Some("initialize")
+}
+
 fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
     if a.len() != b.len() {
         return false;
@@ -436,5 +477,8 @@ mod tests {
         assert!(constant_time_eq(b"secret123", b"secret123"));
         assert!(!constant_time_eq(b"secret123", b"secret124"));
         assert!(!constant_time_eq(b"short", b"longer"));
+        assert!(is_initialize_rpc(r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}"#));
+        assert!(!is_initialize_rpc(r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#));
+        assert!(!is_initialize_rpc(r#"[{"jsonrpc":"2.0","id":1,"method":"initialize"}]"#));
     }
 }

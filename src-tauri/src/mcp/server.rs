@@ -30,6 +30,8 @@ use super::tunnels::{McpTunnelDto, McpTunnelManager};
 const MAX_RPC_LINE_BYTES: usize = 4 * 1024 * 1024;
 const MAX_RETAINED_DISCONNECTED_CLIENTS: usize = 20;
 const MAX_CONNECTED_HTTP_SESSIONS: usize = 64;
+const HTTP_STREAM_IDLE_TIMEOUT_MS: u64 = 10 * 60 * 1000;
+const HTTP_STREAM_REAPER_INTERVAL_SECS: u64 = 30;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -43,6 +45,7 @@ pub struct McpClientInfoDto {
     pub process_name: Option<String>,
     pub connected: bool,
     pub connected_at_ms: u64,
+    pub last_active_at_ms: u64,
     pub disconnected_at_ms: Option<u64>,
     pub call_count: u64,
 }
@@ -280,40 +283,74 @@ impl McpService {
         self.emit_clients_updated();
     }
 
-    pub fn register_http_session(&self, sid: &str, transport: &str) {
-        if !self.clients.contains_key(sid) {
-            // Cap connected HTTP sessions to prevent unbounded memory growth from arbitrary session IDs.
-            let mut http_connected: Vec<(String, u64)> = self
-                .clients
-                .iter()
-                .filter(|e| e.value().connected && e.value().transport != "stdio")
-                .map(|e| (e.key().clone(), e.value().connected_at_ms))
-                .collect();
-            if http_connected.len() >= MAX_CONNECTED_HTTP_SESSIONS {
-                http_connected.sort_by_key(|(_, ts)| *ts);
-                let evict = http_connected.len() - MAX_CONNECTED_HTTP_SESSIONS + 1;
-                for (old_id, _) in http_connected.into_iter().take(evict) {
-                    self.clients.remove(&old_id);
-                }
+    pub fn has_http_session(&self, sid: &str) -> bool {
+        self.clients
+            .get(sid)
+            .is_some_and(|e| e.connected && e.transport == "HTTP Stream")
+    }
+
+    pub fn expire_idle_http_stream_sessions(&self, now_ms: u64, idle_timeout_ms: u64) -> usize {
+        let mut expired = 0usize;
+        for mut entry in self.clients.iter_mut() {
+            if entry.connected
+                && entry.transport == "HTTP Stream"
+                && now_ms.saturating_sub(entry.last_active_at_ms) >= idle_timeout_ms
+            {
+                entry.connected = false;
+                entry.disconnected_at_ms = Some(now_ms);
+                expired += 1;
             }
-            self.clients.insert(
-                sid.to_string(),
-                McpClientInfoDto {
-                    client_id: sid.to_string(),
-                    client_name: format!("{transport} Client"),
-                    client_version: None,
-                    protocol_version: None,
-                    transport: transport.to_string(),
-                    pid: None,
-                    process_name: None,
-                    connected: true,
-                    connected_at_ms: McpApprovalCoordinator::now_ms(),
-                    disconnected_at_ms: None,
-                    call_count: 0,
-                },
-            );
+        }
+        if expired > 0 {
+            self.prune_disconnected_clients();
             self.emit_clients_updated();
         }
+        expired
+    }
+
+    pub fn register_http_session(&self, sid: &str, transport: &str) {
+        let now_ms = McpApprovalCoordinator::now_ms();
+        if let Some(mut existing) = self.clients.get_mut(sid) {
+            existing.last_active_at_ms = now_ms;
+            if !existing.connected {
+                existing.connected = true;
+                existing.disconnected_at_ms = None;
+                self.emit_clients_updated();
+            }
+            return;
+        }
+        // Cap connected HTTP sessions to prevent unbounded memory growth from arbitrary session IDs.
+        let mut http_connected: Vec<(String, u64)> = self
+            .clients
+            .iter()
+            .filter(|e| e.value().connected && e.value().transport != "stdio")
+            .map(|e| (e.key().clone(), e.value().last_active_at_ms))
+            .collect();
+        if http_connected.len() >= MAX_CONNECTED_HTTP_SESSIONS {
+            http_connected.sort_by_key(|(_, ts)| *ts);
+            let evict = http_connected.len() - MAX_CONNECTED_HTTP_SESSIONS + 1;
+            for (old_id, _) in http_connected.into_iter().take(evict) {
+                self.clients.remove(&old_id);
+            }
+        }
+        self.clients.insert(
+            sid.to_string(),
+            McpClientInfoDto {
+                client_id: sid.to_string(),
+                client_name: format!("{transport} Client"),
+                client_version: None,
+                protocol_version: None,
+                transport: transport.to_string(),
+                pid: None,
+                process_name: None,
+                connected: true,
+                connected_at_ms: now_ms,
+                last_active_at_ms: now_ms,
+                disconnected_at_ms: None,
+                call_count: 0,
+            },
+        );
+        self.emit_clients_updated();
     }
 
     pub async fn handle_http_rpc(
@@ -495,8 +532,28 @@ impl McpService {
 
         let svc = self.clone();
         let port = self.http_port.load(Ordering::Relaxed);
+        let reaper_svc = self.clone();
+        let reaper_token = token.clone();
         let fut = async move {
+            let reaper = tokio::spawn(async move {
+                let mut interval = tokio::time::interval(std::time::Duration::from_secs(
+                    HTTP_STREAM_REAPER_INTERVAL_SECS,
+                ));
+                interval.tick().await;
+                loop {
+                    tokio::select! {
+                        _ = reaper_token.cancelled() => break,
+                        _ = interval.tick() => {
+                            reaper_svc.expire_idle_http_stream_sessions(
+                                McpApprovalCoordinator::now_ms(),
+                                HTTP_STREAM_IDLE_TIMEOUT_MS,
+                            );
+                        }
+                    }
+                }
+            });
             run_http_mcp_server(svc, port, token).await;
+            reaper.abort();
         };
         if let Ok(handle) = tokio::runtime::Handle::try_current() {
             handle.spawn(fut);
@@ -620,6 +677,7 @@ impl McpService {
                     process_name,
                     connected: true,
                     connected_at_ms: now_ms,
+                    last_active_at_ms: now_ms,
                     disconnected_at_ms: None,
                     call_count: 0,
                 },
@@ -678,6 +736,10 @@ impl McpService {
                     }
 
                     // Capture real clientInfo (name + version) on `initialize` and increment call_count on `tools/call`.
+                    let now_ms = McpApprovalCoordinator::now_ms();
+                    if let Some(mut entry) = self.clients.get_mut(client_id) {
+                        entry.last_active_at_ms = now_ms;
+                    }
                     if let Ok(parsed) = serde_json::from_str::<Value>(trimmed) {
                         match parsed.get("method").and_then(Value::as_str) {
                             Some("initialize") => {
@@ -821,5 +883,49 @@ mod tests {
         assert_eq!(act[0].request_json, "{}");
 
         svc.stop();
+    }
+
+    #[test]
+    fn expires_idle_http_stream_sessions_without_touching_active_or_sse() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let db = SqliteDb::init_in_memory().expect("init in-memory db");
+        let vault = SecretVault::new_in_memory();
+        let hosts = HostService::new(db.clone(), vault.clone());
+        let keys = KeyService::new(db, vault, dir.path()).expect("keys");
+        let sftp = SftpSessionManager::new(TabSecretStore::new());
+        let pipe_name = format!(r"\\.\pipe\coreterm_mcp_idle_{}", Uuid::new_v4().simple());
+
+        let svc = McpService::with_pipe_name(
+            dir.path().to_path_buf(),
+            hosts,
+            keys,
+            sftp,
+            ActiveTunnelRegistry::new(),
+            None,
+            pipe_name,
+        );
+        svc.register_http_session("stale-http", "HTTP Stream");
+        svc.register_http_session("fresh-http", "HTTP Stream");
+        svc.register_http_session("live-sse", "SSE");
+
+        let now = McpApprovalCoordinator::now_ms();
+        if let Some(mut e) = svc.clients.get_mut("stale-http") {
+            e.last_active_at_ms = now - HTTP_STREAM_IDLE_TIMEOUT_MS - 1_000;
+        }
+        if let Some(mut e) = svc.clients.get_mut("live-sse") {
+            e.last_active_at_ms = now - HTTP_STREAM_IDLE_TIMEOUT_MS - 1_000;
+        }
+
+        let expired = svc.expire_idle_http_stream_sessions(now, HTTP_STREAM_IDLE_TIMEOUT_MS);
+        assert_eq!(expired, 1);
+        assert!(!svc.clients.get("stale-http").unwrap().connected);
+        assert!(svc.clients.get("fresh-http").unwrap().connected);
+        assert!(svc.clients.get("live-sse").unwrap().connected);
+        assert!(!svc.has_http_session("stale-http"));
+        assert!(svc.has_http_session("fresh-http"));
+        assert!(!svc.has_http_session("live-sse"));
+
+        svc.disconnect_http_session("fresh-http");
+        assert!(!svc.has_http_session("fresh-http"));
     }
 }
