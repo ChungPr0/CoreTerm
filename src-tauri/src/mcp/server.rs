@@ -195,20 +195,32 @@ impl McpService {
 
     fn prune_disconnected_clients(&self) {
         // Drop disconnected probe sessions (e.g. startup `initialize` + `tools/list` with 0 tool calls).
-        self.clients.retain(|_, c| c.connected || c.call_count > 0);
+        let mut removed: Vec<String> = self
+            .clients
+            .iter()
+            .filter(|e| !e.value().connected && e.value().call_count == 0)
+            .map(|e| e.key().clone())
+            .collect();
+        for id in &removed {
+            self.clients.remove(id);
+        }
         let mut disconnected: Vec<(String, u64)> = self
             .clients
             .iter()
             .filter(|e| !e.value().connected)
             .map(|e| (e.key().clone(), e.value().disconnected_at_ms.unwrap_or(0)))
             .collect();
-        if disconnected.len() <= MAX_RETAINED_DISCONNECTED_CLIENTS {
-            return;
+        if disconnected.len() > MAX_RETAINED_DISCONNECTED_CLIENTS {
+            disconnected.sort_by_key(|(_, ts)| *ts);
+            let remove_count = disconnected.len() - MAX_RETAINED_DISCONNECTED_CLIENTS;
+            for (id, _) in disconnected.into_iter().take(remove_count) {
+                self.clients.remove(&id);
+                removed.push(id);
+            }
         }
-        disconnected.sort_by_key(|(_, ts)| *ts);
-        let remove_count = disconnected.len() - MAX_RETAINED_DISCONNECTED_CLIENTS;
-        for (id, _) in disconnected.into_iter().take(remove_count) {
-            self.clients.remove(&id);
+        if !removed.is_empty() {
+            self.approvals.remove_activity_for_clients(&removed);
+            self.approvals.revoke_session_trust_for_clients(&removed);
         }
     }
 
@@ -423,7 +435,20 @@ impl McpService {
     }
 
     pub fn clear_disconnected_clients(&self) -> Vec<McpClientInfoDto> {
-        self.clients.retain(|_, c| c.connected);
+        let removed: Vec<String> = self
+            .clients
+            .iter()
+            .filter(|e| !e.value().connected)
+            .map(|e| e.key().clone())
+            .collect();
+        for id in &removed {
+            self.clients.remove(id);
+        }
+        self.approvals.remove_activity_for_clients(&removed);
+        self.approvals.revoke_session_trust_for_clients(&removed);
+        if self.clients.is_empty() {
+            self.approvals.clear_session_trust();
+        }
         let list = self.snapshot_clients();
         self.emit_clients_updated();
         list
@@ -989,5 +1014,64 @@ mod tests {
         assert!(svc.is_background_active());
 
         svc.stop();
+    }
+
+    #[test]
+    fn clear_disconnected_clients_removes_activity_and_revokes_trust() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let db = SqliteDb::init_in_memory().expect("init in-memory db");
+        let vault = SecretVault::new_in_memory();
+        let hosts = HostService::new(db.clone(), vault.clone());
+        let keys = KeyService::new(db, vault, dir.path()).expect("keys");
+        let sftp = SftpSessionManager::new(TabSecretStore::new());
+        let pipe_name = format!(r"\\.\pipe\coreterm_mcp_clear_{}", Uuid::new_v4().simple());
+
+        let svc = McpService::with_pipe_name(
+            dir.path().to_path_buf(),
+            hosts,
+            keys,
+            sftp,
+            ActiveTunnelRegistry::new(),
+            None,
+            pipe_name,
+        );
+
+        svc.register_http_session("old-session", "HTTP Stream");
+        svc.register_http_session("live-session", "HTTP Stream");
+        if let Some(mut e) = svc.clients.get_mut("old-session") {
+            e.call_count = 1;
+        }
+        svc.approvals.trust_host_for_session("host-old", Some("old-session"));
+        svc.approvals.trust_host_for_session("host-shared", Some("old-session"));
+        svc.approvals.trust_host_for_session("host-shared", Some("live-session"));
+
+        for (id, cid) in [("a1", "old-session"), ("a2", "live-session")] {
+            svc.approvals.record_activity(McpActivityEntryDto {
+                id: id.to_string(),
+                timestamp_ms: 1,
+                client_id: Some(cid.to_string()),
+                client_name: Some("test".to_string()),
+                client_version: None,
+                tool_name: "coreterm_ssh_exec".to_string(),
+                target: None,
+                summary: "echo ok".to_string(),
+                status: "SUCCESS".to_string(),
+                duration_ms: 1,
+                request_json: "{}".to_string(),
+                response_json: "{}".to_string(),
+                detail: None,
+            });
+        }
+
+        svc.disconnect_http_session("old-session");
+        svc.clear_disconnected_clients();
+
+        let remaining_activity = svc.list_activity();
+        assert_eq!(remaining_activity.len(), 1);
+        assert_eq!(remaining_activity[0].client_id.as_deref(), Some("live-session"));
+        assert!(!svc.approvals.is_host_trusted_for_session("host-old", Some("old-session")));
+        assert!(!svc.approvals.is_host_trusted_for_session("host-shared", Some("old-session")));
+        assert!(svc.approvals.is_host_trusted_for_session("host-shared", Some("live-session")));
+        assert_eq!(svc.approvals.list_trusted_hosts(), vec!["host-shared".to_string()]);
     }
 }

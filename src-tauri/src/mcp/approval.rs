@@ -1,4 +1,4 @@
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -73,7 +73,7 @@ struct PendingApproval {
 #[derive(Clone, Default)]
 pub struct McpApprovalCoordinator {
     pending: Arc<DashMap<String, PendingApproval>>,
-    session_trusted_hosts: Arc<DashMap<String, u64>>,
+    session_trusted_hosts: Arc<DashMap<String, HashSet<String>>>,
     activity: Arc<Mutex<VecDeque<McpActivityEntryDto>>>,
     app: Arc<Mutex<Option<AppHandle>>>,
 }
@@ -165,13 +165,30 @@ impl McpApprovalCoordinator {
             .unwrap_or(0)
     }
 
-    pub fn is_host_trusted_for_session(&self, host_id: &str) -> bool {
-        self.session_trusted_hosts.contains_key(host_id)
+    pub fn is_host_trusted_for_session(&self, host_id: &str, client_id: Option<&str>) -> bool {
+        let key = client_id.unwrap_or("");
+        self.session_trusted_hosts
+            .get(host_id)
+            .is_some_and(|clients| clients.contains(key))
     }
 
-    pub fn trust_host_for_session(&self, host_id: &str) {
+    pub fn trust_host_for_session(&self, host_id: &str, client_id: Option<&str>) {
         self.session_trusted_hosts
-            .insert(host_id.to_string(), Self::now_ms());
+            .entry(host_id.to_string())
+            .or_default()
+            .insert(client_id.unwrap_or("").to_string());
+    }
+
+    pub fn revoke_session_trust_for_clients(&self, client_ids: &[String]) {
+        if client_ids.is_empty() {
+            return;
+        }
+        self.session_trusted_hosts.retain(|_, clients| {
+            for id in client_ids {
+                clients.remove(id);
+            }
+            !clients.is_empty()
+        });
     }
 
     pub fn clear_session_trust(&self) {
@@ -214,6 +231,18 @@ impl McpApprovalCoordinator {
         }
     }
 
+    pub fn remove_activity_for_clients(&self, client_ids: &[String]) {
+        if client_ids.is_empty() {
+            return;
+        }
+        if let Ok(mut guard) = self.activity.lock() {
+            guard.retain(|entry| match entry.client_id.as_deref() {
+                Some(cid) => !client_ids.iter().any(|id| id == cid),
+                None => true,
+            });
+        }
+    }
+
     pub fn resolve_approval(&self, request_id: &str, decision: ApprovalDecision) -> bool {
         if let Some((_, pending)) = self.pending.remove(request_id) {
             let _ = pending.tx.send(decision);
@@ -246,6 +275,7 @@ impl McpApprovalCoordinator {
         tool_name: &str,
         host_id: Option<&str>,
         host_label: Option<&str>,
+        client_id: Option<&str>,
         client_name: Option<&str>,
         reason: Option<String>,
         summary: String,
@@ -255,7 +285,7 @@ impl McpApprovalCoordinator {
             RiskLevel::AutoReadOnly => return Ok(ApprovalDecision::AllowOnce),
             RiskLevel::ApprovalRequired => {
                 if let Some(hid) = host_id {
-                    if self.is_host_trusted_for_session(hid) {
+                    if self.is_host_trusted_for_session(hid, client_id) {
                         return Ok(ApprovalDecision::AllowOnce);
                     }
                 }
@@ -320,7 +350,7 @@ impl McpApprovalCoordinator {
 
         if decision == ApprovalDecision::AllowSessionForHost {
             if let Some(hid) = host_id {
-                self.trust_host_for_session(hid);
+                self.trust_host_for_session(hid, client_id);
             }
         }
 
@@ -408,6 +438,7 @@ mod tests {
                     "coreterm_ssh_exec",
                     Some("h1"),
                     Some("homelab"),
+                    Some("c1"),
                     Some("claude.exe"),
                     None,
                     "docker ps".to_string(),
@@ -418,7 +449,7 @@ mod tests {
             ApprovalDecision::AllowOnce
         );
 
-        coord.trust_host_for_session("h1");
+        coord.trust_host_for_session("h1", Some("c1"));
         assert_eq!(
             coord
                 .check_or_request(
@@ -426,6 +457,7 @@ mod tests {
                     "coreterm_ssh_exec",
                     Some("h1"),
                     Some("homelab"),
+                    Some("c1"),
                     Some("claude.exe"),
                     Some("Restart Nginx".to_string()),
                     "docker restart nginx".to_string(),
@@ -436,6 +468,9 @@ mod tests {
             ApprovalDecision::AllowOnce
         );
 
+        // Trust is scoped to the granting client session.
+        assert!(!coord.is_host_trusted_for_session("h1", Some("c2")));
+
         // Destructive must NEVER bypass approval even when host is session-trusted.
         let destructive_res = coord
             .check_or_request(
@@ -443,6 +478,7 @@ mod tests {
                 "coreterm_ssh_exec",
                 Some("h1"),
                 Some("homelab"),
+                Some("c1"),
                 Some("claude.exe"),
                 Some("Tear down stack".to_string()),
                 "docker compose down -v".to_string(),

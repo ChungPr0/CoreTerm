@@ -218,6 +218,12 @@ export const McpServicesConsole: React.FC<McpServicesConsoleProps> = ({
   }, [clients, selectedClientId]);
 
   useEffect(() => {
+    if (selectedClientId && !clients.some((c) => c.client_id === selectedClientId)) {
+      setSelectedClientId(null);
+    }
+  }, [clients, selectedClientId]);
+
+  useEffect(() => {
     const onMouseMove = (e: MouseEvent) => {
       const drag = dragRef.current;
       if (!drag) return;

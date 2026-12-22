@@ -82,6 +82,7 @@ export const useMcpStore = create<McpStoreState>((set, get) => ({
   clearDisconnectedClients: async () => {
     const clients = await mcpApi.clearDisconnectedClients();
     set((s) => (s.status ? { status: { ...s.status, connected_clients: clients } } : s));
+    await Promise.all([get().refreshStatus(), get().refreshActivity()]);
   },
 
   refreshActivity: async () => {
