@@ -194,6 +194,8 @@ impl McpService {
     }
 
     fn prune_disconnected_clients(&self) {
+        // Drop disconnected probe sessions (e.g. startup `initialize` + `tools/list` with 0 tool calls).
+        self.clients.retain(|_, c| c.connected || c.call_count > 0);
         let mut disconnected: Vec<(String, u64)> = self
             .clients
             .iter()
@@ -608,6 +610,7 @@ impl McpService {
                 entry.disconnected_at_ms = Some(now);
             }
         }
+        self.prune_disconnected_clients();
         self.emit_clients_updated();
     }
 
@@ -918,11 +921,16 @@ mod tests {
             pipe_name,
         );
         svc.register_http_session("stale-http", "HTTP Stream");
+        svc.register_http_session("stale-probe-http", "HTTP Stream");
         svc.register_http_session("fresh-http", "HTTP Stream");
         svc.register_http_session("live-sse", "SSE");
 
         let now = McpApprovalCoordinator::now_ms();
         if let Some(mut e) = svc.clients.get_mut("stale-http") {
+            e.call_count = 2;
+            e.last_active_at_ms = now - HTTP_STREAM_IDLE_TIMEOUT_MS - 1_000;
+        }
+        if let Some(mut e) = svc.clients.get_mut("stale-probe-http") {
             e.last_active_at_ms = now - HTTP_STREAM_IDLE_TIMEOUT_MS - 1_000;
         }
         if let Some(mut e) = svc.clients.get_mut("live-sse") {
@@ -930,16 +938,19 @@ mod tests {
         }
 
         let expired = svc.expire_idle_http_stream_sessions(now, HTTP_STREAM_IDLE_TIMEOUT_MS);
-        assert_eq!(expired, 1);
+        assert_eq!(expired, 2);
         assert!(!svc.clients.get("stale-http").unwrap().connected);
+        assert!(svc.clients.get("stale-probe-http").is_none());
         assert!(svc.clients.get("fresh-http").unwrap().connected);
         assert!(svc.clients.get("live-sse").unwrap().connected);
         assert!(!svc.has_http_session("stale-http"));
+        assert!(!svc.has_http_session("stale-probe-http"));
         assert!(svc.has_http_session("fresh-http"));
         assert!(!svc.has_http_session("live-sse"));
 
         svc.disconnect_http_session("fresh-http");
         assert!(!svc.has_http_session("fresh-http"));
+        assert!(svc.clients.get("fresh-http").is_none());
     }
 
     #[tokio::test]
