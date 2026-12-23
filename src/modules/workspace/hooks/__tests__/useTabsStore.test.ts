@@ -621,6 +621,26 @@ describe("useTabsStore", () => {
     expect(useTabsStore.getState().openedSftpTabs[firstId]).toBeUndefined();
   });
 
+  it("opens singleton mcp tab, focuses on repeat calls, and blocks rename or sftp split", () => {
+    const firstId = useTabsStore.getState().openMcpTab();
+    expect(useTabsStore.getState().activeTabId).toBe(firstId);
+    const createdTab = useTabsStore.getState().tabs.find((t) => t.tabId === firstId);
+    expect(createdTab?.tabKind).toBe("mcp");
+
+    useTabsStore.getState().setActiveTabId("t1");
+    expect(useTabsStore.getState().activeTabId).toBe("t1");
+
+    const secondId = useTabsStore.getState().openMcpTab();
+    expect(secondId).toBe(firstId);
+    expect(useTabsStore.getState().tabs.filter((t) => t.tabKind === "mcp")).toHaveLength(1);
+    expect(useTabsStore.getState().activeTabId).toBe(firstId);
+
+    useTabsStore.getState().startRenamingTab(firstId);
+    expect(useTabsStore.getState().renamingTabId).toBeNull();
+    useTabsStore.getState().toggleSftpSplit(firstId);
+    expect(useTabsStore.getState().openedSftpTabs[firstId]).toBeUndefined();
+  });
+
   it("inserts newly created tabs immediately after active tab when newTabPosition is 'after_current'", async () => {
     const { useSettingsStore } = await import("@/modules/settings/useSettingsStore");
     const prevPos = useSettingsStore.getState().settings.newTabPosition;

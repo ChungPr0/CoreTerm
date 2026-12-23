@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ChevronDown,
   FolderOpen,
+  Plug,
   Plus,
   RefreshCw,
   Search,
@@ -35,6 +36,7 @@ interface NewTabDropdownProps {
   onConnectProfile: (host: HostProfileSummaryDto) => void;
   onCreateNewHost: () => void;
   onOpenExplorer?: () => void;
+  onOpenMcp?: () => void;
   onOpenPalette: () => void;
   onOpenSettings: (section?: SettingsCategoryId) => void;
 }
@@ -51,6 +53,7 @@ export const NewTabDropdown: React.FC<NewTabDropdownProps> = ({
   onConnectProfile,
   onCreateNewHost,
   onOpenExplorer,
+  onOpenMcp,
   onOpenPalette,
   onOpenSettings,
 }) => {
@@ -293,6 +296,20 @@ export const NewTabDropdown: React.FC<NewTabDropdownProps> = ({
               <span className="flex items-center gap-2 min-w-0">
                 <FolderOpen className="w-3.5 h-3.5 text-ct-accent-fg shrink-0" />
                 <span className="truncate font-medium">{t("explorer.nav_label")}</span>
+              </span>
+            </MenuItemButton>
+          )}
+
+          {onOpenMcp && (
+            <MenuItemButton
+              onClick={() => {
+                setIsOpen(false);
+                onOpenMcp();
+              }}
+            >
+              <span className="flex items-center gap-2 min-w-0">
+                <Plug className="w-3.5 h-3.5 text-ct-accent-fg shrink-0" />
+                <span className="truncate font-medium">{t("mcp.console_title")}</span>
               </span>
             </MenuItemButton>
           )}

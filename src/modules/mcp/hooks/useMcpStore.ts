@@ -13,7 +13,6 @@ interface McpStoreState {
   status: McpStatusDto | null;
   activity: McpActivityEntryDto[];
   pendingApprovals: McpApprovalRequestDto[];
-  isDrawerOpen: boolean;
   refreshStatus: () => Promise<void>;
   refreshPendingApprovals: () => Promise<void>;
   setHttpConfig: (enabled: boolean, port: number) => Promise<McpStatusDto>;
@@ -26,8 +25,6 @@ interface McpStoreState {
   clearSessionTrust: () => Promise<void>;
   clearActivity: () => Promise<void>;
   closeTunnel: (tunnelId: string) => Promise<void>;
-  setDrawerOpen: (open: boolean) => void;
-  toggleDrawer: () => void;
   pushApproval: (req: McpApprovalRequestDto) => void;
   removeApproval: (requestId: string) => void;
   pushActivity: (entry: McpActivityEntryDto) => void;
@@ -38,7 +35,6 @@ export const useMcpStore = create<McpStoreState>((set, get) => ({
   status: null,
   activity: [],
   pendingApprovals: [],
-  isDrawerOpen: false,
 
   refreshStatus: async () => {
     try {
@@ -130,19 +126,6 @@ export const useMcpStore = create<McpStoreState>((set, get) => ({
   closeTunnel: async (tunnelId: string) => {
     await mcpApi.closeTunnel(tunnelId);
     void get().refreshStatus();
-  },
-
-  setDrawerOpen: (open: boolean) => {
-    set({ isDrawerOpen: open });
-    if (open) {
-      void get().refreshStatus();
-      void get().refreshActivity();
-    }
-  },
-
-  toggleDrawer: () => {
-    const next = !get().isDrawerOpen;
-    get().setDrawerOpen(next);
   },
 
   pushApproval: (req) =>

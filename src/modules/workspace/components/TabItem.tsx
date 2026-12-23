@@ -3,6 +3,7 @@ import {
   FileText,
   FolderOpen,
   FolderSync,
+  Plug,
   RotateCw,
   Server,
   Settings,
@@ -67,15 +68,18 @@ export const TabItem: React.FC<TabItemProps> = ({
   const { t } = useI18n();
   const isEditor = tab.tabKind === "editor";
   const isSettings = tab.tabKind === "settings";
+  const isMcp = tab.tabKind === "mcp";
   const isExplorer = tab.tabKind === "explorer";
   const isRemoteEditor = isEditor && tab.editorFile?.kind === "remote";
   const isLocal =
-    !isEditor && !isSettings && !isExplorer && tab.hostId === LOCAL_HOST_ID;
+    !isEditor && !isSettings && !isMcp && !isExplorer && tab.hostId === LOCAL_HOST_ID;
   const displayTitle = isSettings
     ? t("settings.title")
-    : isExplorer && (tab.title === "Explorer" || tab.title === "Files")
-      ? t("explorer.nav_label")
-      : tab.title;
+    : isMcp
+      ? t("mcp.console_title")
+      : isExplorer && (tab.title === "Explorer" || tab.title === "Files")
+        ? t("explorer.nav_label")
+        : tab.title;
   const [renameDraft, setRenameDraft] = useState(tab.title);
   const renameInputRef = useRef<HTMLInputElement | null>(null);
   const escCancelledRef = useRef(false);
@@ -99,7 +103,7 @@ export const TabItem: React.FC<TabItemProps> = ({
   const isOffline = isTabOffline(tab);
   const titleText = formatTabTooltipTitle(tab, status.label, t);
 
-  const isRemoteHostTab = !isEditor && !isSettings && !isExplorer && !isLocal;
+  const isRemoteHostTab = !isEditor && !isSettings && !isMcp && !isExplorer && !isLocal;
   const cardKind: TabTooltipCardKind | null = isEditor
     ? "editor"
     : isExplorer
@@ -226,6 +230,8 @@ export const TabItem: React.FC<TabItemProps> = ({
         <span className="relative inline-flex h-4 w-4 items-center justify-center shrink-0">
           {isSettings ? (
             <Settings className="w-3.5 h-3.5 text-ct-accent-fg" />
+          ) : isMcp ? (
+            <Plug className="w-3.5 h-3.5 text-ct-accent-fg" />
           ) : isExplorer ? (
             <FolderOpen className="w-3.5 h-3.5 text-ct-accent-fg" />
           ) : isEditor ? (
@@ -240,7 +246,7 @@ export const TabItem: React.FC<TabItemProps> = ({
           ) : (
             <Server className="w-3.5 h-3.5 text-ct-success-fg" />
           )}
-          {((!isLocal && !isEditor && !isSettings && !isExplorer) || isRemoteEditor) && (
+          {((!isLocal && !isEditor && !isSettings && !isMcp && !isExplorer) || isRemoteEditor) && (
             <span
               data-tooltip={isRemoteEditor ? status.label : undefined}
               data-tooltip-placement="bottom"
@@ -300,7 +306,7 @@ export const TabItem: React.FC<TabItemProps> = ({
               />
             )}
 
-            {!isEditor && !isSettings && !isExplorer && tab.isAdmin && !isCompact && (
+            {!isEditor && !isSettings && !isMcp && !isExplorer && tab.isAdmin && !isCompact && (
               <span className="px-1.5 py-0.5 rounded-ct-xs bg-ct-warning-soft border border-ct-warning-border text-[9px] font-semibold leading-none text-ct-warning-fg shrink-0">
                 {t("app.admin_badge")}
               </span>
@@ -312,7 +318,7 @@ export const TabItem: React.FC<TabItemProps> = ({
       {!isIconOnly && (
         <>
 
-          {!isEditor && !isSettings && !isExplorer && tab.tabKind !== "sftp" && onToggleSftp && (
+          {!isEditor && !isSettings && !isMcp && !isExplorer && tab.tabKind !== "sftp" && onToggleSftp && (
             <IconButton
               size="xs"
               tone="accent"
@@ -335,7 +341,7 @@ export const TabItem: React.FC<TabItemProps> = ({
             />
           )}
 
-          {((!isLocal && !isEditor && !isSettings && !isExplorer) || isRemoteEditor) && (
+          {((!isLocal && !isEditor && !isSettings && !isMcp && !isExplorer) || isRemoteEditor) && (
             <IconButton
               size="xs"
               tone={isOffline ? "danger" : "neutral"}

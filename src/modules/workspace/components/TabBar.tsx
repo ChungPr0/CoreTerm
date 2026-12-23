@@ -47,6 +47,7 @@ interface TabBarProps {
   onConnectProfile: (host: HostProfileSummaryDto) => void;
   onCreateNewHost: () => void;
   onOpenExplorer?: () => void;
+  onOpenMcp?: () => void;
   onOpenPalette: () => void;
   onOpenSettings: (section?: SettingsCategoryId) => void;
   onToggleMaximize?: () => void;
@@ -86,6 +87,7 @@ export const TabBar: React.FC<TabBarProps> = ({
   onConnectProfile,
   onCreateNewHost,
   onOpenExplorer,
+  onOpenMcp,
   onOpenPalette,
   onOpenSettings,
   onToggleMaximize,
@@ -104,8 +106,6 @@ export const TabBar: React.FC<TabBarProps> = ({
   const openUpdateModal = useUpdaterStore((s) => s.openModal);
   const mcpStatus = useMcpStore((s) => s.status);
   const mcpPendingCount = useMcpStore((s) => s.pendingApprovals.length);
-  const toggleMcpDrawer = useMcpStore((s) => s.toggleDrawer);
-  const setMcpDrawerOpen = useMcpStore((s) => s.setDrawerOpen);
   const setMcpEnabled = useMcpStore((s) => s.setEnabled);
 
   const {
@@ -234,6 +234,7 @@ export const TabBar: React.FC<TabBarProps> = ({
           onConnectProfile={onConnectProfile}
           onCreateNewHost={onCreateNewHost}
           onOpenExplorer={onOpenExplorer}
+          onOpenMcp={mcpStatus?.enabled ? onOpenMcp : undefined}
           onOpenPalette={onOpenPalette}
           onOpenSettings={onOpenSettings}
         />
@@ -255,18 +256,22 @@ export const TabBar: React.FC<TabBarProps> = ({
           size={mcpPendingCount > 0 ? "xs" : "icon"}
           tabIndex={-1}
           disabled={isModalOpen}
-          onClick={toggleMcpDrawer}
+          onClick={() => onOpenMcp?.()}
           onContextMenu={(e) => {
             e.preventDefault();
             e.stopPropagation();
             if (isModalOpen || !onShowMenu) return;
             onShowMenu(e.clientX, e.clientY, [
-              {
-                id: "mcp-badge-console",
-                label: t("mcp.console_title"),
-                icon: <Plug className="w-3.5 h-3.5" />,
-                onSelect: () => toggleMcpDrawer(),
-              },
+              ...(onOpenMcp
+                ? [
+                    {
+                      id: "mcp-badge-console",
+                      label: t("ctx.mcp_open_tab"),
+                      icon: <Plug className="w-3.5 h-3.5 text-ct-accent-fg" />,
+                      onSelect: () => onOpenMcp(),
+                    },
+                  ]
+                : []),
               {
                 id: "mcp-badge-settings",
                 label: t("mcp.drawer_open_settings"),
@@ -282,7 +287,7 @@ export const TabBar: React.FC<TabBarProps> = ({
                       icon: <PowerOff className="w-3.5 h-3.5" />,
                       danger: true,
                       onSelect: () => {
-                        void setMcpEnabled(false).then(() => setMcpDrawerOpen(false));
+                        void setMcpEnabled(false);
                       },
                     },
                   ]

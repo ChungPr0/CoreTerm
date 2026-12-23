@@ -117,7 +117,8 @@ export function useAppBootstrap({
           activeTab?.tabKind !== "editor" &&
           activeTab?.tabKind !== "sftp" &&
           activeTab?.tabKind !== "explorer" &&
-          activeTab?.tabKind !== "settings"
+          activeTab?.tabKind !== "settings" &&
+          activeTab?.tabKind !== "mcp"
         ) {
           onFocusTerminal();
         }
@@ -242,7 +243,7 @@ export function useAppBootstrap({
       if (cancelled || secondary) return;
       snapshotTrackingReadyRef.current = true;
       const curState = useTabsStore.getState();
-      if (curState.tabs.some((t) => t.tabKind !== "settings")) {
+      if (curState.tabs.some((t) => t.tabKind !== "settings" && t.tabKind !== "mcp")) {
         saveSessionSnapshot(curState.tabs, curState.activeTabId);
       }
     });
@@ -257,7 +258,7 @@ export function useAppBootstrap({
 
     const unsubscribeSnapshot = useTabsStore.subscribe((state) => {
       if (!snapshotTrackingReadyRef.current) return;
-      if (state.tabs.some((t) => t.tabKind !== "settings")) {
+      if (state.tabs.some((t) => t.tabKind !== "settings" && t.tabKind !== "mcp")) {
         saveSessionSnapshot(state.tabs, state.activeTabId);
       }
     });

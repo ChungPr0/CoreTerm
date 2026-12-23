@@ -390,6 +390,54 @@ describe("buildTabContextItems", () => {
     }
     expect(onFindInTab).toHaveBeenCalledWith("settings-1");
   });
+
+  it("builds MCP tab context menu with Find, MCP Settings, Clear History, and Close actions", () => {
+    const onFindInTab = vi.fn();
+    const onOpenMcpSettings = vi.fn();
+    const onClearMcpActivity = vi.fn();
+    const items = buildTabContextItems({
+      t,
+      tabsCount: 2,
+      allProfiles: [],
+      isAppElevated: false,
+      shellProfiles: [PS],
+      defaultShellProfile: PS,
+      onNewLocalTab: vi.fn(),
+      onRenameTab: vi.fn(),
+      onFindInTab,
+      onReconnectTab: vi.fn(),
+      onToggleSftp: vi.fn(),
+      onOpenSftp: vi.fn(),
+      onConnectHost: vi.fn(),
+      onDuplicateTab: vi.fn(),
+      onOpenSettings: vi.fn(),
+      onOpenMcpSettings,
+      onClearMcpActivity,
+      hasMcpActivity: true,
+      onCloseTab: vi.fn(),
+      onCloseOtherTabs: vi.fn(),
+      tab: baseTab({ tabId: "mcp-1", hostId: "local", tabKind: "mcp", title: "MCP" }),
+    });
+
+    const ids = items.map((i) => i.id);
+    expect(ids).toContain("tab-find");
+    expect(ids).toContain("tab-mcp-settings");
+    expect(ids).toContain("tab-mcp-clear");
+    expect(ids).toContain("tab-close");
+    expect(ids).toContain("tab-close-others");
+    expect(ids).not.toContain("tab-duplicate");
+    expect(ids).not.toContain("tab-rename");
+    expect(ids).not.toContain("tab-reconnect");
+    expect(ids).not.toContain("tab-settings");
+
+    const settingsItem = items.find((i) => i.id === "tab-mcp-settings");
+    if (settingsItem && settingsItem.type !== "separator") settingsItem.onSelect?.();
+    expect(onOpenMcpSettings).toHaveBeenCalledTimes(1);
+
+    const clearItem = items.find((i) => i.id === "tab-mcp-clear");
+    if (clearItem && clearItem.type !== "separator") clearItem.onSelect?.();
+    expect(onClearMcpActivity).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("buildTabBarWindowMenu and buildTabBarContextItems", () => {
@@ -489,6 +537,31 @@ describe("buildTabBarWindowMenu and buildTabBarContextItems", () => {
       useSettingsStore.setState((s) => ({
         settings: { ...s.settings, keybindings: prevKb },
       }));
+    }
+  });
+
+  it("hides Settings item on TabBar blank space when active tab is already Settings", async () => {
+    const { useTabsStore } = await import("../../hooks/useTabsStore");
+    const prevState = useTabsStore.getState();
+    try {
+      const settingsId = useTabsStore.getState().openSettingsTab();
+      expect(useTabsStore.getState().activeTabId).toBe(settingsId);
+      const items = buildTabBarContextItems({
+        t,
+        isMaximized: false,
+        isAppElevated: false,
+        shellProfiles: [PS],
+        defaultShellProfile: PS,
+        onNewLocalTab: vi.fn(),
+        onOpenSettings: vi.fn(),
+        onWindowAction: vi.fn(),
+      });
+      expect(items.map((i) => i.id)).not.toContain("tabbar-settings");
+    } finally {
+      useTabsStore.setState({
+        tabs: prevState.tabs,
+        activeTabId: prevState.activeTabId,
+      });
     }
   });
 });

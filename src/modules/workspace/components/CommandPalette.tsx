@@ -7,6 +7,7 @@ import {
   Lock,
   Monitor,
   Moon,
+  Plug,
   Search,
   Server,
   Settings,
@@ -32,6 +33,7 @@ interface CommandPaletteProps {
   onSelectShell?: (profile: ShellProfile, asAdmin?: boolean) => void;
   onOpenSftp?: (host: HostProfileSummaryDto) => void;
   onOpenExplorer?: () => void;
+  onOpenMcp?: () => void;
   onOpenSettings?: () => void;
 }
 
@@ -39,6 +41,7 @@ type PaletteItem =
   | { kind: "shell"; key: string; shell: ShellProfile }
   | { kind: "host"; key: string; host: HostProfileSummaryDto }
   | { kind: "explorer"; key: string }
+  | { kind: "mcp"; key: string }
   | { kind: "settings"; key: string }
   | { kind: "theme"; key: string; mode: ThemeMode; label: string };
 
@@ -52,6 +55,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   onSelectShell,
   onOpenSftp,
   onOpenExplorer,
+  onOpenMcp,
   onOpenSettings,
 }) => {
   const { t } = useI18n();
@@ -104,6 +108,19 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       ? [{ kind: "explorer", key: "app:explorer" }]
       : [];
 
+    const mcpTitle = t("mcp.console_title").toLowerCase();
+    const matchMcp =
+      Boolean(onOpenMcp) &&
+      (!q ||
+        mcpTitle.includes(q) ||
+        "mcp".includes(q) ||
+        "agent".includes(q) ||
+        "tools".includes(q) ||
+        "tunnels".includes(q));
+    const matchedMcp: PaletteItem[] = matchMcp
+      ? [{ kind: "mcp", key: "app:mcp" }]
+      : [];
+
     const settingsTitle = t("settings.title").toLowerCase();
     const matchSettings =
       Boolean(onOpenSettings) &&
@@ -152,10 +169,11 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       ...matchedShells,
       ...matchedHosts,
       ...matchedExplorer,
+      ...matchedMcp,
       ...matchedSettings,
       ...matchedThemes,
     ];
-  }, [profiles, shellProfiles, onSelectShell, onOpenExplorer, onOpenSettings, query, t]);
+  }, [profiles, shellProfiles, onSelectShell, onOpenExplorer, onOpenMcp, onOpenSettings, query, t]);
 
   useEffect(() => {
     if (isOpen) {
@@ -173,6 +191,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       onSelectShell?.(item.shell, isAppElevated || forceAdmin);
     } else if (item.kind === "explorer") {
       onOpenExplorer?.();
+    } else if (item.kind === "mcp") {
+      onOpenMcp?.();
     } else if (item.kind === "settings") {
       onOpenSettings?.();
     } else if (item.kind === "theme") {
@@ -307,6 +327,38 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                         </div>
                         <div className="text-[11px] text-ct-fg-muted truncate">
                           {t("palette.explorer_desc")}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1 text-[10px] text-ct-accent-fg shrink-0">
+                      <span>{t("palette.open")}</span>
+                      <CornerDownLeft className="w-3 h-3" />
+                    </div>
+                  </div>
+                );
+              }
+
+              if (item.kind === "mcp") {
+                return (
+                  <div
+                    key={item.key}
+                    onMouseEnter={() => setSelectedIndex(idx)}
+                    onClick={() => activateItem(item)}
+                    className={rowClass}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="inline-flex items-center justify-center w-5 h-5 rounded-ct-xs bg-ct-accent-soft text-ct-accent-fg shrink-0">
+                        <Plug className="w-3 h-3" />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-semibold truncate text-ct-fg">
+                            {t("mcp.console_title")}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-ct-fg-muted truncate">
+                          {t("palette.mcp_desc")}
                         </div>
                       </div>
                     </div>

@@ -4,6 +4,7 @@ import {
   ClipboardCopy,
   FolderOpen,
   Minimize2,
+  Plug,
   Plus,
   Scissors,
   Search,
@@ -15,6 +16,7 @@ import { copyText, readText, replaceInputSelection } from "@/shared/utils/clipbo
 import { getEditableInput } from "@/shared/utils/editableTarget";
 import { getShortcutChord } from "@/shared/utils/shortcuts";
 import { useSettingsStore } from "@/modules/settings/useSettingsStore";
+import { useTabsStore } from "../hooks/useTabsStore";
 import type { ShellProfile } from "../types";
 import { buildLaunchItems, type LocalTabLaunchOpts } from "./tabMenus";
 
@@ -28,6 +30,7 @@ interface UseGlobalContextMenuOpts {
   onNewLocalTab: (opts?: LocalTabLaunchOpts) => void;
   onNewHost: (initialGroup?: string) => void;
   onOpenExplorer?: () => void;
+  onOpenMcp?: () => void;
   onOpenPalette: () => void;
   onOpenSettings: () => void;
   onExitFullscreen?: () => void;
@@ -44,6 +47,7 @@ export function useGlobalContextMenu(opts: UseGlobalContextMenuOpts) {
     onNewLocalTab,
     onNewHost,
     onOpenExplorer,
+    onOpenMcp,
     onOpenPalette,
     onOpenSettings,
     onExitFullscreen,
@@ -141,6 +145,11 @@ export function useGlobalContextMenu(opts: UseGlobalContextMenuOpts) {
     }
 
     const kb = useSettingsStore.getState().settings.keybindings;
+    const { tabs, activeTabId } = useTabsStore.getState();
+    const activeTabKind = tabs.find((item) => item.tabId === activeTabId)?.tabKind;
+    const hideSettingsItem = activeTabKind === "settings";
+    const showExitFullscreen = Boolean(isFullscreen && onExitFullscreen);
+    const showBottomSection = showExitFullscreen || !hideSettingsItem;
     const items: ContextMenuEntry[] = [
       ...(docSelection.length > 0
         ? [
@@ -177,6 +186,16 @@ export function useGlobalContextMenu(opts: UseGlobalContextMenuOpts) {
             } as ContextMenuEntry,
           ]
         : []),
+      ...(onOpenMcp && activeTabKind !== "mcp"
+        ? [
+            {
+              id: "gen-mcp",
+              label: t("ctx.mcp_open_tab"),
+              icon: <Plug className="h-3.5 w-3.5 text-ct-accent-fg" />,
+              onSelect: onOpenMcp,
+            } as ContextMenuEntry,
+          ]
+        : []),
       {
         id: "gen-palette",
         label: t("ctx.quick_jump"),
@@ -184,8 +203,10 @@ export function useGlobalContextMenu(opts: UseGlobalContextMenuOpts) {
         shortcut: getShortcutChord("commandPalette", kb),
         onSelect: onOpenPalette,
       },
-      { type: "separator", id: "sep-gen-2" },
-      ...(isFullscreen && onExitFullscreen
+      ...(showBottomSection
+        ? [{ type: "separator", id: "sep-gen-2" } as ContextMenuEntry]
+        : []),
+      ...(showExitFullscreen && onExitFullscreen
         ? [
             {
               id: "gen-exit-fullscreen",
@@ -196,13 +217,17 @@ export function useGlobalContextMenu(opts: UseGlobalContextMenuOpts) {
             } as ContextMenuEntry,
           ]
         : []),
-      {
-        id: "gen-settings",
-        label: t("ctx.settings"),
-        icon: <SettingsIcon className="h-3.5 w-3.5 text-ct-fg-secondary" />,
-        shortcut: getShortcutChord("openSettings", kb),
-        onSelect: onOpenSettings,
-      },
+      ...(!hideSettingsItem
+        ? [
+            {
+              id: "gen-settings",
+              label: t("ctx.settings"),
+              icon: <SettingsIcon className="h-3.5 w-3.5 text-ct-fg-secondary" />,
+              shortcut: getShortcutChord("openSettings", kb),
+              onSelect: onOpenSettings,
+            } as ContextMenuEntry,
+          ]
+        : []),
     ];
     setContextMenu({ x: e.clientX, y: e.clientY, items });
   };

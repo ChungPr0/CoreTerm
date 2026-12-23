@@ -24,6 +24,7 @@ import {
   applyToggleSftpSplit,
   applyUpdateSessionAck,
   buildExplorerTab,
+  buildMcpTab,
   buildNewEditorTab,
   buildSettingsTab,
   findExistingEditorTab,
@@ -52,6 +53,7 @@ interface TabsStoreState {
     reconnectConfig?: EditorReconnectConfig
   ) => string;
   openSettingsTab: (section?: SettingsCategoryId) => string;
+  openMcpTab: () => string;
   openExplorerTab: (initialCwd?: string) => string;
   setExplorerCwd: (tabId: string, cwd: string) => void;
   setSettingsSection: (tabId: string, section: SettingsCategoryId) => void;
@@ -145,7 +147,8 @@ export const useTabsStore = create<TabsStoreState>((set, get) => ({
         target.hostId !== LOCAL_HOST_ID ||
         target.tabKind === "explorer" ||
         target.tabKind === "editor" ||
-        target.tabKind === "settings"
+        target.tabKind === "settings" ||
+        target.tabKind === "mcp"
       ) {
         return s;
       }
@@ -164,6 +167,7 @@ export const useTabsStore = create<TabsStoreState>((set, get) => ({
         target.tabKind === "explorer" ||
         target.tabKind === "editor" ||
         target.tabKind === "settings" ||
+        target.tabKind === "mcp" ||
         !nextTitle
       ) {
         return s.renamingTabId === tabId ? { renamingTabId: null } : s;
@@ -232,6 +236,23 @@ export const useTabsStore = create<TabsStoreState>((set, get) => ({
 
     const tabId = crypto.randomUUID();
     const newTab = buildSettingsTab(tabId, section);
+    set((s) => ({
+      tabs: insertTabByPosition(s.tabs, s.activeTabId, newTab),
+      activeTabId: tabId,
+      renamingTabId: null,
+    }));
+    return tabId;
+  },
+
+  openMcpTab: () => {
+    const existing = get().tabs.find((t) => t.tabKind === "mcp");
+    if (existing) {
+      set({ activeTabId: existing.tabId, renamingTabId: null });
+      return existing.tabId;
+    }
+
+    const tabId = crypto.randomUUID();
+    const newTab = buildMcpTab(tabId);
     set((s) => ({
       tabs: insertTabByPosition(s.tabs, s.activeTabId, newTab),
       activeTabId: tabId,
@@ -613,7 +634,8 @@ export const useTabsStore = create<TabsStoreState>((set, get) => ({
       currentTabs[0].tabKind !== "explorer" &&
       currentTabs[0].tabKind !== "editor" &&
       currentTabs[0].tabKind !== "sftp" &&
-      currentTabs[0].tabKind !== "settings";
+      currentTabs[0].tabKind !== "settings" &&
+      currentTabs[0].tabKind !== "mcp";
 
     if (canReplaceInitial) {
       const initialTabId = currentTabs[0].tabId;

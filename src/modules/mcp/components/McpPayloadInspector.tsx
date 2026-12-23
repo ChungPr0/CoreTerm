@@ -2,7 +2,6 @@ import React, { useMemo, useState } from "react";
 import { Copy } from "lucide-react";
 import { useI18n } from "@/shared/i18n";
 import {
-  IconButton,
   SegmentedControl,
   Select,
   useAlert,
@@ -147,28 +146,12 @@ export const McpPayloadInspector: React.FC<McpPayloadInspectorProps> = ({
     <div className="h-full flex flex-col min-h-0">
       {splitSideBySide ? (
         <div className="h-8 pb-1 grid grid-cols-2 items-center shrink-0 text-xs font-medium text-ct-fg-secondary">
-          <div className="pr-2 flex items-center justify-between gap-2 min-w-0">
+          <div className="pr-2 flex items-center min-w-0">
             <span className="truncate">{t("mcp.console_request")}</span>
-            <IconButton
-              size="xs"
-              disabled={!requestText}
-              onClick={() => void copyPayload(requestText)}
-              title={t("mcp.ctx_copy_request")}
-              icon={<Copy className="w-3.5 h-3.5" />}
-            />
           </div>
           <div className="pl-2.5 flex items-center justify-between gap-2 min-w-0">
             <span className="truncate">{t("mcp.console_response")}</span>
-            <div className="flex items-center gap-1.5 shrink-0">
-              {viewSelect}
-              <IconButton
-                size="xs"
-                disabled={!formattedResponse}
-                onClick={() => void copyPayload(formattedResponse)}
-                title={t("mcp.ctx_copy_response")}
-                icon={<Copy className="w-3.5 h-3.5" />}
-              />
-            </div>
+            <div className="flex items-center gap-1.5 shrink-0">{viewSelect}</div>
           </div>
         </div>
       ) : (
@@ -183,18 +166,7 @@ export const McpPayloadInspector: React.FC<McpPayloadInspectorProps> = ({
               { value: "response", label: t("mcp.console_response") },
             ]}
           />
-          <div className="flex items-center gap-1.5 shrink-0">
-            {viewSelect}
-            <IconButton
-              size="xs"
-              disabled={!(activePane === "request" ? requestText : formattedResponse)}
-              onClick={() =>
-                void copyPayload(activePane === "response" ? formattedResponse : requestText)
-              }
-              title={activePane === "response" ? t("mcp.ctx_copy_response") : t("mcp.ctx_copy_request")}
-              icon={<Copy className="w-3.5 h-3.5" />}
-            />
-          </div>
+          <div className="flex items-center gap-1.5 shrink-0">{viewSelect}</div>
         </div>
       )}
 

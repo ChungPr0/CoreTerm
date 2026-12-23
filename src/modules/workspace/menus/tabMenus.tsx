@@ -5,11 +5,13 @@ import {
   Edit3,
   FolderOpen,
   FolderSync,
+  Plug,
   RotateCw,
   Search,
   Server,
   Settings as SettingsIcon,
   Terminal,
+  Trash2,
   X,
   XCircle,
 } from "lucide-react";
@@ -19,6 +21,7 @@ import { getShortcutChord } from "@/shared/utils/shortcuts";
 import type { HostProfileSummaryDto } from "@/modules/hosts";
 import { useSettingsStore } from "@/modules/settings/useSettingsStore";
 import { windowApi, type WindowSysAction } from "../api/windowApi";
+import { useTabsStore } from "../hooks/useTabsStore";
 import { startInteractiveWindowMove } from "../utils/interactiveWindowActions";
 import type { ShellProfile, TerminalTabItem } from "../types";
 import { isTabConnecting, isTabOffline } from "../utils/tabHelpers";
@@ -59,6 +62,9 @@ interface BuildTabContextItemsOpts {
   onConnectHost: (host: HostProfileSummaryDto) => void;
   onDuplicateTab: (tab: TerminalTabItem) => void;
   onOpenSettings?: () => void;
+  onOpenMcpSettings?: () => void;
+  onClearMcpActivity?: () => void;
+  hasMcpActivity?: boolean;
   onCloseTab: (tabId: string) => void;
   onCloseOtherTabs: (tabId: string) => void;
 }
@@ -108,15 +114,20 @@ export function buildTabContextItems({
   onConnectHost,
   onDuplicateTab,
   onOpenSettings,
+  onOpenMcpSettings,
+  onClearMcpActivity,
+  hasMcpActivity = false,
   onCloseTab,
   onCloseOtherTabs,
 }: BuildTabContextItemsOpts): ContextMenuEntry[] {
   const isEditor = tab.tabKind === "editor";
   const isSettings = tab.tabKind === "settings";
+  const isMcp = tab.tabKind === "mcp";
   const isExplorer = tab.tabKind === "explorer";
   const isRemoteEditor = isEditor && tab.editorFile?.kind === "remote";
-  const isLocal = !isEditor && !isSettings && !isExplorer && tab.hostId === "local";
-  const isRemoteSession = !isEditor && !isSettings && !isExplorer && tab.hostId !== "local";
+  const isLocal = !isEditor && !isSettings && !isMcp && !isExplorer && tab.hostId === "local";
+  const isRemoteSession =
+    !isEditor && !isSettings && !isMcp && !isExplorer && tab.hostId !== "local";
   const connecting = isTabConnecting(tab);
   const kb = useSettingsStore.getState().settings.keybindings;
   const hostProfile =
@@ -134,6 +145,32 @@ export function buildTabContextItems({
       shortcut: "Ctrl+F",
       onSelect: () => onFindInTab(tab.tabId),
     });
+  } else if (isMcp) {
+    items.push({
+      id: "tab-find",
+      label: t("ctx.find"),
+      icon: <Search className="h-3.5 w-3.5 text-ct-accent-fg" />,
+      shortcut: "Ctrl+F",
+      onSelect: () => onFindInTab(tab.tabId),
+    });
+    if (onOpenMcpSettings) {
+      items.push({
+        id: "tab-mcp-settings",
+        label: t("mcp.drawer_open_settings"),
+        icon: <SettingsIcon className="h-3.5 w-3.5 text-ct-fg-secondary" />,
+        onSelect: onOpenMcpSettings,
+      });
+    }
+    if (onClearMcpActivity) {
+      items.push({
+        id: "tab-mcp-clear",
+        label: t("mcp.drawer_clear_history"),
+        icon: <Trash2 className="h-3.5 w-3.5" />,
+        danger: true,
+        disabled: !hasMcpActivity,
+        onSelect: onClearMcpActivity,
+      });
+    }
   } else if (isExplorer) {
     items.push(
       {
@@ -274,7 +311,7 @@ export function buildTabContextItems({
 
   items.push({ type: "separator", id: "sep-tab-2" });
 
-  if (onOpenSettings && !isSettings) {
+  if (onOpenSettings && !isSettings && !isMcp) {
     items.push({
       id: "tab-settings",
       label: t("ctx.settings"),
@@ -313,6 +350,7 @@ export interface BuildTabBarContextItemsOpts {
   defaultShellProfile: ShellProfile | null;
   onNewLocalTab: (opts?: LocalTabLaunchOpts) => void;
   onOpenExplorer?: () => void;
+  onOpenMcp?: () => void;
   onOpenSettings?: () => void;
   onWindowAction: (action: WindowSysAction) => void;
 }
@@ -326,6 +364,7 @@ export function buildTabBarContextItems({
   defaultShellProfile,
   onNewLocalTab,
   onOpenExplorer,
+  onOpenMcp,
   onOpenSettings,
   onWindowAction,
 }: BuildTabBarContextItemsOpts): ContextMenuEntry[] {
@@ -348,7 +387,17 @@ export function buildTabBarContextItems({
       onSelect: onOpenExplorer,
     });
   }
-  if (onOpenSettings) {
+  const { tabs, activeTabId } = useTabsStore.getState();
+  const activeTabKind = tabs.find((item) => item.tabId === activeTabId)?.tabKind;
+  if (onOpenMcp && activeTabKind !== "mcp") {
+    items.push({
+      id: "tabbar-mcp",
+      label: t("ctx.mcp_open_tab"),
+      icon: <Plug className="h-3.5 w-3.5 text-ct-accent-fg" />,
+      onSelect: onOpenMcp,
+    });
+  }
+  if (onOpenSettings && activeTabKind !== "settings") {
     const kb = useSettingsStore.getState().settings.keybindings;
     items.push({
       id: "tabbar-settings",
@@ -383,7 +432,11 @@ interface UseTabMenusOpts {
   onOpenDirectoryInTerminal?: (dir: string) => void;
   onConnectHost: (host: HostProfileSummaryDto) => void;
   onDuplicateTab: (tab: TerminalTabItem) => void;
+  onOpenMcp?: () => void;
   onOpenSettings?: () => void;
+  onOpenMcpSettings?: () => void;
+  onClearMcpActivity?: () => void;
+  hasMcpActivity?: boolean;
   onCloseTab: (tabId: string) => void;
   onCloseOtherTabs: (tabId: string) => void;
   onRequestCloseWindow?: () => void;
@@ -409,7 +462,11 @@ export function useTabMenus(opts: UseTabMenusOpts) {
     onOpenDirectoryInTerminal,
     onConnectHost,
     onDuplicateTab,
+    onOpenMcp,
     onOpenSettings,
+    onOpenMcpSettings,
+    onClearMcpActivity,
+    hasMcpActivity,
     onCloseTab,
     onCloseOtherTabs,
     onRequestCloseWindow,
@@ -440,6 +497,9 @@ export function useTabMenus(opts: UseTabMenusOpts) {
           onConnectHost,
           onDuplicateTab,
           onOpenSettings,
+          onOpenMcpSettings,
+          onClearMcpActivity,
+          hasMcpActivity,
           onCloseTab,
           onCloseOtherTabs,
         }),
@@ -448,7 +508,9 @@ export function useTabMenus(opts: UseTabMenusOpts) {
     [
       allProfiles,
       defaultShellProfile,
+      hasMcpActivity,
       isAppElevated,
+      onClearMcpActivity,
       onCloseOtherTabs,
       onCloseTab,
       onConnectHost,
@@ -457,6 +519,7 @@ export function useTabMenus(opts: UseTabMenusOpts) {
       onNewLocalTab,
       onOpenDirectoryInTerminal,
       onOpenExplorer,
+      onOpenMcpSettings,
       onOpenSettings,
       onOpenSftp,
       onReconnectTab,
@@ -489,6 +552,7 @@ export function useTabMenus(opts: UseTabMenusOpts) {
             defaultShellProfile,
             onNewLocalTab,
             onOpenExplorer: onOpenExplorer ? () => onOpenExplorer() : undefined,
+            onOpenMcp,
             onOpenSettings,
             onWindowAction: (action) => {
               if (action === "move") {
@@ -513,6 +577,7 @@ export function useTabMenus(opts: UseTabMenusOpts) {
       isAppElevated,
       onNewLocalTab,
       onOpenExplorer,
+      onOpenMcp,
       onOpenSettings,
       onRequestCloseWindow,
       onWindowStateChange,

@@ -66,11 +66,14 @@ export function formatTabTooltipTitle(
 ): string {
   const isEditor = tab.tabKind === "editor";
   const isSettings = tab.tabKind === "settings";
+  const isMcp = tab.tabKind === "mcp";
   const isExplorer = tab.tabKind === "explorer";
   const isRemoteEditor = isEditor && tab.editorFile?.kind === "remote";
-  const isLocal = !isEditor && !isSettings && !isExplorer && tab.hostId === LOCAL_HOST_ID;
+  const isLocal =
+    !isEditor && !isSettings && !isMcp && !isExplorer && tab.hostId === LOCAL_HOST_ID;
 
   if (isSettings) return t("settings.title");
+  if (isMcp) return t("mcp.console_title");
   if (isExplorer) {
     const pathLabel =
       tab.hostSubtitle && tab.hostSubtitle !== "Local" ? tab.hostSubtitle : "";

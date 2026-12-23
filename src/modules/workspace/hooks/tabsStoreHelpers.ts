@@ -56,6 +56,10 @@ export function buildNewEditorTab(
   };
 }
 
+function isNonSessionTab(tab: TerminalTabItem): boolean {
+  return tab.tabKind === "settings" || tab.tabKind === "mcp";
+}
+
 export function buildSettingsTab(
   tabId: string,
   section?: SettingsCategoryId
@@ -73,6 +77,14 @@ export function buildSettingsTab(
     reconnectIntervalSec: 2,
     tabKind: "settings",
     ...(section ? { settingsSection: section } : {}),
+  };
+}
+
+export function buildMcpTab(tabId: string): TerminalTabItem {
+  return {
+    ...buildSettingsTab(tabId),
+    title: "MCP",
+    tabKind: "mcp",
   };
 }
 
@@ -108,7 +120,7 @@ export function applyToggleSftpSplit(
     target.tabKind === "sftp" ||
     target.tabKind === "explorer" ||
     target.tabKind === "editor" ||
-    target.tabKind === "settings"
+    isNonSessionTab(target)
   ) {
     return null;
   }

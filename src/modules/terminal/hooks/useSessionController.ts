@@ -90,7 +90,7 @@ export function useSessionController({
   }, []);
 
   const disposeTab = useCallback((tab: TerminalTabItem, hadSftp: boolean) => {
-    if (tab.tabKind === "settings" || tab.tabKind === "explorer") {
+    if (tab.tabKind === "settings" || tab.tabKind === "explorer" || tab.tabKind === "mcp") {
       return;
     }
     if (tab.tabKind === "editor") {
@@ -199,6 +199,11 @@ export function useSessionController({
     },
     [onDismissSidebar]
   );
+
+  const openMcpTab = useCallback(() => {
+    useTabsStore.getState().openMcpTab();
+    onDismissSidebar();
+  }, [onDismissSidebar]);
 
   const openExplorerTab = useCallback(
     (initialCwd?: string) => {
@@ -353,7 +358,7 @@ export function useSessionController({
 
   const duplicateTab = useCallback(
     (tab: TerminalTabItem, connectHostFn: (host: HostProfileSummaryDto) => Promise<void>) => {
-      if (tab.tabKind === "editor" || tab.tabKind === "settings") return;
+      if (tab.tabKind === "editor" || tab.tabKind === "settings" || tab.tabKind === "mcp") return;
       if (tab.tabKind === "explorer") {
         openExplorerTab(tab.initialCwd);
         return;
@@ -377,6 +382,7 @@ export function useSessionController({
     openSftpTab,
     openExplorerTab,
     openSettingsTab,
+    openMcpTab,
     closeTabById,
     forceCloseTabById,
     closeTabForWindowExit,

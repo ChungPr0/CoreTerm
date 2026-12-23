@@ -37,7 +37,11 @@ interface UseAppMenusOpts {
   onOpenGroupModal: () => void;
   onDeleteGroup: (groupName: string) => void;
   onOpenVault: () => void;
+  onOpenMcp?: () => void;
   onOpenSettings: () => void;
+  onOpenMcpSettings?: () => void;
+  onClearMcpActivity?: () => void;
+  hasMcpActivity?: boolean;
   onOpenPalette: () => void;
   onDismissSidebar: () => void;
   onRequestCloseWindow?: () => void;
@@ -86,7 +90,11 @@ export function useAppMenus(opts: UseAppMenusOpts) {
     onOpenDirectoryInTerminal: opts.onOpenDirectoryInTerminal,
     onConnectHost: opts.onConnectHost,
     onDuplicateTab: opts.onDuplicateTab,
+    onOpenMcp: opts.onOpenMcp,
     onOpenSettings: opts.onOpenSettings,
+    onOpenMcpSettings: opts.onOpenMcpSettings,
+    onClearMcpActivity: opts.onClearMcpActivity,
+    hasMcpActivity: opts.hasMcpActivity,
     onCloseTab: opts.onCloseTab,
     onCloseOtherTabs: opts.onCloseOtherTabs,
     onRequestCloseWindow: opts.onRequestCloseWindow,
@@ -120,6 +128,7 @@ export function useAppMenus(opts: UseAppMenusOpts) {
     onNewLocalTab: opts.onNewLocalTab,
     onNewHost: opts.onNewHost,
     onOpenExplorer: opts.onOpenExplorer ? () => opts.onOpenExplorer?.() : undefined,
+    onOpenMcp: opts.onOpenMcp,
     onOpenPalette: opts.onOpenPalette,
     onOpenSettings: opts.onOpenSettings,
     onExitFullscreen: opts.onExitFullscreen,

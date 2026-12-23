@@ -17,7 +17,6 @@ import { formatLocalizedError } from "@/shared/utils/formatError";
 import { HostSidebar, useHostProfiles, type DeletePromptState, type HostFullConfigDto } from "@/modules/hosts";
 import {
   McpApprovalModal,
-  McpServicesConsole,
   useMcpEvents,
   useMcpStore,
   useMcpTabBridge,
@@ -46,6 +45,7 @@ import { useShellActions } from "./useShellActions";
 
 const loadContextMenu = () => import("@/shared/ui/ContextMenu");
 const loadSettingsTabPane = () => import("@/modules/settings/components/SettingsTabPane");
+const loadMcpServicesConsole = () => import("@/modules/mcp/components/McpServicesConsole");
 const ContextMenu = lazy(() => loadContextMenu().then((m) => ({ default: m.ContextMenu })));
 const FileEditorPane = lazy(() =>
   import("@/modules/editor").then((m) => ({ default: m.FileEditorPane }))
@@ -53,14 +53,23 @@ const FileEditorPane = lazy(() =>
 const SettingsTabPane = lazy(() =>
   loadSettingsTabPane().then((m) => ({ default: m.SettingsTabPane }))
 );
-const PRELOADERS = [...APP_PRELOADERS, loadContextMenu, loadSettingsTabPane];
+const McpServicesConsole = lazy(() =>
+  loadMcpServicesConsole().then((m) => ({ default: m.McpServicesConsole }))
+);
+const PRELOADERS = [
+  ...APP_PRELOADERS,
+  loadContextMenu,
+  loadSettingsTabPane,
+  loadMcpServicesConsole,
+];
 
 export const App: React.FC = () => {
   const { t } = useI18n();
   useMcpTabBridge();
   useMcpEvents();
-  const isMcpDrawerOpen = useMcpStore((s) => s.isDrawerOpen);
-  const setMcpDrawerOpen = useMcpStore((s) => s.setDrawerOpen);
+  const mcpStatus = useMcpStore((s) => s.status);
+  const mcpActivityCount = useMcpStore((s) => s.activity.length);
+  const clearMcpActivity = useMcpStore((s) => s.clearActivity);
   const mcpPendingApprovals = useMcpStore((s) => s.pendingApprovals);
   const resolveMcpApproval = useMcpStore((s) => s.resolveApproval);
   const alert = useAlert();
@@ -196,6 +205,13 @@ export const App: React.FC = () => {
     [closeMenu, sessions]
   );
 
+  const openMcp = useCallback(() => {
+    setIsSidebarOpen(false);
+    setIsPaletteOpen(false);
+    closeMenu();
+    sessions.openMcpTab();
+  }, [closeMenu, sessions]);
+
   const finishWindowExitAction = useCallback(() => {
     const shouldInstallUpdate = pendingUpdateInstallRef.current;
     pendingWindowCloseRef.current = false;
@@ -206,26 +222,25 @@ export const App: React.FC = () => {
       });
       return;
     }
-    const mcpStatus = useMcpStore.getState().status;
+    const curMcpStatus = useMcpStore.getState().status;
     if (
       !isSecondaryWindow &&
-      mcpStatus?.enabled &&
-      mcpStatus?.background_enabled
+      curMcpStatus?.enabled &&
+      curMcpStatus?.background_enabled
     ) {
       const curState = useTabsStore.getState();
-      if (curState.tabs.some((tab) => tab.tabKind !== "settings")) {
+      if (curState.tabs.some((tab) => tab.tabKind !== "settings" && tab.tabKind !== "mcp")) {
         saveSessionSnapshot(curState.tabs, curState.activeTabId);
       }
       setSnapshotTrackingReady(false);
       dismissExternalOverlaysRef.current();
-      setMcpDrawerOpen(false);
       sessions.closeAllTabsForTray();
       resetPresented();
       windowApi.windowHideToTray().catch(() => {});
       return;
     }
     windowApi.windowClose().catch(() => {});
-  }, [alert, isSecondaryWindow, resetPresented, sessions, setMcpDrawerOpen, setSnapshotTrackingReady, t]);
+  }, [alert, isSecondaryWindow, resetPresented, sessions, setSnapshotTrackingReady, t]);
   finishWindowExitRef.current = finishWindowExitAction;
 
   trayShowWindowRef.current = (payload) => {
@@ -482,13 +497,15 @@ export const App: React.FC = () => {
     const label =
       activeTab.tabKind === "settings"
         ? t("settings.title")
-        : activeTab.tabKind === "explorer"
-          ? activeTab.title === "Explorer" || activeTab.title === "Files"
-            ? t("explorer.title")
-            : `${t("explorer.title")}: ${activeTab.title}`
-          : activeTab.tabKind === "sftp"
-            ? `SFTP: ${activeTab.title}`
-            : activeTab.title;
+        : activeTab.tabKind === "mcp"
+          ? t("mcp.console_title")
+          : activeTab.tabKind === "explorer"
+            ? activeTab.title === "Explorer" || activeTab.title === "Files"
+              ? t("explorer.title")
+              : `${t("explorer.title")}: ${activeTab.title}`
+            : activeTab.tabKind === "sftp"
+              ? `SFTP: ${activeTab.title}`
+              : activeTab.title;
     return label ? `${label} — CoreTerm` : "CoreTerm";
   }, [sessions.activeTabId, sessions.tabs, settings.useActiveTabTitle, t]);
 
@@ -506,7 +523,8 @@ export const App: React.FC = () => {
       activeTab.tabKind === "sftp" ||
       activeTab.tabKind === "explorer" ||
       activeTab.tabKind === "editor" ||
-      activeTab.tabKind === "settings"
+      activeTab.tabKind === "settings" ||
+      activeTab.tabKind === "mcp"
     ) {
       return;
     }
@@ -578,7 +596,11 @@ export const App: React.FC = () => {
     onOpenGroupModal: () => hosts.setIsGroupModalOpen(true),
     onDeleteGroup: hosts.requestDeleteGroup,
     onOpenVault: () => setIsVaultOpen(true),
+    onOpenMcp: mcpStatus?.enabled ? openMcp : undefined,
     onOpenSettings: () => openSettings(),
+    onOpenMcpSettings: () => openSettings("mcp"),
+    onClearMcpActivity: () => void clearMcpActivity(),
+    hasMcpActivity: mcpActivityCount > 0,
     onOpenPalette: () => setIsPaletteOpen(true),
     onDismissSidebar: dismissSidebar,
     onRequestCloseWindow: requestCloseWindow,
@@ -633,6 +655,7 @@ export const App: React.FC = () => {
       onConnectProfile={sessions.connectHost}
       onCreateNewHost={() => hosts.openNewHost("Default")}
       onOpenExplorer={() => sessions.openExplorerTab()}
+      onOpenMcp={openMcp}
       onOpenPalette={() => setIsPaletteOpen(true)}
       onOpenSettings={openSettings}
       onToggleMaximize={toggleMaximize}
@@ -703,6 +726,25 @@ export const App: React.FC = () => {
                     findToken={findSignal?.tabId === tab.tabId ? findSignal.seq : 0}
                     onOpenVault={() => setIsVaultOpen(true)}
                     onModalChange={sessions.handleSftpModalChange}
+                  />
+                </Suspense>
+              </div>
+            );
+          }
+
+          if (tab.tabKind === "mcp") {
+            return (
+              <div
+                key={tab.tabId}
+                style={{ display: isTabActive ? "flex" : "none" }}
+                className="flex min-h-0 flex-1 flex-col overflow-hidden bg-ct-app"
+              >
+                <Suspense fallback={null}>
+                  <McpServicesConsole
+                    isActive={isTabActive}
+                    findToken={findSignal?.tabId === tab.tabId ? findSignal.seq : 0}
+                    onOpenSettings={() => openSettings("mcp")}
+                    onShowMenu={openMenu}
                   />
                 </Suspense>
               </div>
@@ -873,6 +915,7 @@ export const App: React.FC = () => {
           }
           onOpenSftpTab={sessions.openSftpTab}
           onOpenExplorer={() => sessions.openExplorerTab()}
+          onOpenMcp={mcpStatus?.enabled ? openMcp : undefined}
           onOpenSettings={() => openSettings()}
           authPrompt={sessions.authPrompt}
           authPromptSource={sessions.authPromptSource}
@@ -899,14 +942,6 @@ export const App: React.FC = () => {
         />
 
         <UpdateModal onRequestRestartAndInstall={requestRestartForUpdate} />
-
-        {isMcpDrawerOpen && (
-          <McpServicesConsole
-            onClose={() => setMcpDrawerOpen(false)}
-            onOpenSettings={() => openSettings("mcp")}
-            onShowMenu={openMenu}
-          />
-        )}
 
         <McpApprovalModal
           request={mcpPendingApprovals[0] ?? null}

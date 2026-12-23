@@ -79,7 +79,7 @@ function sanitizeShellProfile(raw: unknown): ShellProfile | undefined {
 }
 
 function toSavedEntry(tab: TerminalTabItem): SavedTabEntry | null {
-  if (tab.tabKind === "settings") return null;
+  if (tab.tabKind === "settings" || tab.tabKind === "mcp") return null;
 
   if (tab.tabKind === "editor") {
     if (tab.editorFile?.kind !== "local") return null;

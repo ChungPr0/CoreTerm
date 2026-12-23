@@ -83,6 +83,7 @@ export function useSshSessions(opts: UseSshSessionsOpts) {
     openSftpTab: controller.openSftpTab,
     openExplorerTab: controller.openExplorerTab,
     openSettingsTab: controller.openSettingsTab,
+    openMcpTab: controller.openMcpTab,
     closeTabById: controller.closeTabById,
     forceCloseTabById: controller.forceCloseTabById,
     closeTabForWindowExit: controller.closeTabForWindowExit,

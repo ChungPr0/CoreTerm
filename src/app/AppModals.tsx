@@ -80,6 +80,7 @@ interface AppModalsProps {
   onSelectShell: (profile: ShellProfile, asAdmin?: boolean) => void;
   onOpenSftpTab: (host: HostProfileSummaryDto) => void;
   onOpenExplorer?: () => void;
+  onOpenMcp?: () => void;
   onOpenSettings: () => void;
 
   authPrompt: SessionAuthPromptEventDto | SftpAuthPromptEventDto | null;
@@ -130,6 +131,7 @@ export const AppModals: React.FC<AppModalsProps> = ({
   onSelectShell,
   onOpenSftpTab,
   onOpenExplorer,
+  onOpenMcp,
   onOpenSettings,
   authPrompt,
   authPromptSource,
@@ -209,6 +211,7 @@ export const AppModals: React.FC<AppModalsProps> = ({
             onSelectShell={onSelectShell}
             onOpenSftp={onOpenSftpTab}
             onOpenExplorer={onOpenExplorer}
+            onOpenMcp={onOpenMcp}
             onOpenSettings={onOpenSettings}
           />
         )}

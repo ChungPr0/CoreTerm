@@ -98,7 +98,7 @@ export interface TerminalTabItem {
   reconnectIntervalSec?: number;
   isAdmin?: boolean;
   initialCwd?: string;
-  tabKind?: "terminal" | "sftp" | "explorer" | "editor" | "settings";
+  tabKind?: "terminal" | "sftp" | "explorer" | "editor" | "settings" | "mcp";
   settingsSection?: SettingsCategoryId;
   sftpOpen?: boolean;
   sftpSplitRatio?: number;
