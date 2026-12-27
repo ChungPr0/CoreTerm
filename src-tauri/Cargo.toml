@@ -1,6 +1,6 @@
 [package]
 name = "coreterm"
-version = "0.7.6"
+version = "0.7.7"
 description = "CoreTerm - Multi-Tab Terminal & SSH Client"
 authors = ["ChungPr0"]
 edition = "2021"
