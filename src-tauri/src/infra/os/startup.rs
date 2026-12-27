@@ -1,3 +1,4 @@
+use serde::{Deserialize, Serialize};
 #[cfg(windows)]
 use super::win_util::{resolve_registered_exe_path, to_wide_null};
 #[cfg(windows)]
@@ -14,6 +15,22 @@ use windows_sys::Win32::System::Registry::{
 const RUN_KEY_PATH: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 
 pub const BACKGROUND_LAUNCH_FLAG: &str = "--background";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StartupMode {
+    Off,
+    Window,
+    Background,
+}
+
+pub(crate) fn classify_startup_command(cmd: Option<&str>) -> StartupMode {
+    match cmd {
+        None => StartupMode::Off,
+        Some(c) if is_background_startup_command(c) => StartupMode::Background,
+        Some(_) => StartupMode::Window,
+    }
+}
 
 pub(crate) fn expected_startup_command(exe_str: &str) -> String {
     format!("\"{exe_str}\"")
@@ -87,13 +104,13 @@ fn get_registered_startup_command() -> Option<String> {
 }
 
 #[cfg(windows)]
-pub fn is_startup_registered() -> bool {
-    get_registered_startup_command().is_some_and(|cmd| !is_background_startup_command(&cmd))
+pub fn get_startup_mode() -> StartupMode {
+    classify_startup_command(get_registered_startup_command().as_deref())
 }
 
 #[cfg(not(windows))]
-pub fn is_startup_registered() -> bool {
-    false
+pub fn get_startup_mode() -> StartupMode {
+    StartupMode::Off
 }
 
 #[cfg(windows)]
@@ -151,18 +168,36 @@ fn register_startup_with_flag(background: bool) -> Result<(), String> {
 }
 
 #[cfg(windows)]
-pub fn register_startup() -> Result<(), String> {
-    register_startup_with_flag(false)
-}
-
-#[cfg(windows)]
-pub fn register_background_startup() -> Result<(), String> {
-    register_startup_with_flag(true)
+pub fn set_startup_mode(
+    mode: StartupMode,
+    mcp_background_active: bool,
+) -> Result<StartupMode, String> {
+    match mode {
+        StartupMode::Off => unregister_startup()?,
+        StartupMode::Window => register_startup_with_flag(false)?,
+        StartupMode::Background => {
+            if !mcp_background_active {
+                return Err(
+                    "MCP background tray mode must be enabled for silent Windows startup."
+                        .to_string(),
+                );
+            }
+            register_startup_with_flag(true)?;
+        }
+    }
+    Ok(get_startup_mode())
 }
 
 #[cfg(not(windows))]
-pub fn register_startup() -> Result<(), String> {
-    Err("Windows startup registration is only supported on Windows".to_string())
+pub fn set_startup_mode(
+    mode: StartupMode,
+    _mcp_background_active: bool,
+) -> Result<StartupMode, String> {
+    if mode == StartupMode::Off {
+        Ok(StartupMode::Off)
+    } else {
+        Err("Windows startup registration is only supported on Windows".to_string())
+    }
 }
 
 #[cfg(windows)]
@@ -202,44 +237,21 @@ pub fn unregister_startup() -> Result<(), String> {
 }
 
 #[cfg(windows)]
-pub fn sync_background_startup(app_data_dir: &std::path::Path) {
-    let prefs = crate::infra::os::startup_prefs::read_startup_prefs_from_dir(app_data_dir);
-    let want_background = prefs.mcp_enabled && prefs.mcp_background_enabled;
-    match get_registered_startup_command() {
-        // Full-window startup takes precedence over silent background startup.
-        Some(cmd) if !is_background_startup_command(&cmd) => {}
-        Some(_) if !want_background => {
-            let _ = unregister_startup();
-        }
-        None if want_background => {
-            let _ = register_background_startup();
-        }
-        Some(_) => {
-            #[cfg(not(debug_assertions))]
-            if let Ok(exe) = std::env::current_exe() {
-                let expected = expected_background_startup_command(&exe.to_string_lossy());
-                if !get_registered_startup_command()
-                    .is_some_and(|c| c.eq_ignore_ascii_case(&expected))
-                {
-                    let _ = register_background_startup();
-                }
-            }
-        }
-        None => {}
+pub fn clear_background_startup_if_inactive(mcp_background_active: bool) {
+    if !mcp_background_active && get_startup_mode() == StartupMode::Background {
+        let _ = unregister_startup();
     }
 }
 
 #[cfg(not(windows))]
-pub fn sync_background_startup(_app_data_dir: &std::path::Path) {}
+pub fn clear_background_startup_if_inactive(_mcp_background_active: bool) {}
 
 #[cfg(windows)]
 pub fn sync_startup_if_enabled(app_data_dir: &std::path::Path) {
+    let prefs = crate::infra::os::startup_prefs::read_startup_prefs_from_dir(app_data_dir);
+    clear_background_startup_if_inactive(prefs.mcp_enabled && prefs.mcp_background_enabled);
+
     let Some(registered_cmd) = get_registered_startup_command() else {
-        #[cfg(not(debug_assertions))]
-        if !crate::infra::os::detect_install_kind().can_install_in_app() {
-            return;
-        }
-        sync_background_startup(app_data_dir);
         return;
     };
 
@@ -271,8 +283,6 @@ pub fn sync_startup_if_enabled(app_data_dir: &std::path::Path) {
             }
         }
     }
-
-    sync_background_startup(app_data_dir);
 }
 
 #[cfg(not(windows))]
@@ -300,6 +310,10 @@ mod tests {
         assert!(!is_background_startup_command(
             r#""C:\tools --background\coreterm.exe""#
         ));
+        assert_eq!(classify_startup_command(None), StartupMode::Off);
+        assert_eq!(classify_startup_command(Some(&expected)), StartupMode::Window);
+        assert_eq!(classify_startup_command(Some(&bg)), StartupMode::Background);
+        assert!(set_startup_mode(StartupMode::Background, false).is_err());
 
         assert!(is_unc_or_network_path(Path::new(
             r"\\fileserver\share\coreterm.exe"

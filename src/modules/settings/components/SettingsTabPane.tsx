@@ -175,7 +175,7 @@ export const SettingsTabPane: React.FC<SettingsTabPaneProps> = ({
     if (resetPrompt.scope === "all") {
       resetAllSettings();
       resetLocalePreference();
-      windowApi.startupSetEnabled(false).catch(() => {});
+      windowApi.startupSetMode("off").catch(() => {});
       setResetSeq((n) => n + 1);
     } else {
       resetCategorySettings(resetPrompt.category);
@@ -183,7 +183,7 @@ export const SettingsTabPane: React.FC<SettingsTabPaneProps> = ({
         resetLocalePreference();
         setResetSeq((n) => n + 1);
       } else if (resetPrompt.category === "startup") {
-        windowApi.startupSetEnabled(false).catch(() => {});
+        windowApi.startupSetMode("off").catch(() => {});
         setResetSeq((n) => n + 1);
       }
     }

@@ -39,7 +39,7 @@ pub fn run() {
         JobObjectSupervisor::new().expect("Failed to initialize Windows Job Object Supervisor");
 
     let force_new_window = std::env::args().skip(1).any(|arg| arg == "--new-window");
-    let start_in_background = !force_new_window
+    let requested_background = !force_new_window
         && std::env::args()
             .skip(1)
             .any(|arg| arg == crate::infra::os::startup::BACKGROUND_LAUNCH_FLAG);
@@ -74,9 +74,6 @@ pub fn run() {
 
             let tab_secrets = TabSecretStore::new();
             let pty_manager = PtySessionManager::new(job_supervisor.clone(), tab_secrets.clone());
-            if !start_in_background && launch_dir.is_none() && launch_files.is_empty() {
-                pty_manager.prewarm_local_shell(DEFAULT_TERM_COLS, DEFAULT_TERM_ROWS);
-            }
             let shell_scan_manager = pty_manager.clone();
             tauri::async_runtime::spawn(async move {
                 let _ = shell_scan_manager.detect_available_shells(false).await;
@@ -91,6 +88,10 @@ pub fn run() {
                 pty_manager.tunnel_registry().clone(),
                 Some(app.handle().clone()),
             );
+            let start_in_background = requested_background && mcp.is_background_active();
+            if !start_in_background && launch_dir.is_none() && launch_files.is_empty() {
+                pty_manager.prewarm_local_shell(DEFAULT_TERM_COLS, DEFAULT_TERM_ROWS);
+            }
             if !force_new_window {
                 mcp.start_if_enabled();
                 crate::infra::os::tray::sync_tray_icon(app.handle(), mcp.is_background_active());

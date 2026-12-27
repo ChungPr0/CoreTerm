@@ -54,21 +54,17 @@ pub async fn context_menu_set_enabled(app: tauri::AppHandle, enabled: bool) -> A
 }
 
 #[tauri::command]
-pub async fn startup_get_status() -> AppResult<bool> {
-    Ok(os::startup::is_startup_registered())
+pub async fn startup_get_mode() -> AppResult<os::startup::StartupMode> {
+    Ok(os::startup::get_startup_mode())
 }
 
 #[tauri::command(rename_all = "snake_case")]
-pub async fn startup_set_enabled(app: tauri::AppHandle, enabled: bool) -> AppResult<bool> {
-    if enabled {
-        os::startup::register_startup().map_err(AppError::Internal)?;
-    } else {
-        os::startup::unregister_startup().map_err(AppError::Internal)?;
-        if let Ok(app_data_dir) = app.path().app_data_dir() {
-            os::startup::sync_background_startup(&app_data_dir);
-        }
-    }
-    Ok(os::startup::is_startup_registered())
+pub async fn startup_set_mode(
+    state: State<'_, AppState>,
+    mode: os::startup::StartupMode,
+) -> AppResult<os::startup::StartupMode> {
+    os::startup::set_startup_mode(mode, state.mcp.is_background_active())
+        .map_err(AppError::Internal)
 }
 
 #[tauri::command(rename_all = "snake_case")]

@@ -55,6 +55,9 @@ export function getMatchingSettingsCategories(
       t("settings.cat_startup_desc"),
       t("settings.launch_on_startup"),
       t("settings.launch_on_startup_desc"),
+      t("settings.launch_on_startup_off"),
+      t("settings.launch_on_startup_window"),
+      t("settings.launch_on_startup_background"),
       t("settings.startup_behavior"),
       t("settings.startup_default_profile"),
       t("settings.startup_restore_session"),
@@ -65,7 +68,7 @@ export function getMatchingSettingsCategories(
       t("settings.cols"),
       t("settings.rows"),
       t("settings.center_on_launch"),
-      "startup window size ime fullscreen maximized"
+      "startup window size ime fullscreen maximized tray mcp"
     )
   ) {
     matched.add("startup");

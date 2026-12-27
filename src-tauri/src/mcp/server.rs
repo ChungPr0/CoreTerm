@@ -332,11 +332,12 @@ impl McpService {
     }
 
     fn sync_background_integration(&self) {
+        let bg_active = self.is_background_active();
         if let Some(ref app) = self.app {
-            crate::infra::os::tray::sync_tray_icon(app, self.is_background_active());
+            crate::infra::os::tray::sync_tray_icon(app, bg_active);
         }
         #[cfg(not(test))]
-        crate::infra::os::startup::sync_background_startup(&self.app_data_dir);
+        crate::infra::os::startup::clear_background_startup_if_inactive(bg_active);
     }
 
     pub fn set_enabled(&self, enabled: bool) -> Result<McpStatusDto, String> {

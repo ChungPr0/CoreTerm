@@ -11,7 +11,11 @@ import {
 import { useI18n } from "@/shared/i18n";
 import { Select, Switch, useAlert } from "@/shared/ui";
 import { formatLocalizedError } from "@/shared/utils/formatError";
-import { windowApi } from "@/modules/workspace/api/windowApi";
+import { useMcpStore } from "@/modules/mcp";
+import {
+  windowApi,
+  type WindowsStartupMode,
+} from "@/modules/workspace/api/windowApi";
 import type {
   AppSettingsValues,
   DefaultImeMode,
@@ -45,32 +49,43 @@ export const StartupSettingsSection: React.FC<StartupSettingsSectionProps> = ({
 }) => {
   const { t } = useI18n();
   const alert = useAlert();
-  const [startupEnabled, setStartupEnabled] = useState(false);
+  const mcpStatus = useMcpStore((s) => s.status);
+  const refreshMcpStatus = useMcpStore((s) => s.refreshStatus);
+  const mcpBackgroundActive = Boolean(
+    mcpStatus?.enabled && mcpStatus?.background_enabled
+  );
+  const [startupMode, setStartupMode] = useState<WindowsStartupMode>("off");
   const [startupBusy, setStartupBusy] = useState(false);
+
+  useEffect(() => {
+    if (!mcpStatus) {
+      void refreshMcpStatus();
+    }
+  }, [mcpStatus, refreshMcpStatus]);
 
   useEffect(() => {
     let active = true;
     windowApi
-      .startupGetStatus()
-      .then((status) => {
-        if (active) setStartupEnabled(status);
+      .startupGetMode()
+      .then((mode) => {
+        if (active) setStartupMode(mode);
       })
       .catch(() => {});
     return () => {
       active = false;
     };
-  }, [resetSeq]);
+  }, [resetSeq, mcpBackgroundActive]);
 
-  const handleToggleStartup = async (next: boolean) => {
-    if (startupBusy) return;
-    const prev = startupEnabled;
-    setStartupEnabled(next);
+  const handleChangeStartupMode = async (next: WindowsStartupMode) => {
+    if (startupBusy || next === startupMode) return;
+    const prev = startupMode;
+    setStartupMode(next);
     setStartupBusy(true);
     try {
-      const actual = await windowApi.startupSetEnabled(next);
-      setStartupEnabled(actual);
+      const actual = await windowApi.startupSetMode(next);
+      setStartupMode(actual);
     } catch (err) {
-      setStartupEnabled(prev);
+      setStartupMode(prev);
       alert.error(formatLocalizedError(err, t));
     } finally {
       setStartupBusy(false);
@@ -82,7 +97,10 @@ export const StartupSettingsSection: React.FC<StartupSettingsSectionProps> = ({
     t("settings.cat_startup"),
     t("settings.launch_on_startup"),
     t("settings.launch_on_startup_desc"),
-    "startup windows autorun"
+    t("settings.launch_on_startup_off"),
+    t("settings.launch_on_startup_window"),
+    t("settings.launch_on_startup_background"),
+    "startup windows autorun tray mcp"
   );
   const showStartupBehavior = matchesSettingsQuery(
     query,
@@ -165,12 +183,23 @@ export const StartupSettingsSection: React.FC<StartupSettingsSectionProps> = ({
           title={t("settings.launch_on_startup")}
           description={t("settings.launch_on_startup_desc")}
         >
-          <Switch
-            checked={startupEnabled}
+          <Select
+            value={startupMode}
             disabled={startupBusy}
-            onChange={(next) => void handleToggleStartup(next)}
+            onChange={(e) =>
+              void handleChangeStartupMode(e.target.value as WindowsStartupMode)
+            }
             aria-label={t("settings.launch_on_startup")}
-          />
+            containerClassName="w-60"
+          >
+            <option value="off">{t("settings.launch_on_startup_off")}</option>
+            <option value="window">
+              {t("settings.launch_on_startup_window")}
+            </option>
+            <option value="background" disabled={!mcpBackgroundActive}>
+              {t("settings.launch_on_startup_background")}
+            </option>
+          </Select>
         </SettingsRow>
 
         <SettingsRow
@@ -183,7 +212,7 @@ export const StartupSettingsSection: React.FC<StartupSettingsSectionProps> = ({
             onChange={(e) =>
               onPatch({ startupBehavior: e.target.value as StartupBehavior })
             }
-            containerClassName="w-56"
+            containerClassName="w-60"
           >
             <option value="default_profile">
               {t("settings.startup_default_profile")}
@@ -204,7 +233,7 @@ export const StartupSettingsSection: React.FC<StartupSettingsSectionProps> = ({
             onChange={(e) =>
               onPatch({ newInstanceBehavior: e.target.value as NewInstanceBehavior })
             }
-            containerClassName="w-56"
+            containerClassName="w-60"
           >
             <option value="attach">{t("settings.new_instance_attach")}</option>
             <option value="new_window">{t("settings.new_instance_window")}</option>
@@ -221,7 +250,7 @@ export const StartupSettingsSection: React.FC<StartupSettingsSectionProps> = ({
             onChange={(e) =>
               onPatch({ defaultImeMode: e.target.value as DefaultImeMode })
             }
-            containerClassName="w-56"
+            containerClassName="w-60"
           >
             <option value="default">{t("settings.ime_default")}</option>
             <option value="alphanumeric">{t("settings.ime_alphanumeric")}</option>

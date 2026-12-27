@@ -104,6 +104,10 @@ export const SESSION_AND_SYSTEM_ERROR_MATCHERS: ErrorMatcher[] = [
     key: "errors.startup_windows_only",
   },
   {
+    pattern: /^MCP background tray mode must be enabled for silent Windows startup\.?$/i,
+    key: "errors.startup_mcp_background_required",
+  },
+  {
     pattern: /^In-app update (?:download|installation) is only supported for installed builds\.?$/i,
     key: "errors.updater_installed_only",
   },

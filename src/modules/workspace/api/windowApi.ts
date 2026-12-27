@@ -10,6 +10,8 @@ export type WindowSysAction =
   | "maximize"
   | "close";
 
+export type WindowsStartupMode = "off" | "window" | "background";
+
 export const windowApi = {
   appGetStatus(): Promise<AppStatusDto> {
     return invoke<AppStatusDto>("app_get_status", {});
@@ -31,12 +33,12 @@ export const windowApi = {
     return invoke<boolean>("context_menu_set_enabled", { enabled });
   },
 
-  startupGetStatus(): Promise<boolean> {
-    return invoke<boolean>("startup_get_status", {});
+  startupGetMode(): Promise<WindowsStartupMode> {
+    return invoke<WindowsStartupMode>("startup_get_mode", {});
   },
 
-  startupSetEnabled(enabled: boolean): Promise<boolean> {
-    return invoke<boolean>("startup_set_enabled", { enabled });
+  startupSetMode(mode: WindowsStartupMode): Promise<WindowsStartupMode> {
+    return invoke<WindowsStartupMode>("startup_set_mode", { mode });
   },
 
   startupSyncPrefs(newInstanceBehavior: NewInstanceBehavior): Promise<void> {
