@@ -91,14 +91,14 @@ jobs:
             }
             "rolling=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           } else {
-            $pkg = Get-Content package.json -Raw | ConvertFrom-Json
+            $cargoVer = ([regex]::Match((Get-Content src-tauri/Cargo.toml -Raw), '(?m)^version\s*=\s*"([^"]+)"')).Groups[1].Value
             $shortSha = $env:GITHUB_SHA.Substring(0, 7)
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git tag -fa nightly -m "Rolling build from main ($shortSha)"
             git push -f origin nightly
             "tag=nightly" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-            "name=CoreTerm Nightly (main - v$($pkg.version) / $shortSha)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+            "name=CoreTerm Nightly (main - v$cargoVer / $shortSha)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
             "prerelease=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
             "make_latest=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
             "rolling=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
