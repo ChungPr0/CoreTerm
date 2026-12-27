@@ -243,6 +243,8 @@ mod platform {
 
                     let mut stream = &pipe;
                     serve_single_stream(&mut stream, &thread_token, &mut handler);
+                    // Wait for the client to drain the reply before DisconnectNamedPipe discards unread bytes.
+                    pipe.flush_buffers();
                     pipe.disconnect();
                 }
             })
