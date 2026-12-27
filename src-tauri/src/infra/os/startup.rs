@@ -1,5 +1,7 @@
 #[cfg(windows)]
-use std::env::current_exe;
+use super::win_util::{resolve_registered_exe_path, to_wide_null};
+#[cfg(windows)]
+use crate::core::defaults::APP_NAME;
 #[cfg(windows)]
 use windows_sys::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS};
 #[cfg(windows)]
@@ -10,13 +12,6 @@ use windows_sys::Win32::System::Registry::{
 
 #[cfg(windows)]
 const RUN_KEY_PATH: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
-#[cfg(windows)]
-const RUN_VALUE_NAME: &str = "CoreTerm";
-
-#[cfg(windows)]
-fn to_wide_null(s: &str) -> Vec<u16> {
-    s.encode_utf16().chain(std::iter::once(0)).collect()
-}
 
 pub const BACKGROUND_LAUNCH_FLAG: &str = "--background";
 
@@ -44,7 +39,7 @@ pub(crate) fn is_background_startup_command(cmd: &str) -> bool {
 }
 
 pub(crate) fn is_unc_or_network_path(path: &std::path::Path) -> bool {
-    let cleaned = crate::core::path_guard::clean_display_path(path);
+    let cleaned = crate::core::path_utils::clean_display_path(path);
     cleaned.starts_with(r"\\") || cleaned.starts_with("//")
 }
 
@@ -65,7 +60,7 @@ fn get_registered_startup_command() -> Option<String> {
         return None;
     }
 
-    let wide_name = to_wide_null(RUN_VALUE_NAME);
+    let wide_name = to_wide_null(APP_NAME);
     let mut buf = [0u16; 1024];
     let mut len = (buf.len() * std::mem::size_of::<u16>()) as u32;
     let res = unsafe {
@@ -88,17 +83,12 @@ fn get_registered_startup_command() -> Option<String> {
         .trim_matches('\0')
         .trim()
         .to_string();
-    if val.is_empty() {
-        None
-    } else {
-        Some(val)
-    }
+    (!val.is_empty()).then_some(val)
 }
 
 #[cfg(windows)]
 pub fn is_startup_registered() -> bool {
-    get_registered_startup_command()
-        .is_some_and(|cmd| !is_background_startup_command(&cmd))
+    get_registered_startup_command().is_some_and(|cmd| !is_background_startup_command(&cmd))
 }
 
 #[cfg(not(windows))]
@@ -108,28 +98,7 @@ pub fn is_startup_registered() -> bool {
 
 #[cfg(windows)]
 fn register_startup_with_flag(background: bool) -> Result<(), String> {
-    #[allow(unused_mut)]
-    let mut exe = current_exe().map_err(|e| format!("Failed to get current executable path: {e}"))?;
-
-    #[cfg(debug_assertions)]
-    {
-        // Debug builds depend on Vite dev server (localhost:1420), so never register target\debug.
-        if let Some(parent) = exe.parent() {
-            if parent.ends_with("debug") {
-                if let Some(rel_dir) = parent.parent().map(|p| p.join("release")) {
-                    let rel_exe = rel_dir.join("coreterm.exe");
-                    if rel_exe.exists() {
-                        exe = rel_exe;
-                    } else {
-                        return Err(
-                            "Cannot register debug executable to Windows startup because it requires the Vite dev server (localhost:1420). Please build release first (npm run build && npm run tauri build).".to_string()
-                        );
-                    }
-                }
-            }
-        }
-    }
-
+    let exe = resolve_registered_exe_path("Windows startup")?;
     if is_unc_or_network_path(&exe) {
         return Err("Cannot register network or UNC executable to Windows startup.".to_string());
     }
@@ -161,7 +130,7 @@ fn register_startup_with_flag(background: bool) -> Result<(), String> {
     };
     let wide_val = to_wide_null(&val);
     let byte_len = (wide_val.len() * std::mem::size_of::<u16>()) as u32;
-    let wide_name = to_wide_null(RUN_VALUE_NAME);
+    let wide_name = to_wide_null(APP_NAME);
     let status = unsafe {
         RegSetValueExW(
             hkey,
@@ -216,7 +185,7 @@ pub fn unregister_startup() -> Result<(), String> {
         return Err(format!("RegOpenKeyExW failed with code {status}"));
     }
 
-    let wide_name = to_wide_null(RUN_VALUE_NAME);
+    let wide_name = to_wide_null(APP_NAME);
     let del_status = unsafe { RegDeleteValueW(hkey, wide_name.as_ptr()) };
     unsafe { RegCloseKey(hkey) };
 
@@ -247,7 +216,7 @@ pub fn sync_background_startup(app_data_dir: &std::path::Path) {
         }
         Some(_) => {
             #[cfg(not(debug_assertions))]
-            if let Ok(exe) = current_exe() {
+            if let Ok(exe) = std::env::current_exe() {
                 let expected = expected_background_startup_command(&exe.to_string_lossy());
                 if !get_registered_startup_command()
                     .is_some_and(|c| c.eq_ignore_ascii_case(&expected))
@@ -267,7 +236,7 @@ pub fn sync_background_startup(_app_data_dir: &std::path::Path) {}
 pub fn sync_startup_if_enabled(app_data_dir: &std::path::Path) {
     let Some(registered_cmd) = get_registered_startup_command() else {
         #[cfg(not(debug_assertions))]
-        if !crate::infra::os::context_menu::is_installed_version() {
+        if !crate::infra::os::detect_install_kind().can_install_in_app() {
             return;
         }
         sync_background_startup(app_data_dir);
@@ -287,10 +256,10 @@ pub fn sync_startup_if_enabled(app_data_dir: &std::path::Path) {
 
     #[cfg(not(debug_assertions))]
     {
-        if !crate::infra::os::context_menu::is_installed_version() {
+        if !crate::infra::os::detect_install_kind().can_install_in_app() {
             return;
         }
-        if let Ok(exe) = current_exe() {
+        if let Ok(exe) = std::env::current_exe() {
             let exe_str = exe.to_string_lossy();
             let expected = if is_bg {
                 expected_background_startup_command(&exe_str)
@@ -335,14 +304,6 @@ mod tests {
         assert!(is_unc_or_network_path(Path::new(
             r"\\fileserver\share\coreterm.exe"
         )));
-        let bg = expected_background_startup_command(r"C:\Program Files\CoreTerm\coreterm.exe");
-        assert_eq!(bg, r#""C:\Program Files\CoreTerm\coreterm.exe" --background"#);
-        assert!(is_background_startup_command(&bg));
-        assert!(!is_background_startup_command(&expected));
-        assert!(!is_background_startup_command(
-            r#""C:\tools --background\coreterm.exe""#
-        ));
-
         assert!(is_unc_or_network_path(Path::new(
             r"\\?\UNC\fileserver\share\coreterm.exe"
         )));

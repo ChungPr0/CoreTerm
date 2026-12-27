@@ -1,5 +1,3 @@
-//! Shared core terminal dimension, protocol, and runtime defaults.
-
 pub const APP_NAME: &str = "CoreTerm";
 pub const KEYRING_SERVICE_NAME: &str = "coreterm";
 pub const LOCAL_HOST_ID: &str = "local";
@@ -7,6 +5,7 @@ pub const DEFAULT_HOST_GROUP: &str = "Default";
 pub const DEFAULT_BIND_ADDRESS: &str = "127.0.0.1";
 pub const DEFAULT_SSH_PORT: u16 = 22;
 pub const PRIVILEGED_PORT_THRESHOLD: u16 = 1024;
+pub const DEFAULT_MCP_HTTP_PORT: u16 = 38450;
 
 pub const DEFAULT_STRICT_HOST_KEY: &str = "ACCEPT_NEW";
 pub const DEFAULT_KEEPALIVE_INTERVAL_SECS: u16 = 60;

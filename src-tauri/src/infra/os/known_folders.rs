@@ -1,22 +1,19 @@
 use std::path::PathBuf;
 
 #[cfg(windows)]
-use std::ffi::OsString;
-#[cfg(windows)]
-use std::os::windows::ffi::OsStringExt;
-
-#[cfg(windows)]
 use windows_sys::core::GUID;
 #[cfg(windows)]
 use windows_sys::Win32::System::Com::CoTaskMemFree;
 #[cfg(windows)]
 use windows_sys::Win32::UI::Shell::{
-    FOLDERID_ProgramFiles, FOLDERID_ProgramFilesX86, FOLDERID_System, FOLDERID_Windows,
-    SHGetKnownFolderPath,
+    FOLDERID_Profile, FOLDERID_ProgramFiles, FOLDERID_ProgramFilesX86, FOLDERID_System,
+    FOLDERID_Windows, SHGetKnownFolderPath,
 };
 
 #[cfg(windows)]
-use crate::core::path_guard::clean_display_path;
+use super::win_util::pwstr_to_os_string;
+#[cfg(windows)]
+use crate::core::path_utils::clean_display_path;
 
 #[cfg(windows)]
 pub fn known_folder_path(folder_id: &GUID) -> Option<PathBuf> {
@@ -26,19 +23,28 @@ pub fn known_folder_path(folder_id: &GUID) -> Option<PathBuf> {
         if hr < 0 || raw_ptr.is_null() {
             return None;
         }
-        let mut len = 0usize;
-        while *raw_ptr.add(len) != 0 {
-            len += 1;
-        }
-        let slice = std::slice::from_raw_parts(raw_ptr, len);
-        let os_str = OsString::from_wide(slice);
+        let os_str = pwstr_to_os_string(raw_ptr);
         CoTaskMemFree(raw_ptr as *const core::ffi::c_void);
-        let path = PathBuf::from(os_str);
-        if path.as_os_str().is_empty() {
-            None
-        } else {
-            Some(path)
+        (!os_str.is_empty()).then(|| PathBuf::from(os_str))
+    }
+}
+
+pub fn user_home_dir() -> Option<PathBuf> {
+    for var in ["USERPROFILE", "HOME"] {
+        if let Ok(val) = std::env::var(var) {
+            let trimmed = val.trim();
+            if !trimmed.is_empty() {
+                return Some(PathBuf::from(trimmed));
+            }
         }
+    }
+    #[cfg(windows)]
+    {
+        known_folder_path(&FOLDERID_Profile)
+    }
+    #[cfg(not(windows))]
+    {
+        None
     }
 }
 
@@ -67,6 +73,18 @@ pub fn system32_binary(binary_name: &str) -> PathBuf {
         }
     }
     PathBuf::from(binary_name)
+}
+
+#[cfg(windows)]
+pub fn openssh_binary(binary_name: &str) -> Option<PathBuf> {
+    system32_dir()
+        .map(|d| d.join("OpenSSH").join(binary_name))
+        .filter(|p| p.is_file())
+}
+
+#[cfg(not(windows))]
+pub fn openssh_binary(_binary_name: &str) -> Option<PathBuf> {
+    None
 }
 
 #[cfg(windows)]
@@ -104,6 +122,45 @@ pub fn known_program_files_dirs() -> Vec<PathBuf> {
 }
 
 #[cfg(windows)]
+pub fn trusted_system_shell_candidates(stem: &str) -> Vec<PathBuf> {
+    let mut candidates = Vec::new();
+    match stem {
+        "cmd" => {
+            if let Some(sys32) = system32_dir() {
+                candidates.push(sys32.join("cmd.exe"));
+            }
+        }
+        "powershell" => {
+            if let Some(sys32) = system32_dir() {
+                candidates.push(sys32.join(r"WindowsPowerShell\v1.0\powershell.exe"));
+            }
+        }
+        "wsl" => {
+            if let Some(sys32) = system32_dir() {
+                candidates.push(sys32.join("wsl.exe"));
+            }
+            for pf in known_program_files_dirs() {
+                candidates.push(pf.join(r"WSL\wsl.exe"));
+            }
+        }
+        "pwsh" => {
+            for pf in known_program_files_dirs() {
+                candidates.push(pf.join(r"PowerShell\7\pwsh.exe"));
+                candidates.push(pf.join(r"PowerShell\7-preview\pwsh.exe"));
+            }
+        }
+        "bash" => {
+            for pf in known_program_files_dirs() {
+                candidates.push(pf.join(r"Git\bin\bash.exe"));
+                candidates.push(pf.join(r"Git\usr\bin\bash.exe"));
+            }
+        }
+        _ => {}
+    }
+    candidates
+}
+
+#[cfg(windows)]
 pub fn known_windows_dir() -> Option<PathBuf> {
     known_folder_path(&FOLDERID_Windows)
 }
@@ -137,8 +194,6 @@ mod tests {
         assert!(netstat.is_absolute());
         assert!(netstat.is_file());
 
-        let tasklist = system32_binary("tasklist.exe");
-        assert!(tasklist.is_absolute());
-        assert!(tasklist.is_file());
+        assert!(user_home_dir().is_some());
     }
 }

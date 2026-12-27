@@ -3,18 +3,35 @@ use zeroize::Zeroizing;
 
 use crate::core::error::{CoreError, CoreResult};
 use crate::infra::db::host_repo::HostRowWrite;
-use crate::infra::db::{group_repo, host_repo, port_forward_repo, SqliteDb};
+use crate::infra::db::{group_repo, host_repo, port_forward_repo, ssh_options_repo, SqliteDb};
 use crate::infra::security::SecretVault;
 use crate::ipc::dto::{
     CreateHostRequestDto, DeleteResultDto, HostFullConfigDto, HostProfileSummaryDto,
-    PortForwardRuleDto, PortForwardToggleResultDto, UpdateHostRequestDto,
-    UpsertPortForwardRequestDto,
+    PortForwardRuleDto, PortForwardToggleResultDto, SavePortForwardDto, UpdateHostRequestDto,
+    UpdateSshOptionsFieldsDto, UpsertPortForwardRequestDto,
 };
 
 use super::policy::{
     plan_password_binding, resolve_host_key_binding, validate_host_fields, validate_port_forwards,
     PendingVaultOp,
 };
+
+struct HostSaveInput {
+    existing_id: Option<String>,
+    alias: String,
+    host: String,
+    port: u16,
+    username: String,
+    group_name: String,
+    tags: Vec<String>,
+    auth_method: String,
+    ssh_key_id: Option<String>,
+    private_key_path: Option<String>,
+    password_mode: Option<String>,
+    password: Option<String>,
+    options: Option<UpdateSshOptionsFieldsDto>,
+    port_forwards: Option<Vec<SavePortForwardDto>>,
+}
 
 #[derive(Clone)]
 pub struct HostService {
@@ -43,53 +60,121 @@ impl HostService {
     }
 
     pub fn create(&self, req: CreateHostRequestDto) -> CoreResult<HostFullConfigDto> {
-        validate_host_fields(&req.alias, &req.host, req.port, &req.username, &req.auth_method)?;
-        if let Some(ref rules) = req.port_forwards {
+        self.save_host(HostSaveInput {
+            existing_id: None,
+            alias: req.alias,
+            host: req.host,
+            port: req.port,
+            username: req.username,
+            group_name: req.group_name,
+            tags: req.tags,
+            auth_method: req.auth_method,
+            ssh_key_id: req.ssh_key_id,
+            private_key_path: req.private_key_path,
+            password_mode: req.password_mode,
+            password: req.password,
+            options: req.options,
+            port_forwards: req.port_forwards,
+        })
+    }
+
+    pub fn update(&self, req: UpdateHostRequestDto) -> CoreResult<HostFullConfigDto> {
+        self.save_host(HostSaveInput {
+            existing_id: Some(req.id),
+            alias: req.alias,
+            host: req.host,
+            port: req.port,
+            username: req.username,
+            group_name: req.group_name,
+            tags: req.tags,
+            auth_method: req.auth_method,
+            ssh_key_id: req.ssh_key_id,
+            private_key_path: req.private_key_path,
+            password_mode: req.password_mode,
+            password: req.password,
+            options: req.options,
+            port_forwards: req.port_forwards,
+        })
+    }
+
+    fn save_host(&self, input: HostSaveInput) -> CoreResult<HostFullConfigDto> {
+        validate_host_fields(
+            &input.alias,
+            &input.host,
+            input.port,
+            &input.username,
+            &input.auth_method,
+        )?;
+        if let Some(ref rules) = input.port_forwards {
             validate_port_forwards(rules)?;
         }
 
         let mut conn = self.db.lock_conn()?;
+        let (host_id, is_update, old_secret_ref) = match input.existing_id {
+            Some(id) => {
+                let existing = host_repo::find_secret_ref(&conn, &id)?
+                    .ok_or_else(|| CoreError::NotFound(format!("Host profile not found: {id}")))?;
+                (id, true, existing)
+            }
+            None => (Uuid::new_v4().to_string(), false, None),
+        };
+
         let (resolved_key_id, resolved_key_path) = resolve_host_key_binding(
             &conn,
-            &req.auth_method,
-            req.ssh_key_id.as_deref(),
-            req.private_key_path.as_deref(),
+            &input.auth_method,
+            input.ssh_key_id.as_deref(),
+            input.private_key_path.as_deref(),
         )?;
 
-        let host_id = Uuid::new_v4().to_string();
         let (password_mode, secret_ref_id, pending_vault) = plan_password_binding(
             &host_id,
-            &req.auth_method,
-            req.password_mode.as_deref(),
-            req.password.as_deref(),
-            None,
+            &input.auth_method,
+            input.password_mode.as_deref(),
+            input.password.as_deref(),
+            old_secret_ref,
         )?;
 
-        let tags_json = serde_json::to_string(&req.tags).unwrap_or_else(|_| "[]".to_string());
+        let disallow_auto_reconnect = input.auth_method == "PASSWORD" && password_mode != "SAVED";
+        let tags_json = serde_json::to_string(&input.tags).unwrap_or_else(|_| "[]".to_string());
+
         let db_res: CoreResult<()> = (|| {
             let tx = conn.transaction()?;
-            let group_name = group_repo::resolve_canonical(&tx, &req.group_name)?;
+            let group_name = group_repo::resolve_canonical(&tx, &input.group_name)?;
             let row = HostRowWrite {
                 id: &host_id,
-                alias: req.alias.trim(),
-                host: req.host.trim(),
-                port: req.port,
-                username: req.username.trim(),
+                alias: input.alias.trim(),
+                host: input.host.trim(),
+                port: input.port,
+                username: input.username.trim(),
                 group_name: &group_name,
                 tags_json: &tags_json,
-                auth_method: &req.auth_method,
+                auth_method: &input.auth_method,
                 ssh_key_id: resolved_key_id.as_deref(),
                 private_key_path: resolved_key_path.as_deref(),
                 password_mode: &password_mode,
                 secret_ref_id: secret_ref_id.as_deref(),
             };
-            host_repo::insert_profile(&tx, &row)?;
-            let mut opts = req.options.unwrap_or_default();
-            if req.auth_method == "PASSWORD" && password_mode != "SAVED" {
-                opts.auto_reconnect = Some(false);
+
+            if is_update {
+                host_repo::update_profile(&tx, &row)?;
+                if let Some(mut opts) = input.options {
+                    if disallow_auto_reconnect {
+                        opts.auto_reconnect = Some(false);
+                    }
+                    ssh_options_repo::update(&tx, &host_id, opts)?;
+                } else if disallow_auto_reconnect {
+                    ssh_options_repo::set_auto_reconnect(&tx, &host_id, false)?;
+                }
+            } else {
+                host_repo::insert_profile(&tx, &row)?;
+                let mut opts = input.options.unwrap_or_default();
+                if disallow_auto_reconnect {
+                    opts.auto_reconnect = Some(false);
+                }
+                ssh_options_repo::insert(&tx, &host_id, opts)?;
             }
-            host_repo::insert_options(&tx, &host_id, &opts)?;
-            if let Some(ref rules) = req.port_forwards {
+
+            if let Some(ref rules) = input.port_forwards {
                 port_forward_repo::replace_for_host(&tx, &host_id, rules)?;
             }
             tx.commit()?;
@@ -98,67 +183,6 @@ impl HostService {
         self.apply_vault_after_db(db_res, pending_vault)?;
 
         host_repo::get_detail(&conn, &host_id)
-    }
-
-    pub fn update(&self, req: UpdateHostRequestDto) -> CoreResult<HostFullConfigDto> {
-        validate_host_fields(&req.alias, &req.host, req.port, &req.username, &req.auth_method)?;
-        if let Some(ref rules) = req.port_forwards {
-            validate_port_forwards(rules)?;
-        }
-
-        let mut conn = self.db.lock_conn()?;
-        let old_secret_ref = host_repo::find_secret_ref(&conn, &req.id)?
-            .ok_or_else(|| CoreError::NotFound(format!("Host profile not found: {}", req.id)))?;
-
-        let (resolved_key_id, resolved_key_path) = resolve_host_key_binding(
-            &conn,
-            &req.auth_method,
-            req.ssh_key_id.as_deref(),
-            req.private_key_path.as_deref(),
-        )?;
-
-        let (password_mode, new_secret_ref, pending_vault) = plan_password_binding(
-            &req.id,
-            &req.auth_method,
-            req.password_mode.as_deref(),
-            req.password.as_deref(),
-            old_secret_ref,
-        )?;
-
-        let tags_json = serde_json::to_string(&req.tags).unwrap_or_else(|_| "[]".to_string());
-        let db_res: CoreResult<()> = (|| {
-            let tx = conn.transaction()?;
-            let group_name = group_repo::resolve_canonical(&tx, &req.group_name)?;
-            let row = HostRowWrite {
-                id: &req.id,
-                alias: req.alias.trim(),
-                host: req.host.trim(),
-                port: req.port,
-                username: req.username.trim(),
-                group_name: &group_name,
-                tags_json: &tags_json,
-                auth_method: &req.auth_method,
-                ssh_key_id: resolved_key_id.as_deref(),
-                private_key_path: resolved_key_path.as_deref(),
-                password_mode: &password_mode,
-                secret_ref_id: new_secret_ref.as_deref(),
-            };
-            host_repo::update_profile(&tx, &row)?;
-            if let Some(mut opts) = req.options {
-                if req.auth_method == "PASSWORD" && password_mode != "SAVED" {
-                    opts.auto_reconnect = Some(false);
-                }
-                host_repo::update_options(&tx, &req.id, opts)?;
-            }
-            if let Some(ref rules) = req.port_forwards {
-                port_forward_repo::replace_for_host(&tx, &req.id, rules)?;
-            }
-            tx.commit()?;
-            Ok(())
-        })();
-        self.apply_vault_after_db(db_res, pending_vault)?;
-
-        host_repo::get_detail(&conn, &req.id)
     }
 
     pub fn duplicate(
@@ -221,13 +245,14 @@ impl HostService {
         if source.auth_method == "PASSWORD" && pw_mode != "SAVED" {
             cloned_opts.auto_reconnect = false;
         }
-        host_repo::insert_cloned_options(&tx, &new_id, &cloned_opts)?;
-        for pf in &source.port_forwards {
-            port_forward_repo::upsert(
-                &tx,
-                UpsertPortForwardRequestDto {
+        ssh_options_repo::save(&tx, &new_id, &cloned_opts)?;
+
+        if !source.port_forwards.is_empty() {
+            let cloned_forwards: Vec<SavePortForwardDto> = source
+                .port_forwards
+                .iter()
+                .map(|pf| SavePortForwardDto {
                     id: None,
-                    host_id: new_id.clone(),
                     label: pf.label.clone(),
                     forward_type: pf.forward_type.clone(),
                     bind_address: pf.bind_address.clone(),
@@ -235,8 +260,9 @@ impl HostService {
                     target_host: pf.target_host.clone(),
                     target_port: pf.target_port,
                     is_enabled: pf.is_enabled,
-                },
-            )?;
+                })
+                .collect();
+            port_forward_repo::replace_for_host(&tx, &new_id, &cloned_forwards)?;
         }
         tx.commit()?;
 
@@ -299,6 +325,13 @@ impl HostService {
         port_forward_repo::list_by_host(&conn, host_id)
     }
 
+    pub fn list_all_port_forwards_with_host(
+        &self,
+    ) -> CoreResult<Vec<(String, String, PortForwardRuleDto)>> {
+        let conn = self.db.lock_conn()?;
+        port_forward_repo::list_all_with_host(&conn)
+    }
+
     pub fn upsert_port_forward(
         &self,
         req: UpsertPortForwardRequestDto,
@@ -329,13 +362,18 @@ impl HostService {
         Ok(None)
     }
 
-    pub fn save_secret(&self, host_id: &str, secret: &str, auto_reconnect: Option<bool>) -> CoreResult<()> {
+    pub fn save_secret(
+        &self,
+        host_id: &str,
+        secret: &str,
+        auto_reconnect: Option<bool>,
+    ) -> CoreResult<()> {
         let ref_id = SecretVault::host_password_ref(host_id);
         self.vault.store_secret(&ref_id, secret)?;
         let conn = self.db.lock_conn()?;
         host_repo::set_saved_secret(&conn, host_id, &ref_id)?;
         if let Some(ar) = auto_reconnect {
-            host_repo::set_auto_reconnect(&conn, host_id, ar)?;
+            ssh_options_repo::set_auto_reconnect(&conn, host_id, ar)?;
         }
         Ok(())
     }
@@ -354,96 +392,5 @@ impl HostService {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::ipc::dto::SavePortForwardDto;
-
-    fn test_service() -> HostService {
-        HostService::new(
-            SqliteDb::init_in_memory().expect("in-memory db"),
-            SecretVault::new_in_memory(),
-        )
-    }
-
-    #[test]
-    fn failed_update_preserves_saved_vault_password() {
-        let svc = test_service();
-        let created = svc
-            .create(CreateHostRequestDto {
-                alias: "prod".into(),
-                host: "10.0.0.1".into(),
-                port: 22,
-                username: "root".into(),
-                group_name: "Default".into(),
-                tags: vec![],
-                auth_method: "PASSWORD".into(),
-                ssh_key_id: None,
-                private_key_path: None,
-                password_mode: Some("SAVED".into()),
-                password: Some("super-secret".into()),
-                options: None,
-                port_forwards: None,
-            })
-            .expect("create host");
-
-        let ref_id = SecretVault::host_password_ref(&created.id);
-        assert_eq!(
-            svc.vault.get_secret(&ref_id).unwrap().as_deref().map(String::as_str),
-            Some("super-secret")
-        );
-
-        // Simulate a failed update (invalid forward rule fails before DB commit).
-        let err = svc.update(UpdateHostRequestDto {
-            id: created.id.clone(),
-            alias: "prod".into(),
-            host: "10.0.0.1".into(),
-            port: 22,
-            username: "root".into(),
-            group_name: "Default".into(),
-            tags: vec![],
-            auth_method: "PASSWORD".into(),
-            ssh_key_id: None,
-            private_key_path: None,
-            password_mode: Some("PROMPT_EVERY_TIME".into()),
-            password: None,
-            options: None,
-            port_forwards: Some(vec![SavePortForwardDto {
-                id: None,
-                label: "bad".into(),
-                forward_type: "LOCAL".into(),
-                bind_address: "127.0.0.1".into(),
-                bind_port: 0,
-                target_host: Some("localhost".into()),
-                target_port: Some(80),
-                is_enabled: true,
-            }]),
-        });
-        assert!(err.is_err());
-
-        // Vault secret must still be intact!
-        assert_eq!(
-            svc.vault.get_secret(&ref_id).unwrap().as_deref().map(String::as_str),
-            Some("super-secret")
-        );
-
-        // Now perform valid update switching to PROMPT_EVERY_TIME -> deletes secret after commit.
-        svc.update(UpdateHostRequestDto {
-            id: created.id,
-            alias: "prod".into(),
-            host: "10.0.0.1".into(),
-            port: 22,
-            username: "root".into(),
-            group_name: "Default".into(),
-            tags: vec![],
-            auth_method: "PASSWORD".into(),
-            ssh_key_id: None,
-            private_key_path: None,
-            password_mode: Some("PROMPT_EVERY_TIME".into()),
-            password: None,
-            options: None,
-            port_forwards: None,
-        })
-        .expect("valid update");
-        assert!(svc.vault.get_secret(&ref_id).unwrap().is_none());
-    }
-}
+#[path = "service_tests.rs"]
+mod tests;

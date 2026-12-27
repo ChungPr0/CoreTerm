@@ -1,5 +1,3 @@
-//! Centralized Tauri IPC event channel names.
-
 pub const EVENT_SESSION_STATUS: &str = "session:status";
 pub const EVENT_SESSION_AUTH_PROMPT: &str = "session:auth_prompt";
 pub const EVENT_SESSION_HOST_KEY_PROMPT: &str = "session:host_key_prompt";

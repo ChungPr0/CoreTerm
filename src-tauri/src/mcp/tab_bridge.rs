@@ -25,7 +25,6 @@ pub struct McpTabQueryEventDto {
     pub grep: Option<String>,
 }
 
-/// On-demand bridge to query open CoreTerm tabs and rendered `@xterm/xterm` buffers from the GUI.
 #[derive(Clone, Default)]
 pub struct McpTabBridge {
     pending: Arc<DashMap<String, oneshot::Sender<Value>>>,
@@ -50,10 +49,7 @@ impl McpTabBridge {
     }
 
     pub fn cancel_all(&self) {
-        let keys: Vec<String> = self.pending.iter().map(|e| e.key().clone()).collect();
-        for k in keys {
-            self.pending.remove(&k);
-        }
+        self.pending.clear();
     }
 
     pub async fn list_tabs(&self) -> Result<Value, String> {

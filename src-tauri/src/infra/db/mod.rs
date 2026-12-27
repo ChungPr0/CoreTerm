@@ -3,8 +3,7 @@ pub mod host_repo;
 pub mod key_repo;
 pub mod port_forward_repo;
 pub mod schema;
-#[cfg(test)]
-mod tests;
+pub mod ssh_options_repo;
 
 use std::fs;
 use std::path::Path;

@@ -8,8 +8,9 @@ use tokio::sync::{oneshot, Mutex as AsyncMutex};
 
 use super::job::{TransferDirection, TransferJobRecord};
 use crate::core::error::{CoreError, CoreResult};
-use crate::core::path_guard::{join_remote_path, next_numbered_name, parent_remote_path, remote_leaf_name};
-use crate::infra::local_fs::clean_display_path;
+use crate::core::path_utils::{clean_display_path, next_numbered_name};
+use crate::core::remote_path::{join_remote_path, parent_remote_path, remote_file_name};
+use crate::core::system_time_to_ms;
 use crate::ipc::dto::{SftpTransferConflictEventDto, SftpTransferSudoEventDto};
 pub use crate::ipc::events::{EVENT_SFTP_TRANSFER_CONFLICT, EVENT_SFTP_TRANSFER_SUDO};
 use crate::sftp::session::RemoteSftpClient;
@@ -148,8 +149,7 @@ pub async fn resolve_destination_conflict(
         TransferDirection::Upload => fs::metadata(&job.source_path)
             .ok()
             .and_then(|m| m.modified().ok())
-            .and_then(|st| st.duration_since(std::time::UNIX_EPOCH).ok())
-            .map(|d| d.as_millis() as u64),
+            .and_then(system_time_to_ms),
         TransferDirection::Download => ctx
             .client
             .try_stat(&job.source_path, job.uses_sudo())
@@ -260,7 +260,7 @@ pub async fn find_non_colliding_dest(
         let candidate = match direction {
             TransferDirection::Upload => {
                 let parent = parent_remote_path(original);
-                let next_name = next_numbered_name(remote_leaf_name(original), idx);
+                let next_name = next_numbered_name(remote_file_name(original), idx);
                 join_remote_path(&parent, &next_name)?
             }
             TransferDirection::Download => {
@@ -318,7 +318,6 @@ mod tests {
         state.remember_for_batch(ConflictPolicy::Overwrite);
         assert_eq!(state.current_policy(), ConflictPolicy::Overwrite);
 
-        // Remembering another choice overrides the previous one
         state.remember_for_batch(ConflictPolicy::Rename);
         assert_eq!(state.current_policy(), ConflictPolicy::Rename);
     }

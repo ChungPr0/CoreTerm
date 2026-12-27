@@ -7,6 +7,7 @@ use tauri::AppHandle;
 use tracing::info;
 use zeroize::Zeroizing;
 
+use crate::core::defaults::LOCAL_HOST_ID;
 use crate::core::error::{CoreError, CoreResult};
 use crate::hosts::HostService;
 use crate::infra::os::{is_process_elevated, JobObjectSupervisor};
@@ -18,22 +19,33 @@ use crate::ipc::dto::{
 use crate::keys::KeyService;
 use crate::ssh::ActiveTunnelRegistry;
 
-use super::direct::DirectLaunchSpec;
 use super::events::emit_status;
-use super::shells::{
-    default_shell_profile, detect_available_shells as scan_available_shells,
-};
-use super::ssh::prepare_ssh_launch;
-use super::types::{InFlightConnectGuard, PrewarmedLocalSession, PtySession, StagedSecret};
+use super::prewarm::PrewarmedLocalSession;
+use super::session::{InFlightConnectGuard, PtySession};
+use super::shells::{default_shell_profile, detect_available_shells as scan_available_shells};
+use super::ssh::{prepare_ssh_launch, SshLaunchPlan, StagedSecret};
+
+pub(super) struct DirectLaunchSpec {
+    pub req: SessionConnectRequestDto,
+    pub is_local: bool,
+    pub is_admin: bool,
+    pub local_profile: Option<ShellProfile>,
+    pub ssh_plan: Option<SshLaunchPlan>,
+}
+
+#[derive(Clone)]
+struct TabSessionMeta {
+    host_id: String,
+    is_admin: bool,
+    shell_profile: Option<ShellProfile>,
+    cwd: Option<String>,
+}
 
 #[derive(Clone)]
 pub struct PtySessionManager {
     pub(super) sessions: Arc<DashMap<String, Arc<PtySession>>>,
     in_flight_connects: Arc<DashMap<String, Arc<AtomicBool>>>,
-    tab_host_map: Arc<DashMap<String, String>>,
-    tab_admin_map: Arc<DashMap<String, bool>>,
-    tab_shell_map: Arc<DashMap<String, ShellProfile>>,
-    tab_cwd_map: Arc<DashMap<String, String>>,
+    tab_meta: Arc<DashMap<String, TabSessionMeta>>,
     pub(super) tab_secrets: TabSecretStore,
     pub(super) tunnel_registry: ActiveTunnelRegistry,
     pub(super) job_supervisor: JobObjectSupervisor,
@@ -47,10 +59,7 @@ impl PtySessionManager {
         Self {
             sessions: Arc::new(DashMap::new()),
             in_flight_connects: Arc::new(DashMap::new()),
-            tab_host_map: Arc::new(DashMap::new()),
-            tab_admin_map: Arc::new(DashMap::new()),
-            tab_shell_map: Arc::new(DashMap::new()),
-            tab_cwd_map: Arc::new(DashMap::new()),
+            tab_meta: Arc::new(DashMap::new()),
             tab_secrets,
             tunnel_registry: ActiveTunnelRegistry::new(),
             job_supervisor,
@@ -62,7 +71,7 @@ impl PtySessionManager {
 
     pub fn has_tab(&self, tab_id: &str) -> bool {
         let trimmed = tab_id.trim();
-        self.tab_host_map.contains_key(trimmed) || self.sessions.contains_key(trimmed)
+        self.tab_meta.contains_key(trimmed) || self.sessions.contains_key(trimmed)
     }
 
     pub async fn detect_available_shells(&self, refresh: bool) -> Vec<ShellProfile> {
@@ -75,10 +84,6 @@ impl PtySessionManager {
         let detected = scan_available_shells().await;
         *guard = Some(detected.clone());
         detected
-    }
-
-    fn fallback_shell(&self) -> CoreResult<ShellProfile> {
-        Ok(default_shell_profile())
     }
 
     pub fn tunnel_registry(&self) -> &ActiveTunnelRegistry {
@@ -94,12 +99,9 @@ impl PtySessionManager {
         Ok(self.tunnel_registry.probe_host_rules(host_id, &rules))
     }
 
-    pub fn check_port_available(
-        &self,
-        bind_address: &str,
-        bind_port: u16,
-    ) -> PortProbeResultDto {
-        self.tunnel_registry.check_single_port(bind_address, bind_port)
+    pub fn check_port_available(&self, bind_address: &str, bind_port: u16) -> PortProbeResultDto {
+        self.tunnel_registry
+            .check_single_port(bind_address, bind_port)
     }
 
     pub fn connect(
@@ -150,58 +152,34 @@ impl PtySessionManager {
         req: SessionConnectRequestDto,
         on_output: Channel<Vec<u8>>,
     ) -> CoreResult<SessionConnectAckDto> {
-
         if self.sessions.contains_key(&req.tab_id) {
             let _ = self.disconnect_session_only(app, &req.tab_id);
         }
 
-        if let Some(prev_host) = self
-            .tab_host_map
-            .insert(req.tab_id.clone(), req.host_id.clone())
-        {
-            if prev_host != req.host_id {
+        if let Some(prev) = self.tab_meta.get(&req.tab_id) {
+            if prev.host_id != req.host_id {
                 self.tab_secrets.clear_tab(&req.tab_id);
             }
         }
 
-        let is_local = req.host_id == "local";
+        let is_local = req.host_id == LOCAL_HOST_ID;
         let app_elevated = is_process_elevated();
         let is_admin = is_local && (app_elevated || req.as_admin.unwrap_or(false));
-        self.tab_admin_map.insert(req.tab_id.clone(), is_admin);
-        if is_local {
-            if let Some(dir) = req
-                .initial_cwd
+        let remembered_cwd = if is_local {
+            req.initial_cwd
                 .as_deref()
                 .map(str::trim)
                 .filter(|d| !d.is_empty())
-            {
-                self.tab_cwd_map
-                    .insert(req.tab_id.clone(), dir.to_string());
-            } else {
-                self.tab_cwd_map.remove(&req.tab_id);
-            }
+                .map(str::to_string)
         } else {
-            self.tab_cwd_map.remove(&req.tab_id);
-        }
+            None
+        };
 
         let mut local_profile = if is_local {
-            let profile = match req.shell_profile.clone() {
-                Some(p) => p,
-                None => match self.fallback_shell() {
-                    Ok(p) => p,
-                    Err(err) => {
-                        emit_status(
-                            app,
-                            &req.tab_id,
-                            &req.host_id,
-                            "ERROR",
-                            vec![],
-                            Some(err.to_string()),
-                        );
-                        return Err(err);
-                    }
-                },
-            };
+            let profile = req
+                .shell_profile
+                .clone()
+                .unwrap_or_else(default_shell_profile);
             if profile.executable.trim().is_empty() || profile.name.trim().is_empty() {
                 let err = CoreError::Validation(
                     "Shell profile name and executable cannot be empty".to_string(),
@@ -216,11 +194,8 @@ impl PtySessionManager {
                 );
                 return Err(err);
             }
-            self.tab_shell_map
-                .insert(req.tab_id.clone(), profile.clone());
             Some(profile)
         } else {
-            self.tab_shell_map.remove(&req.tab_id);
             None
         };
 
@@ -228,48 +203,43 @@ impl PtySessionManager {
             let mut profile = local_profile.unwrap_or_else(default_shell_profile);
             #[cfg(windows)]
             {
-                let resolved_exe =
-                    match crate::infra::os::elevated_pty::resolve_elevated_shell_executable(
-                        &profile.executable,
-                    ) {
-                        Ok(path) => path,
-                        Err(msg) => {
-                            let err = CoreError::Validation(msg);
-                            emit_status(
-                                app,
-                                &req.tab_id,
-                                &req.host_id,
-                                "ERROR",
-                                vec![],
-                                Some(err.to_string()),
-                            );
-                            return Err(err);
-                        }
-                    };
-                if let Err(msg) = crate::infra::os::elevated_pty::validate_elevated_shell(
-                    &resolved_exe,
+                let resolved_exe = match crate::infra::os::elevated_pty::resolve_and_validate_elevated_shell(
+                    &profile.executable,
                     &profile.args,
                 ) {
-                    let err = CoreError::Validation(msg);
-                    emit_status(
-                        app,
-                        &req.tab_id,
-                        &req.host_id,
-                        "ERROR",
-                        vec![],
-                        Some(err.to_string()),
-                    );
-                    return Err(err);
-                }
+                    Ok(path) => path,
+                    Err(msg) => {
+                        let err = CoreError::Validation(msg);
+                        emit_status(
+                            app,
+                            &req.tab_id,
+                            &req.host_id,
+                            "ERROR",
+                            vec![],
+                            Some(err.to_string()),
+                        );
+                        return Err(err);
+                    }
+                };
                 profile.executable = resolved_exe;
             }
-            self.tab_shell_map
-                .insert(req.tab_id.clone(), profile.clone());
-            if !app_elevated {
-                self.discard_prewarmed_local();
-                return self.connect_elevated_local(app, req, &profile, on_output);
-            }
             local_profile = Some(profile);
+        }
+
+        self.tab_meta.insert(
+            req.tab_id.clone(),
+            TabSessionMeta {
+                host_id: req.host_id.clone(),
+                is_admin,
+                shell_profile: local_profile.clone(),
+                cwd: remembered_cwd,
+            },
+        );
+
+        if is_admin && !app_elevated {
+            self.discard_prewarmed_local();
+            let profile = local_profile.expect("admin local profile initialized");
+            return self.connect_elevated_local(app, req, &profile, on_output);
         }
 
         if let Some(ref profile) = local_profile {
@@ -356,9 +326,8 @@ impl PtySessionManager {
         };
 
         if is_reusable {
-            let secret_kind = TabSecretKind::from_prompt_type(&prompt_type);
             session.stage_secret(StagedSecret {
-                kind: secret_kind,
+                kind: TabSecretKind::from_prompt_type(&prompt_type),
                 secret: zeroized_secret,
                 save_to_vault,
                 auto_reconnect,
@@ -394,13 +363,11 @@ impl PtySessionManager {
             }
             "REMOVE_OLD_AND_ACCEPT" => {
                 let host_id = self
-                    .tab_host_map
+                    .tab_meta
                     .get(tab_id)
-                    .map(|v| v.value().clone())
+                    .map(|v| v.host_id.clone())
                     .or_else(|| self.sessions.get(tab_id).map(|s| s.host_id.clone()))
-                    .ok_or_else(|| {
-                        CoreError::NotFound(format!("No host found for tab {tab_id}"))
-                    })?;
+                    .ok_or_else(|| CoreError::NotFound(format!("No host found for tab {tab_id}")))?;
 
                 let config = hosts.get_detail(&host_id)?;
                 crate::ssh::known_hosts::remove_host_from_known_hosts(&config.host, config.port);
@@ -416,11 +383,9 @@ impl PtySessionManager {
         if cols == 0 || rows == 0 {
             return Ok(());
         }
-
-        let Some(session_entry) = self.sessions.get(tab_id) else {
+        let Some(session) = self.sessions.get(tab_id).map(|e| e.clone()) else {
             return Ok(());
         };
-        let session = session_entry.clone();
         session.resize(cols, rows)
     }
 
@@ -428,11 +393,9 @@ impl PtySessionManager {
         if cols == 0 || rows == 0 {
             return Ok(());
         }
-
-        let Some(session_entry) = self.sessions.get(tab_id) else {
+        let Some(session) = self.sessions.get(tab_id).map(|e| e.clone()) else {
             return Ok(());
         };
-        let session = session_entry.clone();
         session.clear_buffer(cols, rows)
     }
 
@@ -445,9 +408,11 @@ impl PtySessionManager {
         on_output: Channel<Vec<u8>>,
     ) -> CoreResult<SessionConnectAckDto> {
         let tab_id = req.tab_id;
+        let meta = self.tab_meta.get(&tab_id).map(|m| m.value().clone());
+
         let host_id = req
             .host_id
-            .or_else(|| self.tab_host_map.get(&tab_id).map(|v| v.value().clone()))
+            .or_else(|| meta.as_ref().map(|m| m.host_id.clone()))
             .or_else(|| self.sessions.get(&tab_id).map(|s| s.host_id.clone()))
             .ok_or_else(|| {
                 CoreError::NotFound(format!(
@@ -457,14 +422,14 @@ impl PtySessionManager {
 
         let remembered_admin = req
             .as_admin
-            .or_else(|| self.tab_admin_map.get(&tab_id).map(|v| *v.value()))
+            .or_else(|| meta.as_ref().map(|m| m.is_admin))
             .or_else(|| self.sessions.get(&tab_id).map(|s| s.is_admin));
 
         let remembered_shell = req
             .shell_profile
-            .or_else(|| self.tab_shell_map.get(&tab_id).map(|v| v.value().clone()));
+            .or_else(|| meta.as_ref().and_then(|m| m.shell_profile.clone()));
 
-        let remembered_cwd = self.tab_cwd_map.get(&tab_id).map(|v| v.value().clone());
+        let remembered_cwd = meta.and_then(|m| m.cwd);
 
         let _ = self.terminate_active_session(&tab_id);
         std::thread::sleep(std::time::Duration::from_millis(50));
@@ -495,10 +460,7 @@ impl PtySessionManager {
     }
 
     fn cleanup_tab_metadata(&self, tab_id: &str) {
-        self.tab_host_map.remove(tab_id);
-        self.tab_admin_map.remove(tab_id);
-        self.tab_shell_map.remove(tab_id);
-        self.tab_cwd_map.remove(tab_id);
+        self.tab_meta.remove(tab_id);
         self.tab_secrets.clear_tab(tab_id);
     }
 
@@ -542,6 +504,7 @@ impl PtySessionManager {
             let _ = self.terminate_active_session(&tab_id);
             self.cleanup_tab_metadata(&tab_id);
         }
+        self.tab_meta.clear();
         self.tab_secrets.clear_all();
         info!("All ConPTY sessions shut down.");
     }
@@ -552,18 +515,21 @@ mod tests {
     use super::*;
 
     #[test]
-    fn cleanup_tab_metadata_clears_all_tracking_maps() {
+    fn cleanup_tab_metadata_clears_tracking_and_secrets() {
         let tab_secrets = TabSecretStore::new();
         let mgr = PtySessionManager::new(
             JobObjectSupervisor::new().expect("job supervisor"),
             tab_secrets.clone(),
         );
-        mgr.tab_host_map.insert("tab-1".into(), "host-1".into());
-        mgr.tab_admin_map.insert("tab-1".into(), true);
-        mgr.tab_shell_map
-            .insert("tab-1".into(), default_shell_profile());
-        mgr.tab_cwd_map
-            .insert("tab-1".into(), r"D:\Workspace".into());
+        mgr.tab_meta.insert(
+            "tab-1".into(),
+            TabSessionMeta {
+                host_id: "host-1".into(),
+                is_admin: true,
+                shell_profile: Some(default_shell_profile()),
+                cwd: Some(r"D:\Workspace".into()),
+            },
+        );
         tab_secrets.set(
             "tab-1",
             "host-1",
@@ -575,10 +541,7 @@ mod tests {
         mgr.cleanup_tab_metadata("tab-1");
 
         assert!(!mgr.has_tab("tab-1"));
-        assert!(mgr.tab_host_map.is_empty());
-        assert!(mgr.tab_admin_map.is_empty());
-        assert!(mgr.tab_shell_map.is_empty());
-        assert!(mgr.tab_cwd_map.is_empty());
+        assert!(mgr.tab_meta.is_empty());
         assert!(tab_secrets
             .get("tab-1", "host-1", TabSecretKind::Password)
             .is_none());

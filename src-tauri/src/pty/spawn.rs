@@ -12,7 +12,8 @@ use crate::core::error::{CoreError, CoreResult};
 use crate::infra::os::JobObjectSupervisor;
 use crate::ipc::dto::ShellProfile;
 
-use super::types::{AskpassSessionBridge, ExitStatusSlot, PtyBackend, PtySession};
+use super::session::{ExitStatusSlot, PtySession, SessionTransport};
+use super::ssh::AskpassSessionBridge;
 
 pub(super) struct PtySpawnConfig<'a> {
     pub profile: &'a ShellProfile,
@@ -53,7 +54,6 @@ pub(super) fn build_pty_command(
     cmd
 }
 
-/// Spawns any `ShellProfile` (local shell or SSH) into a unified ConPTY session.
 pub(super) fn spawn_pty(
     cfg: PtySpawnConfig<'_>,
     job_supervisor: &JobObjectSupervisor,
@@ -107,7 +107,7 @@ pub(super) fn spawn_pty(
         host_id: cfg.host_id.to_string(),
         ssh_key_id: cfg.ssh_key_id,
         is_admin: cfg.is_admin,
-        backend: PtyBackend::Direct {
+        transport: SessionTransport::Direct {
             master: Mutex::new(Some(pair.master)),
             writer: Mutex::new(Some(writer)),
             killer: Mutex::new(killer),

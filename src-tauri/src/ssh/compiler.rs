@@ -3,9 +3,7 @@ use std::ffi::OsString;
 
 use crate::core::defaults::SSH_CONNECT_TIMEOUT_SECS;
 use crate::core::error::{CoreError, CoreResult};
-use crate::infra::db::port_forward_repo::{
-    normalize_targets, validate_and_normalize_bind_address,
-};
+use crate::core::net_rules::{normalize_forward_targets, validate_and_normalize_bind_address};
 use crate::ipc::dto::HostFullConfigDto;
 
 use super::arg_builder::{
@@ -19,8 +17,6 @@ impl SshCommandCompiler {
         Self::compile_args_with_skipped_rules(config, &HashSet::new())
     }
 
-    /// Compiles `HostFullConfigDto` into a safe `Vec<OsString>` argument list for `ssh.exe`,
-    /// omitting any Local/Dynamic port forward rules present in `skipped_rule_ids`.
     pub fn compile_args_with_skipped_rules(
         config: &HostFullConfigDto,
         skipped_rule_ids: &HashSet<String>,
@@ -103,28 +99,18 @@ impl SshCommandCompiler {
             }
             let bind_addr = validate_and_normalize_bind_address(&pf.bind_address)?;
             match pf.forward_type.as_str() {
-                "LOCAL" => {
-                    if let (Some(_), Some(_)) = (&pf.target_host, pf.target_port) {
-                        let (Some(th), Some(tp)) =
-                            normalize_targets("LOCAL", pf.target_host.clone(), pf.target_port)?
+                "LOCAL" | "REMOTE" => {
+                    if pf.target_host.is_some() && pf.target_port.is_some() {
+                        let (Some(th), Some(tp)) = normalize_forward_targets(
+                            &pf.forward_type,
+                            pf.target_host.clone(),
+                            pf.target_port,
+                        )?
                         else {
                             continue;
                         };
-                        args.push(OsString::from("-L"));
-                        args.push(OsString::from(format!(
-                            "{}:{}:{}:{}",
-                            bind_addr, pf.bind_port, th, tp
-                        )));
-                    }
-                }
-                "REMOTE" => {
-                    if let (Some(_), Some(_)) = (&pf.target_host, pf.target_port) {
-                        let (Some(th), Some(tp)) =
-                            normalize_targets("REMOTE", pf.target_host.clone(), pf.target_port)?
-                        else {
-                            continue;
-                        };
-                        args.push(OsString::from("-R"));
+                        let flag = if pf.forward_type == "LOCAL" { "-L" } else { "-R" };
+                        args.push(OsString::from(flag));
                         args.push(OsString::from(format!(
                             "{}:{}:{}:{}",
                             bind_addr, pf.bind_port, th, tp
@@ -163,8 +149,7 @@ impl SshCommandCompiler {
 
     pub fn format_cli_preview(args: &[OsString]) -> String {
         let mut parts = Vec::with_capacity(args.len() + 1);
-        let ssh_bin = if cfg!(windows) { "ssh.exe" } else { "ssh" };
-        parts.push(ssh_bin.to_string());
+        parts.push(if cfg!(windows) { "ssh.exe" } else { "ssh" }.to_string());
         for raw in args {
             let s = raw.to_string_lossy();
             if s.contains([' ', ';', '$']) {

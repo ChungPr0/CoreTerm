@@ -7,7 +7,9 @@ use std::os::windows::process::CommandExt;
 
 use russh::keys::{self, known_hosts, HashAlg, PublicKey};
 
+use crate::core::defaults::{DEFAULT_SSH_PORT, DEFAULT_STRICT_HOST_KEY};
 use crate::core::error::{CoreError, CoreResult};
+use crate::infra::os::{openssh_binary, user_home_dir};
 #[cfg(windows)]
 use crate::infra::os::CREATE_NO_WINDOW;
 
@@ -39,15 +41,7 @@ pub fn format_fingerprint_sha256(pubkey: &PublicKey) -> String {
 }
 
 fn default_known_hosts_path() -> Option<PathBuf> {
-    if let Ok(profile) = std::env::var("USERPROFILE") {
-        let p = Path::new(profile.trim()).join(".ssh").join("known_hosts");
-        return Some(p);
-    }
-    if let Ok(home) = std::env::var("HOME") {
-        let p = Path::new(home.trim()).join(".ssh").join("known_hosts");
-        return Some(p);
-    }
-    None
+    user_home_dir().map(|home| home.join(".ssh").join("known_hosts"))
 }
 
 fn host_token_matches(pattern: &str, host: &str, port: u16) -> bool {
@@ -59,19 +53,18 @@ fn host_token_matches(pattern: &str, host: &str, port: u16) -> bool {
         if clean.is_empty() {
             continue;
         }
-        if port == 22 && (clean == target_default || clean == target_bracketed) {
+        if port == DEFAULT_SSH_PORT && (clean == target_default || clean == target_bracketed) {
             return true;
         }
-        if port != 22 && clean == target_bracketed {
+        if port != DEFAULT_SSH_PORT && clean == target_bracketed {
             return true;
         }
     }
     false
 }
 
-/// Checks whether `known_hosts` at `path` already records any key (of any algorithm) or `@revoked`
-/// entry for `(host, port)`. Prevents algorithm-downgrade MITM when `russh::check_known_hosts_path`
-/// returns `Ok(false)` for a different key algorithm.
+/// Checks whether `known_hosts` already records any key (of any algorithm) or `@revoked` entry for `(host, port)`.
+/// Prevents algorithm-downgrade MITM when `russh::check_known_hosts_path` returns `Ok(false)` for a different key algorithm.
 pub fn has_recorded_host_entry_in_path(host: &str, port: u16, path: &Path) -> (bool, bool) {
     let Ok(raw) = fs::read_to_string(path) else {
         return (false, false);
@@ -170,7 +163,7 @@ pub fn verify_server_host_key_in_path(
             fingerprint,
         },
         Ok(false) => {
-            if strict_mode.eq_ignore_ascii_case("ACCEPT_NEW") {
+            if strict_mode.eq_ignore_ascii_case(DEFAULT_STRICT_HOST_KEY) {
                 let learn_res = match known_hosts_path {
                     Some(p) => known_hosts::learn_known_hosts_path(trimmed, port, pubkey, p),
                     None => known_hosts::learn_known_hosts(trimmed, port, pubkey),
@@ -209,7 +202,6 @@ pub fn verify_server_host_key_in_path(
     }
 }
 
-/// Verifies `pubkey` against `%USERPROFILE%\.ssh\known_hosts` respecting `strict_mode` (`NO`, `ACCEPT_NEW`, `YES`).
 pub fn verify_server_host_key(
     host: &str,
     port: u16,
@@ -226,24 +218,15 @@ pub fn record_known_host(host: &str, port: u16, pubkey: &PublicKey) -> CoreResul
 }
 
 fn resolve_ssh_keygen_bin() -> PathBuf {
-    #[cfg(windows)]
-    if let Some(windir) = std::env::var_os("WINDIR") {
-        let sys_bin = Path::new(&windir)
-            .join("System32")
-            .join("OpenSSH")
-            .join("ssh-keygen.exe");
-        if sys_bin.exists() {
-            return sys_bin;
-        }
-    }
-    PathBuf::from(if cfg!(windows) {
-        "ssh-keygen.exe"
-    } else {
-        "ssh-keygen"
+    openssh_binary("ssh-keygen.exe").unwrap_or_else(|| {
+        PathBuf::from(if cfg!(windows) {
+            "ssh-keygen.exe"
+        } else {
+            "ssh-keygen"
+        })
     })
 }
 
-/// Removes stale host key entries from `~/.ssh/known_hosts` via `ssh-keygen.exe -R`.
 pub fn remove_host_from_known_hosts(host: &str, port: u16) {
     let trimmed = host.trim();
     if trimmed.is_empty() || trimmed.starts_with('-') {
@@ -251,20 +234,17 @@ pub fn remove_host_from_known_hosts(host: &str, port: u16) {
     }
 
     let ssh_keygen_bin = resolve_ssh_keygen_bin();
-
-    let mut cmd1 = Command::new(&ssh_keygen_bin);
-    cmd1.args(["-R", trimmed]);
-    #[cfg(windows)]
-    cmd1.creation_flags(CREATE_NO_WINDOW);
-    let _ = cmd1.output();
-
-    if port != 22 {
-        let bracketed = format!("[{trimmed}]:{port}");
-        let mut cmd2 = Command::new(&ssh_keygen_bin);
-        cmd2.args(["-R", &bracketed]);
+    let run_remove = |target: &str| {
+        let mut cmd = Command::new(&ssh_keygen_bin);
+        cmd.args(["-R", target]);
         #[cfg(windows)]
-        cmd2.creation_flags(CREATE_NO_WINDOW);
-        let _ = cmd2.output();
+        cmd.creation_flags(CREATE_NO_WINDOW);
+        let _ = cmd.output();
+    };
+
+    run_remove(trimmed);
+    if port != DEFAULT_SSH_PORT {
+        run_remove(&format!("[{trimmed}]:{port}"));
     }
 }
 
@@ -274,49 +254,48 @@ mod tests {
     use tempfile::tempdir;
 
     #[test]
-    fn test_known_hosts_path_verification_states_and_algo_switch_mitm_block() {
+    fn verifies_known_hosts_states_and_blocks_algorithm_switch_mitm() {
         let dir = tempdir().expect("tempdir");
         let path = dir.path().join("known_hosts");
         let key_str = "AAAAC3NzaC1lZDI1NTE5AAAAIJdD7y3aLq454yWBdwLWbieU1ebz9/cu7/QEXn9OIeZJ";
         let ed_pubkey = keys::parse_public_key_base64(key_str).expect("parse ed25519 pubkey");
 
-        // Empty file -> not known -> ACCEPT_NEW learns and trusts it
         fs::write(&path, "").expect("write empty known_hosts");
-        let first = verify_server_host_key_in_path(
-            "example.com",
-            2222,
-            "ACCEPT_NEW",
-            &ed_pubkey,
-            Some(&path),
+        assert_eq!(
+            verify_server_host_key_in_path(
+                "example.com",
+                2222,
+                "ACCEPT_NEW",
+                &ed_pubkey,
+                Some(&path)
+            ),
+            HostKeyCheckOutcome::Trusted
         );
-        assert_eq!(first, HostKeyCheckOutcome::Trusted);
-
-        // Same key -> Trusted
-        let second = verify_server_host_key_in_path(
-            "example.com",
-            2222,
-            "ACCEPT_NEW",
-            &ed_pubkey,
-            Some(&path),
+        assert_eq!(
+            verify_server_host_key_in_path(
+                "example.com",
+                2222,
+                "ACCEPT_NEW",
+                &ed_pubkey,
+                Some(&path)
+            ),
+            HostKeyCheckOutcome::Trusted
         );
-        assert_eq!(second, HostKeyCheckOutcome::Trusted);
 
-        // Different Ed25519 key -> HOST_KEY_CHANGED_WARNING
-        let other_ed_str = "AAAAC3NzaC1lZDI1NTE5AAAAIA6rWI3G1sz07DnfFlrouTcysQlj2P+jpNSOEWD9OJ3X";
+        let other_ed_str =
+            "AAAAC3NzaC1lZDI1NTE5AAAAIA6rWI3G1sz07DnfFlrouTcysQlj2P+jpNSOEWD9OJ3X";
         let other_ed = keys::parse_public_key_base64(other_ed_str).expect("parse other ed25519");
-        let changed_same_alg = verify_server_host_key_in_path(
-            "example.com",
-            2222,
-            "ACCEPT_NEW",
-            &other_ed,
-            Some(&path),
-        );
         assert!(matches!(
-            changed_same_alg,
+            verify_server_host_key_in_path(
+                "example.com",
+                2222,
+                "ACCEPT_NEW",
+                &other_ed,
+                Some(&path)
+            ),
             HostKeyCheckOutcome::PromptRequired { ref reason, .. } if reason == "HOST_KEY_CHANGED_WARNING"
         ));
 
-        // Different algorithm (RSA) for already-pinned Ed25519 host -> MUST ALSO trigger HOST_KEY_CHANGED_WARNING under ACCEPT_NEW!
         let mut rsa_wire = Vec::new();
         rsa_wire.extend_from_slice(&7u32.to_be_bytes());
         rsa_wire.extend_from_slice(b"ssh-rsa");
@@ -327,17 +306,17 @@ mod tests {
         modulus[256] = 0x01;
         rsa_wire.extend_from_slice(&(modulus.len() as u32).to_be_bytes());
         rsa_wire.extend_from_slice(&modulus);
-        let rsa_b64 = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, &rsa_wire);
+        let rsa_b64 =
+            base64::Engine::encode(&base64::engine::general_purpose::STANDARD, &rsa_wire);
         let rsa_pub = keys::parse_public_key_base64(&rsa_b64).expect("parse rsa pubkey");
-        let changed_diff_alg = verify_server_host_key_in_path(
-            "EXAMPLE.COM",
-            2222,
-            "ACCEPT_NEW",
-            &rsa_pub,
-            Some(&path),
-        );
         assert!(matches!(
-            changed_diff_alg,
+            verify_server_host_key_in_path(
+                "EXAMPLE.COM",
+                2222,
+                "ACCEPT_NEW",
+                &rsa_pub,
+                Some(&path)
+            ),
             HostKeyCheckOutcome::PromptRequired { ref reason, .. } if reason == "HOST_KEY_CHANGED_WARNING"
         ));
     }

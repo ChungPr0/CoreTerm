@@ -1,15 +1,17 @@
 use serde::{Deserialize, Serialize};
 
+use crate::core::defaults::{DEFAULT_BIND_ADDRESS, DEFAULT_HOST_GROUP, DEFAULT_SSH_PORT};
+
 fn default_ssh_port() -> u16 {
-    22
+    DEFAULT_SSH_PORT
 }
 
 fn default_group_name() -> String {
-    "Default".to_string()
+    DEFAULT_HOST_GROUP.to_string()
 }
 
 fn default_bind_address() -> String {
-    "127.0.0.1".to_string()
+    DEFAULT_BIND_ADDRESS.to_string()
 }
 
 fn default_true() -> bool {

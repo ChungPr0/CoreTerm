@@ -1,4 +1,4 @@
-use tauri::{Emitter, State};
+use tauri::{Emitter, Manager, State};
 
 use crate::infra::os;
 use crate::ipc::commands::AppState;
@@ -36,7 +36,6 @@ pub async fn updater_install(
     state: State<'_, AppState>,
 ) -> AppResult<()> {
     state.updater.launch_staged_installer()?;
-    os::allow_window_close();
-    let _ = window.close();
+    let _ = os::close_window_and_aux(window.app_handle(), &window);
     Ok(())
 }

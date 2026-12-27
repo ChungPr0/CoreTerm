@@ -2,7 +2,7 @@
 #![windows_subsystem = "windows"]
 
 fn main() {
-    if let Some(code) = coreterm_lib::maybe_run_cli_helpers() {
+    if let Some(code) = coreterm_lib::bootstrap::maybe_run_cli_helpers() {
         std::process::exit(code);
     }
     #[cfg(windows)]

@@ -1,7 +1,7 @@
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use russh::client::{self, AuthResult, DisconnectReason, KeyboardInteractiveAuthResponse};
-use russh::keys::{self, PrivateKeyWithHashAlg, PublicKey};
+use russh::keys::{self, PrivateKeyWithHashAlg};
 use tauri::{AppHandle, Emitter};
 use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
@@ -10,51 +10,15 @@ use zeroize::Zeroizing;
 use crate::core::error::{dedupe_error_text, CoreError, CoreResult};
 use crate::hosts::HostService;
 use crate::infra::security::{TabSecretKind, TabSecretStore};
-use crate::ipc::dto::{
-    HostFullConfigDto, SftpAuthPromptEventDto, SftpHostKeyPromptEventDto,
-};
+use crate::ipc::dto::{HostFullConfigDto, SftpHostKeyPromptEventDto};
+pub use crate::ipc::events::{EVENT_HOST_UPDATED, EVENT_SFTP_HOST_KEY_PROMPT};
 use crate::keys::KeyService;
-use crate::ssh::known_hosts::{
-    record_known_host, remove_host_from_known_hosts, verify_server_host_key, HostKeyCheckOutcome,
+use crate::ssh::known_hosts::{verify_server_host_key, HostKeyCheckOutcome};
+
+use super::prompts::{
+    request_secret_from_user, PendingHostKeyChallenge, PendingPromptSlots,
 };
-
 use super::session::{emit_status, map_russh_error};
-pub use crate::ipc::events::{EVENT_HOST_UPDATED, EVENT_SFTP_AUTH_PROMPT, EVENT_SFTP_HOST_KEY_PROMPT};
-
-pub struct PendingHostKeyChallenge {
-    pub host: String,
-    pub port: u16,
-    pub pubkey: PublicKey,
-    pub tx: oneshot::Sender<bool>,
-}
-
-pub type SftpSecretResponse = Option<(Zeroizing<String>, bool, Option<bool>)>;
-
-pub struct PendingSecretChallenge {
-    pub prompt_type: String,
-    pub tx: oneshot::Sender<SftpSecretResponse>,
-}
-
-#[derive(Clone, Default)]
-pub struct PendingPromptSlots {
-    pub host_key: Arc<Mutex<Option<PendingHostKeyChallenge>>>,
-    pub secret: Arc<Mutex<Option<PendingSecretChallenge>>>,
-}
-
-impl PendingPromptSlots {
-    pub fn cancel_all(&self) {
-        if let Ok(mut guard) = self.host_key.lock() {
-            if let Some(ch) = guard.take() {
-                let _ = ch.tx.send(false);
-            }
-        }
-        if let Ok(mut guard) = self.secret.lock() {
-            if let Some(ch) = guard.take() {
-                let _ = ch.tx.send(None);
-            }
-        }
-    }
-}
 
 pub struct RusshClientHandler {
     pub tab_id: String,
@@ -126,11 +90,7 @@ impl client::Handler for RusshClientHandler {
             match &reason {
                 DisconnectReason::ReceivedDisconnect(info) => {
                     let msg = info.message.trim();
-                    let err_opt = if msg.is_empty() {
-                        None
-                    } else {
-                        Some(dedupe_error_text(msg))
-                    };
+                    let err_opt = (!msg.is_empty()).then(|| dedupe_error_text(msg));
                     emit_status(
                         &self.app,
                         &self.tab_id,
@@ -171,63 +131,6 @@ pub struct SftpAuthContext<'a> {
     pub cancel_token: &'a CancellationToken,
 }
 
-pub fn apply_host_key_decision(
-    slots: &PendingPromptSlots,
-    action: &str,
-) -> CoreResult<Option<(String, u16)>> {
-    let mut guard = slots
-        .host_key
-        .lock()
-        .map_err(|_| CoreError::Internal("Host key prompt lock poisoned".to_string()))?;
-    let Some(challenge) = guard.take() else {
-        return Err(CoreError::NotFound(
-            "No pending SFTP host key verification prompt".to_string(),
-        ));
-    };
-
-    let info = (challenge.host.clone(), challenge.port);
-    match action {
-        "ACCEPT" => {
-            record_known_host(&challenge.host, challenge.port, &challenge.pubkey)?;
-            let _ = challenge.tx.send(true);
-            Ok(Some(info))
-        }
-        "REMOVE_OLD_AND_ACCEPT" => {
-            remove_host_from_known_hosts(&challenge.host, challenge.port);
-            record_known_host(&challenge.host, challenge.port, &challenge.pubkey)?;
-            let _ = challenge.tx.send(true);
-            Ok(Some(info))
-        }
-        "REJECT" => {
-            let _ = challenge.tx.send(false);
-            Ok(None)
-        }
-        other => {
-            let _ = challenge.tx.send(false);
-            Err(CoreError::Validation(format!(
-                "Unsupported host key action: {other}"
-            )))
-        }
-    }
-}
-
-pub fn deliver_secret_decision(
-    slots: &PendingPromptSlots,
-    secret: Option<(Zeroizing<String>, bool, Option<bool>)>,
-) -> CoreResult<()> {
-    let mut guard = slots
-        .secret
-        .lock()
-        .map_err(|_| CoreError::Internal("Secret prompt lock poisoned".to_string()))?;
-    let Some(challenge) = guard.take() else {
-        return Err(CoreError::NotFound(
-            "No pending SFTP authentication prompt".to_string(),
-        ));
-    };
-    let _ = challenge.tx.send(secret);
-    Ok(())
-}
-
 pub async fn authenticate_session(
     session: &mut client::Handle<RusshClientHandler>,
     ctx: &SftpAuthContext<'_>,
@@ -248,7 +151,6 @@ pub async fn authenticate_session(
                 })?;
 
             let priv_key = load_private_key_with_prompts(key_path, ctx).await?;
-
             let hash_alg = if priv_key.algorithm().is_rsa() {
                 session
                     .best_supported_rsa_hash()
@@ -310,7 +212,7 @@ async fn load_private_key_with_prompts(
 
     if let Some(ref key_id) = ctx.config.ssh_key_id {
         if let Ok(Some(saved_pass)) = ctx.keys.get_secret(key_id) {
-            if tried_tab_pass.as_ref().map(|s| s.as_str()) != Some(saved_pass.as_str()) {
+            if tried_tab_pass.as_deref() != Some(&saved_pass) {
                 if let Ok(key) = keys::load_secret_key(key_path, Some(saved_pass.as_str())) {
                     return Ok(key);
                 }
@@ -321,9 +223,22 @@ async fn load_private_key_with_prompts(
 
     for retry in 1..=3u8 {
         let prompt_text = format!("Enter passphrase for key {key_path}");
-        let attempt = if auto_failed { retry.saturating_add(1) } else { retry };
-        let Some((secret, save_to_vault, _)) =
-            request_secret_from_user(ctx, "KEY_PASSPHRASE", &prompt_text, attempt).await?
+        let attempt = if auto_failed {
+            retry.saturating_add(1)
+        } else {
+            retry
+        };
+        let Some((secret, save_to_vault, _)) = request_secret_from_user(
+            ctx.app,
+            ctx.prompts,
+            ctx.cancel_token,
+            ctx.tab_id,
+            &ctx.config.id,
+            "KEY_PASSPHRASE",
+            &prompt_text,
+            attempt,
+        )
+        .await?
         else {
             return Err(CoreError::Sftp(
                 "Key passphrase prompt was cancelled".to_string(),
@@ -373,7 +288,7 @@ async fn authenticate_password_with_prompts(
     }
 
     if let Ok(Some(saved_pw)) = ctx.hosts.get_secret(&ctx.config.id) {
-        if tried_tab_pw.as_ref().map(|s| s.as_str()) != Some(saved_pw.as_str()) {
+        if tried_tab_pw.as_deref() != Some(&saved_pw) {
             if try_password_and_kbd(session, username, saved_pw.as_str()).await? {
                 return Ok(());
             }
@@ -388,9 +303,22 @@ async fn authenticate_password_with_prompts(
             ctx.config.host.trim(),
             ctx.config.port
         );
-        let attempt = if auto_failed { retry.saturating_add(1) } else { retry };
-        let Some((secret, save_to_vault, auto_reconnect)) =
-            request_secret_from_user(ctx, "PASSWORD", &prompt_text, attempt).await?
+        let attempt = if auto_failed {
+            retry.saturating_add(1)
+        } else {
+            retry
+        };
+        let Some((secret, save_to_vault, auto_reconnect)) = request_secret_from_user(
+            ctx.app,
+            ctx.prompts,
+            ctx.cancel_token,
+            ctx.tab_id,
+            &ctx.config.id,
+            "PASSWORD",
+            &prompt_text,
+            attempt,
+        )
+        .await?
         else {
             return Err(CoreError::Sftp("Authentication cancelled".to_string()));
         };
@@ -475,42 +403,6 @@ async fn try_password_and_kbd(
     }
 
     Ok(false)
-}
-
-async fn request_secret_from_user(
-    ctx: &SftpAuthContext<'_>,
-    prompt_type: &str,
-    prompt_text: &str,
-    attempt: u8,
-) -> CoreResult<Option<(Zeroizing<String>, bool, Option<bool>)>> {
-    let (tx, rx) = oneshot::channel();
-    {
-        let mut slot = ctx
-            .prompts
-            .secret
-            .lock()
-            .map_err(|_| CoreError::Internal("Secret prompt lock poisoned".to_string()))?;
-        *slot = Some(PendingSecretChallenge {
-            prompt_type: prompt_type.to_string(),
-            tx,
-        });
-    }
-
-    let _ = ctx.app.emit(
-        EVENT_SFTP_AUTH_PROMPT,
-        SftpAuthPromptEventDto {
-            tab_id: ctx.tab_id.to_string(),
-            host_id: ctx.config.id.clone(),
-            prompt_type: prompt_type.to_string(),
-            prompt_text: prompt_text.to_string(),
-            attempt,
-        },
-    );
-
-    tokio::select! {
-        _ = ctx.cancel_token.cancelled() => Err(CoreError::Sftp("Connection cancelled".to_string())),
-        ans = rx => Ok(ans.unwrap_or(None)),
-    }
 }
 
 #[cfg(test)]

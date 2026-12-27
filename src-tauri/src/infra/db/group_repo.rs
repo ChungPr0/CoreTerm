@@ -138,8 +138,8 @@ pub fn reorder(conn: &mut Connection, ordered_names: &[String]) -> CoreResult<Ve
             continue;
         }
 
-        let profile_canon: Option<String> = if name.eq_ignore_ascii_case("default") {
-            Some("Default".to_string())
+        let profile_canon: Option<String> = if name.eq_ignore_ascii_case(DEFAULT_HOST_GROUP) {
+            Some(DEFAULT_HOST_GROUP.to_string())
         } else {
             tx.query_row(
                 "SELECT TRIM(group_name) FROM host_profiles WHERE LOWER(TRIM(group_name)) = LOWER(?1) LIMIT 1",
@@ -174,7 +174,7 @@ pub fn reorder(conn: &mut Connection, ordered_names: &[String]) -> CoreResult<Ve
 
 pub fn delete(conn: &mut Connection, raw_name: &str) -> CoreResult<DeleteResultDto> {
     let trimmed = raw_name.trim();
-    if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("default") {
+    if trimmed.is_empty() || trimmed.eq_ignore_ascii_case(DEFAULT_HOST_GROUP) {
         return Err(CoreError::Validation(
             "Cannot delete Default group".to_string(),
         ));

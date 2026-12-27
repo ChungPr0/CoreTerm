@@ -10,7 +10,7 @@ use tracing::warn;
 
 use crate::core::error::{CoreError, CoreResult};
 #[cfg(windows)]
-use crate::core::path_guard::clean_display_path_str;
+use crate::core::path_utils::clean_display_path_str;
 #[cfg(windows)]
 use crate::infra::os::elevated_pty;
 use crate::ipc::dto::{SessionConnectAckDto, SessionConnectRequestDto, ShellProfile};
@@ -21,7 +21,7 @@ use super::events::{
 };
 use super::manager::PtySessionManager;
 #[cfg(windows)]
-use super::types::{PtyBackend, PtySession};
+use super::session::{PtySession, SessionTransport};
 
 impl PtySessionManager {
     pub(super) fn connect_elevated_local(
@@ -69,7 +69,7 @@ impl PtySessionManager {
                 host_id: host_id.clone(),
                 ssh_key_id: None,
                 is_admin: true,
-                backend: PtyBackend::Elevated {
+                transport: SessionTransport::Elevated {
                     pipe_writer: Mutex::new(pipe_writer),
                     pipe_out,
                 },

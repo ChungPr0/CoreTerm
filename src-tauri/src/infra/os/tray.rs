@@ -22,9 +22,7 @@ pub fn restore_main_window(app: &AppHandle, open_mcp_settings: bool) {
         state.mcp.mark_user_opened_window();
     }
     if let Some(win) = app.get_webview_window("main") {
-        let _ = win.unminimize();
-        let _ = win.show();
-        let _ = win.set_focus();
+        crate::infra::os::window::restore_and_focus_window(&win);
     }
     let _ = app.emit(
         EVENT_TRAY_SHOW_WINDOW,
@@ -38,7 +36,6 @@ pub fn force_quit_app(app: &AppHandle) {
     app.exit(0);
 }
 
-/// Ensures the System Tray icon exists when `show` is true and removes it when `show` is false.
 pub fn sync_tray_icon(app: &AppHandle, show: bool) {
     if !show {
         let _ = app.remove_tray_by_id(TRAY_ID);

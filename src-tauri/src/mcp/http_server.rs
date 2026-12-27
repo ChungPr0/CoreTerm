@@ -1,26 +1,28 @@
-//! Localhost-only HTTP MCP server supporting BOTH:
-//! - Streamable HTTP (`POST /stream` or `POST /mcp`, `DELETE /stream`)
-//! - Legacy HTTP+SSE (`GET /sse` + `POST /messages?sessionId=<sid>`)
+//! Localhost-only HTTP MCP server supporting Streamable HTTP (`/stream`, `/mcp`) and HTTP+SSE (`/sse`, `/messages`).
 
 use std::sync::Arc;
 
 use dashmap::DashMap;
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::io::AsyncWriteExt;
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 use tracing::{info, warn};
 use uuid::Uuid;
 
-use super::server::McpService;
+use crate::core::defaults::DEFAULT_BIND_ADDRESS;
+use crate::infra::security::constant_time_eq;
 
-const MAX_HTTP_HEADER_BYTES: usize = 16 * 1024;
-const MAX_HTTP_BODY_BYTES: usize = 4 * 1024 * 1024;
+use super::http_wire::{
+    is_allowed_local_host, is_allowed_local_origin, read_http_request, write_http_response,
+};
+use super::protocol::is_jsonrpc_initialize;
+use super::server::McpService;
 
 type SseBroker = Arc<DashMap<String, mpsc::UnboundedSender<String>>>;
 
 pub async fn run_http_mcp_server(svc: McpService, port: u16, token: CancellationToken) {
-    let bind_addr = format!("127.0.0.1:{port}");
+    let bind_addr = format!("{DEFAULT_BIND_ADDRESS}:{port}");
     let listener = match TcpListener::bind(&bind_addr).await {
         Ok(l) => l,
         Err(e) => {
@@ -28,9 +30,7 @@ pub async fn run_http_mcp_server(svc: McpService, port: u16, token: Cancellation
             return;
         }
     };
-    info!(
-        "Starting CoreTerm MCP HTTP server on http://{bind_addr}/sse and http://{bind_addr}/stream"
-    );
+    info!("Starting CoreTerm MCP HTTP server on http://{bind_addr}/sse and http://{bind_addr}/stream");
     svc.set_http_running(true);
     let sse_broker: SseBroker = Arc::new(DashMap::new());
 
@@ -86,11 +86,13 @@ async fn handle_http_connection(
         }
     }
 
-    // Require Bearer token matching current MCP HTTP token.
     let expected = svc.http_token();
     let authorized = req
         .header("authorization")
-        .and_then(|v| v.strip_prefix("Bearer ").or_else(|| v.strip_prefix("bearer ")))
+        .and_then(|v| {
+            v.strip_prefix("Bearer ")
+                .or_else(|| v.strip_prefix("bearer "))
+        })
         .map(|tok| constant_time_eq(tok.trim().as_bytes(), expected.as_bytes()))
         .unwrap_or(false);
     if !authorized {
@@ -106,11 +108,9 @@ async fn handle_http_connection(
     }
 
     match (req.method.as_str(), req.path.as_str()) {
-        // Legacy HTTP+SSE transport: GET /sse opens long-lived event stream.
         ("GET", "/sse") => {
             handle_sse_stream(stream, svc, sse_broker, token).await;
         }
-        // Legacy HTTP+SSE transport: POST /messages?sessionId=<sid>
         ("POST", "/messages") => {
             let Some(sid) = req.query_param("sessionId").map(ToString::to_string) else {
                 let _ = write_http_response(
@@ -140,7 +140,6 @@ async fn handle_http_connection(
                 let _ = tx.send(json_body);
             }
         }
-        // Streamable HTTP transport: DELETE /stream or /mcp
         ("DELETE", "/stream" | "/mcp") => {
             if let Some(sid) = req
                 .header("mcp-session-id")
@@ -153,19 +152,15 @@ async fn handle_http_connection(
             }
             let _ = write_http_response(&mut stream, 200, "OK", None, "").await;
         }
-        // Streamable HTTP transport: POST /stream or /mcp (MCP 2025-03-26)
         ("POST", "/stream" | "/mcp") => {
             let incoming_sid = req
                 .header("mcp-session-id")
                 .map(str::trim)
                 .filter(|s| !s.is_empty())
                 .map(ToString::to_string);
-            let is_init = is_initialize_rpc(&req.body);
+            let is_init = is_jsonrpc_initialize(&req.body);
 
-            // Per MCP 2025-03-26 Streamable HTTP spec:
-            // - Non-initialize requests referencing an unknown/expired Mcp-Session-Id receive 404 Not Found
-            //   so compliant clients automatically re-initialize instead of silently spawning ghost sessions.
-            // - Only `initialize` (or stateless calls without a session header) allocates a new session ID.
+            // MCP 2025-03-26: return 404 on unknown Mcp-Session-Id so clients re-initialize instead of spawning ghost sessions.
             if !is_init {
                 if let Some(ref sid) = incoming_sid {
                     if !svc.has_http_session(sid) {
@@ -190,18 +185,15 @@ async fn handle_http_connection(
             if is_stateless_one_shot {
                 svc.disconnect_http_session(&resolved_sid);
             }
-            let header_sid = if is_stateless_one_shot {
-                None
-            } else {
-                Some(resolved_sid.as_str())
-            };
+            let header_sid = (!is_stateless_one_shot).then_some(resolved_sid.as_str());
             match resp_opt {
                 Some(json_body) => {
                     let _ =
                         write_http_response(&mut stream, 200, "OK", header_sid, &json_body).await;
                 }
                 None => {
-                    let _ = write_http_response(&mut stream, 202, "Accepted", header_sid, "").await;
+                    let _ =
+                        write_http_response(&mut stream, 202, "Accepted", header_sid, "").await;
                 }
             }
         }
@@ -242,9 +234,7 @@ async fn handle_sse_stream(
     }
 
     let endpoint_event = format!("event: endpoint\ndata: /messages?sessionId={sid}\n\n");
-    if stream.write_all(endpoint_event.as_bytes()).await.is_err()
-        || stream.flush().await.is_err()
-    {
+    if stream.write_all(endpoint_event.as_bytes()).await.is_err() || stream.flush().await.is_err() {
         sse_broker.remove(&sid);
         svc.disconnect_http_session(&sid);
         return;
@@ -273,208 +263,4 @@ async fn handle_sse_stream(
 
     sse_broker.remove(&sid);
     svc.disconnect_http_session(&sid);
-}
-
-struct ParsedHttpRequest {
-    method: String,
-    path: String,
-    query: String,
-    headers: Vec<(String, String)>,
-    body: String,
-}
-
-impl ParsedHttpRequest {
-    fn header(&self, name: &str) -> Option<&str> {
-        self.headers
-            .iter()
-            .find(|(k, _)| k.eq_ignore_ascii_case(name))
-            .map(|(_, v)| v.as_str())
-    }
-
-    fn query_param(&self, key: &str) -> Option<&str> {
-        for pair in self.query.split('&') {
-            if let Some((k, v)) = pair.split_once('=') {
-                if k == key && !v.is_empty() {
-                    return Some(v);
-                }
-            }
-        }
-        None
-    }
-}
-
-async fn read_http_request(stream: &mut TcpStream) -> Option<ParsedHttpRequest> {
-    let mut buf = Vec::with_capacity(2048);
-    let mut tmp = [0u8; 2048];
-    let header_end = loop {
-        let n = tokio::time::timeout(std::time::Duration::from_secs(10), stream.read(&mut tmp))
-            .await
-            .ok()?
-            .ok()?;
-        if n == 0 {
-            return None;
-        }
-        buf.extend_from_slice(&tmp[..n]);
-        if let Some(pos) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
-            break pos;
-        }
-        if buf.len() > MAX_HTTP_HEADER_BYTES {
-            return None;
-        }
-    };
-
-    let header_str = std::str::from_utf8(&buf[..header_end]).ok()?;
-    let mut lines = header_str.split("\r\n");
-    let request_line = lines.next()?;
-    let mut parts = request_line.split_whitespace();
-    let method = parts.next()?.to_string();
-    let raw_path = parts.next()?;
-    let (path, query) = match raw_path.split_once('?') {
-        Some((p, q)) => (p.to_string(), q.to_string()),
-        None => (raw_path.to_string(), String::new()),
-    };
-
-    let mut headers = Vec::new();
-    let mut content_len: usize = 0;
-    for line in lines {
-        if let Some((k, v)) = line.split_once(':') {
-            let key = k.trim().to_string();
-            let val = v.trim().to_string();
-            if key.eq_ignore_ascii_case("content-length") {
-                content_len = val.parse().unwrap_or(0);
-            }
-            headers.push((key, val));
-        }
-    }
-
-    if content_len > MAX_HTTP_BODY_BYTES {
-        return None;
-    }
-
-    let body_start = header_end + 4;
-    while buf.len() < body_start + content_len {
-        let n = tokio::time::timeout(std::time::Duration::from_secs(10), stream.read(&mut tmp))
-            .await
-            .ok()?
-            .ok()?;
-        if n == 0 {
-            break;
-        }
-        buf.extend_from_slice(&tmp[..n]);
-        if buf.len() > body_start + MAX_HTTP_BODY_BYTES {
-            return None;
-        }
-    }
-
-    let body_end = (body_start + content_len).min(buf.len());
-    let body = String::from_utf8_lossy(&buf[body_start..body_end]).into_owned();
-    Some(ParsedHttpRequest {
-        method,
-        path,
-        query,
-        headers,
-        body,
-    })
-}
-
-async fn write_http_response(
-    stream: &mut TcpStream,
-    code: u16,
-    reason: &str,
-    session_id: Option<&str>,
-    body: &str,
-) -> std::io::Result<()> {
-    let mut head = format!(
-        "HTTP/1.1 {code} {reason}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n",
-        body.len()
-    );
-    if let Some(sid) = session_id {
-        head.push_str(&format!("Mcp-Session-Id: {sid}\r\n"));
-    }
-    head.push_str("\r\n");
-    stream.write_all(head.as_bytes()).await?;
-    if !body.is_empty() {
-        stream.write_all(body.as_bytes()).await?;
-    }
-    stream.flush().await
-}
-
-fn is_allowed_local_host(authority: &str) -> bool {
-    let lower = authority.trim().to_ascii_lowercase();
-    let host = if let Some(rest) = lower.strip_prefix("[::1]") {
-        if rest.is_empty() {
-            "[::1]"
-        } else if let Some(port) = rest.strip_prefix(':') {
-            if !port.is_empty() && port.chars().all(|c| c.is_ascii_digit()) {
-                "[::1]"
-            } else {
-                return false;
-            }
-        } else {
-            return false;
-        }
-    } else if let Some((h, port)) = lower.split_once(':') {
-        if port.is_empty() || !port.chars().all(|c| c.is_ascii_digit()) {
-            return false;
-        }
-        h
-    } else {
-        lower.as_str()
-    };
-    matches!(host, "127.0.0.1" | "localhost" | "[::1]")
-}
-
-fn is_allowed_local_origin(origin: &str) -> bool {
-    let lower = origin.trim().to_ascii_lowercase();
-    let Some(rest) = lower
-        .strip_prefix("http://")
-        .or_else(|| lower.strip_prefix("https://"))
-    else {
-        return false;
-    };
-    is_allowed_local_host(rest)
-}
-
-fn is_initialize_rpc(body: &str) -> bool {
-    let Ok(serde_json::Value::Object(map)) = serde_json::from_str::<serde_json::Value>(body.trim())
-    else {
-        return false;
-    };
-    map.get("method").and_then(serde_json::Value::as_str) == Some("initialize")
-}
-
-fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
-    if a.len() != b.len() {
-        return false;
-    }
-    let mut diff = 0u8;
-    for (&x, &y) in a.iter().zip(b.iter()) {
-        diff |= x ^ y;
-    }
-    diff == 0
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn validates_local_origins_and_constant_time_token() {
-        assert!(is_allowed_local_origin("http://127.0.0.1:1420"));
-        assert!(is_allowed_local_origin("http://localhost:3000"));
-        assert!(is_allowed_local_origin("http://[::1]:38450"));
-        assert!(is_allowed_local_host("127.0.0.1:38450"));
-        assert!(is_allowed_local_host("localhost"));
-        assert!(!is_allowed_local_origin("https://evil.example.com"));
-        assert!(!is_allowed_local_origin("http://localhost.evil.com"));
-        assert!(!is_allowed_local_origin("https://127.0.0.1.evil.com"));
-        assert!(!is_allowed_local_origin("null"));
-        assert!(!is_allowed_local_host("localhost.evil.com:38450"));
-        assert!(constant_time_eq(b"secret123", b"secret123"));
-        assert!(!constant_time_eq(b"secret123", b"secret124"));
-        assert!(!constant_time_eq(b"short", b"longer"));
-        assert!(is_initialize_rpc(r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}"#));
-        assert!(!is_initialize_rpc(r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#));
-        assert!(!is_initialize_rpc(r#"[{"jsonrpc":"2.0","id":1,"method":"initialize"}]"#));
-    }
 }

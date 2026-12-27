@@ -2,6 +2,9 @@
 use std::time::Duration;
 
 #[cfg(windows)]
+use super::win_util::to_wide_null;
+
+#[cfg(windows)]
 const CF_UNICODETEXT: u32 = 13;
 
 #[cfg(windows)]
@@ -18,8 +21,7 @@ use windows_sys::Win32::System::Memory::{
 #[cfg(windows)]
 fn open_clipboard_with_retry() -> Result<(), String> {
     for attempt in 0..8 {
-        let opened = unsafe { OpenClipboard(std::ptr::null_mut()) };
-        if opened != 0 {
+        if unsafe { OpenClipboard(std::ptr::null_mut()) } != 0 {
             return Ok(());
         }
         if attempt < 7 {
@@ -42,14 +44,12 @@ pub fn read_text() -> Result<String, String> {
                 if ptr.is_null() {
                     Ok(String::new())
                 } else {
-                    let total_bytes = GlobalSize(handle as HGLOBAL);
-                    let max_units = total_bytes / std::mem::size_of::<u16>();
+                    let max_units = GlobalSize(handle as HGLOBAL) / std::mem::size_of::<u16>();
                     let mut len = 0usize;
                     while len < max_units && *ptr.add(len) != 0 {
                         len += 1;
                     }
-                    let slice = std::slice::from_raw_parts(ptr, len);
-                    let text = String::from_utf16_lossy(slice);
+                    let text = String::from_utf16_lossy(std::slice::from_raw_parts(ptr, len));
                     let _ = GlobalUnlock(handle as HGLOBAL);
                     Ok(text)
                 }
@@ -73,8 +73,7 @@ pub fn write_text(text: &str) -> Result<(), String> {
             if EmptyClipboard() == 0 {
                 Err("Failed to clear Windows clipboard".to_string())
             } else {
-                let mut wide: Vec<u16> = text.encode_utf16().collect();
-                wide.push(0);
+                let wide = to_wide_null(text);
                 let byte_len = wide.len() * std::mem::size_of::<u16>();
                 let hmem: HGLOBAL = GlobalAlloc(GMEM_MOVEABLE, byte_len);
                 if hmem.is_null() {
@@ -117,7 +116,7 @@ mod tests {
 
     #[test]
     #[cfg(windows)]
-    fn test_clipboard_read_write_roundtrip() {
+    fn clipboard_read_write_roundtrip() {
         let test_val = "CoreTerm_SEC_06_Test_Clipboard";
         if write_text(test_val).is_ok() {
             if let Ok(read) = read_text() {

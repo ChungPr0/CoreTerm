@@ -4,19 +4,43 @@ use std::sync::{Arc, Mutex};
 use tauri::ipc::Channel;
 use tauri::AppHandle;
 
-use crate::core::defaults::{MIN_PTY_COLS, MIN_PTY_ROWS};
-use crate::infra::os::is_process_elevated;
+use crate::core::defaults::{
+    LOCAL_HOST_ID, MIN_PTY_COLS, MIN_PTY_ROWS, PTY_PREWARM_BUFFER_LIMIT,
+};
+use crate::infra::os::{is_process_elevated, user_home_dir};
 use crate::ipc::dto::{SessionConnectAckDto, SessionConnectRequestDto, ShellProfile};
 
 use super::events::{
     emit_status, finalize_reader_exit, spawn_output_batcher, ReaderExitCtx, ReaderExitMeta,
 };
 use super::manager::PtySessionManager;
+use super::session::{PtySession, READ_BUF_SIZE};
 use super::shells::{find_default_shell, is_default_powershell};
 use super::spawn::{spawn_pty, PtySpawnConfig};
-use super::types::{
-    AttachedTabTarget, PrewarmSink, PrewarmedLocalSession, PREWARM_BUFFER_LIMIT, READ_BUF_SIZE,
-};
+
+pub(super) enum PrewarmSink {
+    Buffering(Vec<u8>),
+    Streaming(tokio::sync::mpsc::Sender<Vec<u8>>),
+    Closed,
+}
+
+pub(super) struct AttachedTabTarget {
+    pub app: AppHandle,
+    pub tab_id: String,
+    pub on_output: Channel<Vec<u8>>,
+    pub batcher_handle: tauri::async_runtime::JoinHandle<()>,
+}
+
+pub(super) struct PrewarmedLocalSession {
+    pub profile: ShellProfile,
+    pub session: Arc<PtySession>,
+    pub pid: Option<u32>,
+    pub is_admin: bool,
+    pub initial_cols: u16,
+    pub initial_rows: u16,
+    pub sink: Arc<Mutex<PrewarmSink>>,
+    pub attached: Arc<Mutex<Option<AttachedTabTarget>>>,
+}
 
 fn profile_matches(prewarmed: &ShellProfile, requested: &ShellProfile) -> bool {
     if prewarmed.id == "powershell" && is_default_powershell(requested) {
@@ -33,7 +57,7 @@ fn profile_matches(prewarmed: &ShellProfile, requested: &ShellProfile) -> bool {
 }
 
 impl PtySessionManager {
-    /// Spawns the highest-priority available local ConPTY in the background while WebView2 initializes.
+    /// Spawns the default local ConPTY in the background while WebView2 initializes.
     pub fn prewarm_local_shell(&self, cols: u16, rows: u16) {
         let initial_cols = cols.max(MIN_PTY_COLS);
         let initial_rows = rows.max(MIN_PTY_ROWS);
@@ -54,28 +78,21 @@ impl PtySessionManager {
                 #[cfg(windows)]
                 if is_admin {
                     let Ok(resolved) =
-                        crate::infra::os::elevated_pty::resolve_elevated_shell_executable(
+                        crate::infra::os::elevated_pty::resolve_and_validate_elevated_shell(
                             &profile.executable,
+                            &profile.args,
                         )
                     else {
                         return;
                     };
-                    if crate::infra::os::elevated_pty::validate_elevated_shell(
-                        &resolved,
-                        &profile.args,
-                    )
-                    .is_err()
-                    {
-                        return;
-                    }
                     profile.executable = resolved;
                 }
-                let cwd = std::env::var("USERPROFILE").ok();
+                let cwd = user_home_dir().map(|p| p.to_string_lossy().into_owned());
                 let Ok(spawned) = spawn_pty(
                     PtySpawnConfig {
                         profile: &profile,
                         tab_id: "__prewarm__",
-                        host_id: "local",
+                        host_id: LOCAL_HOST_ID,
                         ssh_key_id: None,
                         is_admin,
                         cols: initial_cols,
@@ -134,7 +151,7 @@ impl PtySessionManager {
                         let mut buf = [0u8; READ_BUF_SIZE];
                         loop {
                             match reader.read(&mut buf) {
-                                Ok(0) => break,
+                                Ok(0) | Err(_) => break,
                                 Ok(n) => {
                                     let slice = &buf[..n];
                                     let Ok(mut guard) = sink.lock() else {
@@ -142,9 +159,9 @@ impl PtySessionManager {
                                     };
                                     match &mut *guard {
                                         PrewarmSink::Buffering(buffered) => {
-                                            if buffered.len() < PREWARM_BUFFER_LIMIT {
+                                            if buffered.len() < PTY_PREWARM_BUFFER_LIMIT {
                                                 let remaining =
-                                                    PREWARM_BUFFER_LIMIT - buffered.len();
+                                                    PTY_PREWARM_BUFFER_LIMIT - buffered.len();
                                                 buffered.extend_from_slice(
                                                     &slice[..slice.len().min(remaining)],
                                                 );
@@ -158,7 +175,6 @@ impl PtySessionManager {
                                         PrewarmSink::Closed => break,
                                     }
                                 }
-                                Err(_) => break,
                             }
                         }
 
@@ -182,7 +198,7 @@ impl PtySessionManager {
                                 },
                                 ReaderExitMeta {
                                     tab_id: target.tab_id,
-                                    host_id: "local".to_string(),
+                                    host_id: LOCAL_HOST_ID.to_string(),
                                     was_manual,
                                     exit_code,
                                     auth_failed_reason: None,
@@ -272,8 +288,9 @@ impl PtySessionManager {
         };
 
         taken.session.set_tab_id(&req.tab_id);
-        self.sessions.insert(req.tab_id.clone(), taken.session.clone());
-        emit_status(app, &req.tab_id, "local", "ONLINE", vec![], None);
+        self.sessions
+            .insert(req.tab_id.clone(), taken.session.clone());
+        emit_status(app, &req.tab_id, LOCAL_HOST_ID, "ONLINE", vec![], None);
 
         if !buffered.is_empty() {
             let _ = tx.blocking_send(buffered);
@@ -287,7 +304,7 @@ impl PtySessionManager {
 
         Some(SessionConnectAckDto {
             tab_id: req.tab_id.clone(),
-            host_id: "local".to_string(),
+            host_id: LOCAL_HOST_ID.to_string(),
             pid: taken.pid,
             cli_preview: profile.name.clone(),
             status: "ONLINE".to_string(),
@@ -320,11 +337,7 @@ mod tests {
             r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe",
             &["-NoLogo"],
         );
-        let custom_ps_nologo = make_profile(
-            "custom:ps",
-            "powershell.exe",
-            &["-NoLogo"],
-        );
+        let custom_ps_nologo = make_profile("custom:ps", "powershell.exe", &["-NoLogo"]);
         let custom_ps_extra = make_profile(
             "custom:ps-script",
             "powershell.exe",

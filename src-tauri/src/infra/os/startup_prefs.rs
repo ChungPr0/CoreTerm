@@ -1,6 +1,10 @@
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
+#[cfg(windows)]
+use crate::core::defaults::APP_NAME;
+use crate::core::defaults::DEFAULT_MCP_HTTP_PORT;
+
 const PREFS_FILE_NAME: &str = "startup_prefs.json";
 
 fn default_new_instance_behavior() -> String {
@@ -12,7 +16,7 @@ fn default_mcp_http_enabled() -> bool {
 }
 
 fn default_mcp_http_port() -> u16 {
-    38450
+    DEFAULT_MCP_HTTP_PORT
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -49,8 +53,8 @@ pub fn resolve_early_app_data_dir() -> Option<PathBuf> {
     crate::infra::os::known_folders::known_folder_path(
         &windows_sys::Win32::UI::Shell::FOLDERID_RoamingAppData,
     )
-    .map(|p| p.join("CoreTerm"))
-    .or_else(|| std::env::var_os("APPDATA").map(|p| PathBuf::from(p).join("CoreTerm")))
+    .map(|p| p.join(APP_NAME))
+    .or_else(|| std::env::var_os("APPDATA").map(|p| PathBuf::from(p).join(APP_NAME)))
 }
 
 #[cfg(not(windows))]
@@ -114,7 +118,7 @@ pub fn write_mcp_http_prefs(
     let mut prefs = read_startup_prefs_from_dir(dir);
     prefs.mcp_http_enabled = http_enabled;
     prefs.mcp_http_port = if http_port == 0 {
-        default_mcp_http_port()
+        DEFAULT_MCP_HTTP_PORT
     } else {
         http_port
     };

@@ -6,34 +6,26 @@ use tauri::ipc::Channel;
 use tauri::AppHandle;
 use tracing::{error, info};
 
+use crate::core::defaults::DEFAULT_SSH_PORT;
 use crate::core::error::{CoreError, CoreResult};
-use crate::core::path_guard::clean_display_path_str;
+use crate::core::path_utils::clean_display_path_str;
 use crate::hosts::HostService;
-use crate::ipc::dto::{
-    PortForwardStatusDto, SessionConnectAckDto, SessionConnectRequestDto, ShellProfile,
-};
+use crate::infra::os::{openssh_binary, user_home_dir};
+use crate::ipc::dto::{PortForwardStatusDto, SessionConnectAckDto, ShellProfile};
 use crate::keys::KeyService;
 use crate::pty::expect::ExpectStateMachine;
 
 use super::events::{
     emit_status, finalize_reader_exit, spawn_output_batcher, ReaderExitCtx, ReaderExitMeta,
 };
-use super::manager::PtySessionManager;
+use super::manager::{DirectLaunchSpec, PtySessionManager};
+use super::session::{PtySession, READ_BUF_SIZE};
 use super::shells::default_shell_profile;
 use super::spawn::{spawn_pty, PtySpawnConfig};
 use super::ssh::{
-    handle_expect_signal, spawn_ssh_askpass_server, SshAskpassContext, SshExpectContext,
-    SshLaunchPlan,
+    handle_expect_signal, spawn_ssh_askpass_server, AskpassSessionBridge, SshAskpassContext,
+    SshExpectContext,
 };
-use super::types::{AskpassSessionBridge, PtySession, READ_BUF_SIZE};
-
-pub(super) struct DirectLaunchSpec {
-    pub req: SessionConnectRequestDto,
-    pub is_local: bool,
-    pub is_admin: bool,
-    pub local_profile: Option<ShellProfile>,
-    pub ssh_plan: Option<SshLaunchPlan>,
-}
 
 struct DirectReaderSpec {
     tab_id: String,
@@ -47,18 +39,15 @@ struct DirectReaderSpec {
 }
 
 fn resolve_ssh_binary() -> String {
-    #[cfg(windows)]
-    if let Some(sys32) = crate::infra::os::system32_dir() {
-        let sys_ssh = sys32.join("OpenSSH").join("ssh.exe");
-        if sys_ssh.is_file() {
-            return sys_ssh.to_string_lossy().into_owned();
-        }
-    }
-    if cfg!(windows) {
-        "ssh.exe".to_string()
-    } else {
-        "ssh".to_string()
-    }
+    openssh_binary("ssh.exe")
+        .map(|p| p.to_string_lossy().into_owned())
+        .unwrap_or_else(|| {
+            if cfg!(windows) {
+                "ssh.exe".to_string()
+            } else {
+                "ssh".to_string()
+            }
+        })
 }
 
 impl PtySessionManager {
@@ -87,7 +76,10 @@ impl PtySessionManager {
             .as_ref()
             .map(|p| p.target_host.clone())
             .unwrap_or_default();
-        let target_port = ssh_plan.as_ref().map(|p| p.target_port).unwrap_or(22);
+        let target_port = ssh_plan
+            .as_ref()
+            .map(|p| p.target_port)
+            .unwrap_or(DEFAULT_SSH_PORT);
         let host_pw_mode = ssh_plan
             .as_ref()
             .map(|p| p.host_pw_mode.clone())
@@ -130,7 +122,7 @@ impl PtySessionManager {
                 .as_deref()
                 .map(clean_display_path_str)
                 .filter(|d| std::path::Path::new(d).is_dir())
-                .or_else(|| std::env::var("USERPROFILE").ok())
+                .or_else(|| user_home_dir().map(|p| p.to_string_lossy().into_owned()))
         } else {
             None
         };
@@ -262,7 +254,7 @@ impl PtySessionManager {
             cli_preview,
             status: initial_status.to_string(),
             is_admin: spec.is_admin,
-            shell_profile: if spec.is_local { Some(profile) } else { None },
+            shell_profile: spec.is_local.then_some(profile),
         })
     }
 

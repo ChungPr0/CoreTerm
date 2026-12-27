@@ -13,23 +13,16 @@ use windows_sys::Win32::UI::WindowsAndMessaging::SW_HIDE;
 use zeroize::Zeroizing;
 
 use super::pipe::{
-    begin_overlapped_connect, create_server_pipe, to_wide, verify_pipe_client_pid,
-    verify_worker_process_elevation, wait_connect_event, ElevatedPtyConnection, OverlappedPipe,
-    OwnedHandle, PipeReader, PipeWriter,
+    create_server_pipe, verify_pipe_client_pid, verify_worker_process_elevation,
+    wait_connect_event, ElevatedPtyConnection, PipeReader, PipeWriter,
 };
 use super::protocol::{write_frame, FRAME_ERROR, FRAME_HANDSHAKE};
 use super::ELEVATED_PTY_FLAG;
 use crate::core::defaults::{MIN_PTY_COLS, MIN_PTY_ROWS};
-
-fn hex_random(bytes_len: usize) -> String {
-    let mut raw = vec![0u8; bytes_len];
-    OsRng.fill_bytes(&mut raw);
-    let mut out = String::with_capacity(bytes_len * 2);
-    for b in raw {
-        out.push_str(&format!("{b:02x}"));
-    }
-    out
-}
+use crate::infra::os::known_folders::user_home_dir;
+use crate::infra::os::win_pipe::{OverlappedPipe, PendingPipeConnect};
+use crate::infra::os::win_util::{to_wide_null, OwnedHandle};
+use crate::infra::security::{constant_time_eq, random_hex_token};
 
 pub(super) fn quote_win32_arg(arg: &str) -> String {
     if !arg.is_empty() && !arg.contains([' ', '\t', '\n', '\r', '"']) {
@@ -100,14 +93,13 @@ pub fn spawn_elevated_pty(
     args: &[String],
     cwd: Option<&str>,
 ) -> Result<ElevatedPtyConnection, String> {
-    let resolved_exe = super::resolve_elevated_shell_executable(executable)?;
-    super::validate_elevated_shell(&resolved_exe, args)?;
+    let resolved_exe = super::resolve_and_validate_elevated_shell(executable, args)?;
 
     let exe_path = std::env::current_exe()
         .map_err(|e| format!("Failed to resolve executable path: {e}"))?;
     let exe_str = exe_path.to_string_lossy().to_string();
 
-    let id = hex_random(12);
+    let id = random_hex_token(12);
     let pipe_base = format!(r"\\.\pipe\coreterm_{id}");
     let pipe_in_name = format!("{pipe_base}_in");
     let pipe_out_name = format!("{pipe_base}_out");
@@ -115,10 +107,12 @@ pub fn spawn_elevated_pty(
     let pipe_in_handle = create_server_pipe(&pipe_in_name, PIPE_ACCESS_OUTBOUND)?;
     let pipe_out_handle = create_server_pipe(&pipe_out_name, PIPE_ACCESS_INBOUND)?;
 
-    let out_pending = begin_overlapped_connect(pipe_out_handle.0)?;
-    let in_pending = begin_overlapped_connect(pipe_in_handle.0)?;
+    let out_pending = PendingPipeConnect::begin(pipe_out_handle.0)?;
+    let in_pending = PendingPipeConnect::begin(pipe_in_handle.0)?;
 
-    let home_dir = std::env::var("USERPROFILE").ok();
+    let home_dir = user_home_dir()
+        .filter(|p| p.is_dir())
+        .map(|p| p.to_string_lossy().into_owned());
     let effective_cwd = cwd
         .map(str::trim)
         .filter(|d| !d.is_empty() && std::path::Path::new(d).is_dir())
@@ -133,9 +127,9 @@ pub fn spawn_elevated_pty(
         effective_cwd,
     );
 
-    let verb_w = to_wide("runas");
-    let file_w = to_wide(&exe_str);
-    let params_w = to_wide(&params_str);
+    let verb_w = to_wide_null("runas");
+    let file_w = to_wide_null(&exe_str);
+    let params_w = to_wide_null(&params_str);
 
     // Run ShellExecuteExW on a dedicated STA thread to host UAC cleanly.
     let worker_proc = std::thread::spawn(move || -> Result<OwnedHandle, String> {
@@ -203,7 +197,7 @@ pub fn spawn_elevated_pty(
         .read_next_frame()
         .map_err(|e| format!("Failed to verify elevated worker handshake: {e}"))?
     {
-        Some((FRAME_HANDSHAKE, payload)) if payload.as_slice() == challenge.as_slice() => {}
+        Some((FRAME_HANDSHAKE, payload)) if constant_time_eq(&payload, challenge.as_slice()) => {}
         Some((FRAME_ERROR, payload)) => {
             return Err(String::from_utf8_lossy(&payload).to_string());
         }
@@ -218,7 +212,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_quote_win32_arg_spaces_and_backslashes() {
+    fn quotes_win32_arg_spaces_and_backslashes() {
         assert_eq!(quote_win32_arg("simple"), "simple");
         assert_eq!(
             quote_win32_arg(r"C:\Users\My Name\dir\"),

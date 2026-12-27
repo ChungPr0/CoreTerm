@@ -21,7 +21,6 @@ use crate::ipc::dto::SftpTransferJobDto;
 pub use crate::ipc::events::EVENT_SFTP_TRANSFER_PROGRESS;
 use crate::sftp::session::RemoteSftpClient;
 
-/// Manages queued, running, and paused file transfers for a single connected SFTP session.
 pub struct TransferEngine {
     tab_id: String,
     app: AppHandle,
@@ -54,21 +53,10 @@ impl TransferEngine {
         })
     }
 
-    /// Cancels waiting conflict prompts and active jobs during teardown.
     pub fn cancel_all(&self) {
         self.session_cancel.cancel();
-        let keys: Vec<String> = self.pending_conflicts.iter().map(|e| e.key().clone()).collect();
-        for key in keys {
-            self.pending_conflicts.remove(&key);
-        }
-        let sudo_keys: Vec<String> = self
-            .pending_sudo_prompts
-            .iter()
-            .map(|e| e.key().clone())
-            .collect();
-        for key in sudo_keys {
-            self.pending_sudo_prompts.remove(&key);
-        }
+        self.pending_conflicts.clear();
+        self.pending_sudo_prompts.clear();
     }
 
     pub fn list_jobs(&self) -> Vec<SftpTransferJobDto> {

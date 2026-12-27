@@ -1,90 +1,12 @@
+use tauri::State;
+
 use crate::core::defaults::{
-    DEFAULT_TERM_COLS, DEFAULT_TERM_ROWS, MAX_LAUNCH_COLS, MAX_LAUNCH_ROWS, MIN_LAUNCH_COLS,
-    MIN_LAUNCH_ROWS,
+    APP_NAME, DEFAULT_TERM_COLS, DEFAULT_TERM_ROWS, MAX_LAUNCH_COLS, MAX_LAUNCH_ROWS,
+    MIN_LAUNCH_COLS, MIN_LAUNCH_ROWS,
 };
 use crate::infra::os;
 use crate::ipc::commands::AppState;
-use crate::ipc::dto::AppStatusDto;
 use crate::ipc::error::{AppError, AppResult};
-use tauri::{Manager, State};
-
-#[tauri::command]
-pub async fn app_get_status(state: State<'_, AppState>) -> AppResult<AppStatusDto> {
-    Ok(AppStatusDto {
-        is_elevated: os::is_process_elevated(),
-        has_native_border: os::has_native_window_border(),
-        is_secondary_window: state.is_secondary_window,
-        started_in_background: state.started_in_background,
-    })
-}
-
-#[tauri::command]
-pub async fn clipboard_read_text() -> AppResult<String> {
-    os::clipboard::read_text().map_err(AppError::Internal)
-}
-
-#[tauri::command(rename_all = "snake_case")]
-pub async fn clipboard_write_text(text: String) -> AppResult<()> {
-    os::clipboard::write_text(&text).map_err(AppError::Internal)
-}
-
-#[tauri::command]
-pub async fn context_menu_get_status() -> AppResult<bool> {
-    Ok(os::context_menu::is_context_menu_registered())
-}
-
-#[tauri::command(rename_all = "snake_case")]
-pub async fn context_menu_set_enabled(app: tauri::AppHandle, enabled: bool) -> AppResult<bool> {
-    if enabled {
-        os::context_menu::register_context_menu().map_err(AppError::Internal)?;
-    } else {
-        os::context_menu::unregister_context_menu().map_err(AppError::Internal)?;
-    }
-    if let Ok(app_data_dir) = app.path().app_data_dir() {
-        os::context_menu::set_context_menu_opt_out(&app_data_dir, !enabled);
-    }
-    Ok(os::context_menu::is_context_menu_registered())
-}
-
-#[tauri::command]
-pub async fn startup_get_status() -> AppResult<bool> {
-    Ok(os::startup::is_startup_registered())
-}
-
-#[tauri::command(rename_all = "snake_case")]
-pub async fn startup_set_enabled(app: tauri::AppHandle, enabled: bool) -> AppResult<bool> {
-    if enabled {
-        os::startup::register_startup().map_err(AppError::Internal)?;
-    } else {
-        os::startup::unregister_startup().map_err(AppError::Internal)?;
-        if let Ok(app_data_dir) = app.path().app_data_dir() {
-            os::startup::sync_background_startup(&app_data_dir);
-        }
-    }
-    Ok(os::startup::is_startup_registered())
-}
-
-#[tauri::command(rename_all = "snake_case")]
-pub async fn startup_sync_prefs(
-    app: tauri::AppHandle,
-    new_instance_behavior: String,
-) -> AppResult<()> {
-    if let Ok(app_data_dir) = app.path().app_data_dir() {
-        os::startup_prefs::write_startup_prefs(&app_data_dir, &new_instance_behavior)
-            .map_err(AppError::Internal)?;
-    }
-    Ok(())
-}
-
-#[tauri::command]
-pub async fn app_get_launch_dir(state: State<'_, AppState>) -> AppResult<Option<String>> {
-    Ok(state.launch_dir.clone())
-}
-
-#[tauri::command]
-pub async fn app_get_launch_files(state: State<'_, AppState>) -> AppResult<Vec<String>> {
-    Ok(state.launch_files.clone())
-}
 
 fn calc_launch_dims(cols: u16, rows: u16, width: Option<f64>, height: Option<f64>) -> (f64, f64) {
     let clamped_cols = cols.clamp(MIN_LAUNCH_COLS, MAX_LAUNCH_COLS) as f64;
@@ -117,7 +39,6 @@ fn apply_launch_size(
         let mon_w = (size.width as f64) / scale;
         let mon_h = (size.height as f64) / scale;
         if mon_w > 100.0 && mon_h > 100.0 {
-            // Keep window within the usable monitor boundaries
             target_w = target_w.min((mon_w - 40.0).max(640.0));
             target_h = target_h.min((mon_h - 60.0).max(380.0));
         }
@@ -219,10 +140,7 @@ pub async fn window_set_always_on_top(
 }
 
 #[tauri::command(rename_all = "snake_case")]
-pub async fn window_set_theme(
-    window: tauri::WebviewWindow,
-    is_dark: bool,
-) -> AppResult<()> {
+pub async fn window_set_theme(window: tauri::WebviewWindow, is_dark: bool) -> AppResult<()> {
     os::window::apply_window_theme(&window, is_dark);
     Ok(())
 }
@@ -243,41 +161,30 @@ pub async fn window_is_fullscreen(window: tauri::WebviewWindow) -> AppResult<boo
 #[tauri::command(rename_all = "snake_case")]
 pub async fn window_set_title(window: tauri::WebviewWindow, title: String) -> AppResult<()> {
     let trimmed = title.trim();
-    let safe_title = if trimmed.is_empty() { "CoreTerm" } else { trimmed };
+    let safe_title = if trimmed.is_empty() {
+        APP_NAME
+    } else {
+        trimmed
+    };
     let _ = window.set_title(safe_title);
     Ok(())
 }
 
 #[tauri::command(rename_all = "snake_case")]
-pub async fn window_apply_ime_mode(
-    window: tauri::WebviewWindow,
-    mode: String,
-) -> AppResult<()> {
-    os::window::apply_ime_mode(&window, &mode);
+pub async fn window_apply_ime_mode(window: tauri::WebviewWindow, mode: String) -> AppResult<()> {
+    os::ime::apply_ime_mode(&window, &mode);
     Ok(())
 }
 
 #[tauri::command]
 pub async fn window_restore_focus(window: tauri::WebviewWindow) -> AppResult<()> {
-    if window.is_minimized().unwrap_or(false) {
-        let _ = window.unminimize();
-    }
-    if !window.is_visible().unwrap_or(false) {
-        let _ = window.show();
-    }
-    let _ = window.set_focus();
+    os::restore_and_focus_window(&window);
     Ok(())
 }
 
 #[tauri::command]
 pub async fn window_close(app: tauri::AppHandle, window: tauri::WebviewWindow) -> AppResult<()> {
-    os::allow_window_close();
-    if window.label() == "main" {
-        if let Some(popup) = app.get_webview_window(crate::mcp::approval::APPROVAL_POPUP_WINDOW_LABEL) {
-            let _ = popup.close();
-        }
-    }
-    let _ = window.close();
+    let _ = os::close_window_and_aux(&app, &window);
     Ok(())
 }
 
@@ -288,11 +195,7 @@ pub async fn window_hide_to_tray(
     state: State<'_, AppState>,
 ) -> AppResult<()> {
     if !state.mcp.is_background_active() {
-        os::allow_window_close();
-        if let Some(popup) = app.get_webview_window(crate::mcp::approval::APPROVAL_POPUP_WINDOW_LABEL) {
-            let _ = popup.close();
-        }
-        let _ = window.close();
+        let _ = os::close_window_and_aux(&app, &window);
         return Ok(());
     }
     state.mcp.clear_session_trust();
@@ -303,7 +206,7 @@ pub async fn window_hide_to_tray(
 
 #[tauri::command(rename_all = "snake_case")]
 pub async fn window_open_url(url: String) -> AppResult<()> {
-    os::window::open_external_url(&url).map_err(AppError::Os)
+    os::browser::open_external_url(&url).map_err(AppError::Os)
 }
 
 #[tauri::command]
@@ -334,16 +237,17 @@ pub async fn window_get_size(window: tauri::WebviewWindow) -> AppResult<(f64, f6
 }
 
 #[tauri::command(rename_all = "snake_case")]
-pub async fn window_set_size(window: tauri::WebviewWindow, width: f64, height: f64) -> AppResult<()> {
+pub async fn window_set_size(
+    window: tauri::WebviewWindow,
+    width: f64,
+    height: f64,
+) -> AppResult<()> {
     let _ = window.set_size(tauri::Size::Logical(tauri::LogicalSize::new(width, height)));
     Ok(())
 }
 
 #[tauri::command]
-pub async fn window_sys_command(
-    window: tauri::WebviewWindow,
-    action: String,
-) -> AppResult<()> {
+pub async fn window_sys_command(window: tauri::WebviewWindow, action: String) -> AppResult<()> {
     os::window::dispatch_window_sys_command(&window, &action)
         .await
         .map_err(AppError::Os)
@@ -356,22 +260,32 @@ mod tests {
 
     #[test]
     fn calc_launch_dims_uses_measured_or_clamped_fallback() {
-        assert_eq!(calc_launch_dims(DEFAULT_TERM_COLS, DEFAULT_TERM_ROWS, None, None), (1147.0, 626.0));
         assert_eq!(
-            calc_launch_dims(DEFAULT_TERM_COLS, DEFAULT_TERM_ROWS, Some(1075.0), Some(626.0)),
+            calc_launch_dims(DEFAULT_TERM_COLS, DEFAULT_TERM_ROWS, None, None),
+            (1147.0, 626.0)
+        );
+        assert_eq!(
+            calc_launch_dims(
+                DEFAULT_TERM_COLS,
+                DEFAULT_TERM_ROWS,
+                Some(1075.0),
+                Some(626.0)
+            ),
             (1075.0, 626.0)
         );
         assert_eq!(
-            calc_launch_dims(DEFAULT_TERM_COLS, DEFAULT_TERM_ROWS, Some(-10.0), Some(f64::NAN)),
+            calc_launch_dims(
+                DEFAULT_TERM_COLS,
+                DEFAULT_TERM_ROWS,
+                Some(-10.0),
+                Some(f64::NAN)
+            ),
             (1147.0, 626.0)
         );
         assert_eq!(
             calc_launch_dims(20, 5, Some(200.0), Some(100.0)),
             (640.0, 380.0)
         );
-        assert_eq!(
-            calc_launch_dims(999, 999, None, None),
-            (1899.0, 1010.0)
-        );
+        assert_eq!(calc_launch_dims(999, 999, None, None), (1899.0, 1010.0));
     }
 }

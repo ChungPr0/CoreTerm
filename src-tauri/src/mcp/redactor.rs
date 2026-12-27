@@ -34,7 +34,6 @@ fn looks_like_secret_key(key: &str) -> bool {
     SECRET_KEY_HINTS.iter().any(|hint| upper.contains(hint))
 }
 
-/// Redacts sensitive values in `input` and returns `(redacted_text, redaction_count)`.
 pub fn redact_sensitive_text(input: &str) -> (String, usize) {
     let mut out = String::with_capacity(input.len());
     let mut count = 0usize;
@@ -87,7 +86,6 @@ fn redact_single_line(line: &str) -> (String, usize) {
         return (line.to_string(), 0);
     }
 
-    // 0. Single-line / minified JSON object or array (e.g. `{"host":"db","password":"secret"}`)
     if (trimmed.starts_with('{') || trimmed.starts_with('['))
         && (trimmed.ends_with('}') || trimmed.ends_with(']') || trimmed.ends_with("},") || trimmed.ends_with("],"))
     {
@@ -96,27 +94,22 @@ fn redact_single_line(line: &str) -> (String, usize) {
         }
     }
 
-    // 1. JSON string array element like `"POSTGRES_PASSWORD=supersecret",` (from `docker inspect`)
     if let Some(res) = try_redact_quoted_env_item(line) {
         return res;
     }
 
-    // 2. Plain `KEY=value` or `export KEY=value` (from `.env` / `env` / `printenv`)
     if let Some(res) = try_redact_dotenv_line(line) {
         return res;
     }
 
-    // 3. Structured credential files (`/etc/shadow`, `.htpasswd`, `.pgpass`, `.netrc`)
     if let Some(res) = try_redact_credential_file_line(line) {
         return res;
     }
 
-    // 4. JSON / YAML `"password": "secret"` or `password: secret`
     if let Some(res) = try_redact_colon_kv(line) {
         return res;
     }
 
-    // 5. Inline Bearer tokens (case-insensitive)
     if let Some(pos) = line.to_ascii_lowercase().find("bearer ") {
         let prefix = &line[..pos + 7];
         return (format!("{prefix}[REDACTED]"), 1);

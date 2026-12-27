@@ -46,12 +46,8 @@ pub struct SshKeyEngine;
 impl SshKeyEngine {
     fn resolve_ssh_keygen_binaries() -> Vec<PathBuf> {
         let mut bins = Vec::new();
-        #[cfg(windows)]
-        if let Some(sys32) = crate::infra::os::system32_dir() {
-            let sys_bin = sys32.join("OpenSSH").join("ssh-keygen.exe");
-            if sys_bin.is_file() {
-                bins.push(sys_bin);
-            }
+        if let Some(sys_bin) = crate::infra::os::openssh_binary("ssh-keygen.exe") {
+            bins.push(sys_bin);
         }
         bins.push(PathBuf::from("ssh-keygen"));
         bins
@@ -154,8 +150,6 @@ impl SshKeyEngine {
 
         fs::write(&priv_path, openssh_pem.as_bytes())?;
         fs::write(&pub_path, public_key_content.as_bytes())?;
-
-        // Lock NTFS ACL on private key to CURRENT_USER only
         restrict_private_key_acl(&priv_path)?;
 
         Ok(GeneratedKeyMaterial {

@@ -1,10 +1,9 @@
 use rusqlite::{params, Connection, OptionalExtension};
 
+use crate::core::defaults::DEFAULT_RECONNECT_INTERVAL_SECS;
 use crate::core::error::{CoreError, CoreResult};
-use crate::infra::db::port_forward_repo;
-use crate::ipc::dto::{
-    HostFullConfigDto, HostProfileSummaryDto, SshOptionsDto, UpdateSshOptionsFieldsDto,
-};
+use crate::infra::db::{port_forward_repo, ssh_options_repo};
+use crate::ipc::dto::{HostFullConfigDto, HostProfileSummaryDto};
 
 pub struct HostRowWrite<'a> {
     pub id: &'a str,
@@ -45,7 +44,7 @@ pub fn list(
             v.secret_ref_id,
             (SELECT COUNT(*) FROM port_forwards pf WHERE pf.host_id = v.id AND pf.is_enabled = 1) AS active_pf_count,
             COALESCE(o.auto_reconnect, 0) AS auto_reconnect,
-            COALESCE(o.reconnect_interval_sec, 2) AS reconnect_interval_sec,
+            COALESCE(o.reconnect_interval_sec, ?1) AS reconnect_interval_sec,
             v.last_connected_at,
             v.created_at,
             v.updated_at
@@ -56,7 +55,7 @@ pub fn list(
         "#,
     )?;
 
-    let rows = stmt.query_map([], |row| {
+    let rows = stmt.query_map(params![DEFAULT_RECONNECT_INTERVAL_SECS], |row| {
         let tags_json: String = row.get(6)?;
         let tags: Vec<String> = serde_json::from_str(&tags_json).unwrap_or_default();
         let secret_ref_id: Option<String> = row.get(12)?;
@@ -175,7 +174,7 @@ pub fn get_detail(conn: &Connection, host_id: &str) -> CoreResult<HostFullConfig
         .optional()?
         .ok_or_else(|| CoreError::NotFound(format!("Host profile not found: {host_id}")))?;
 
-    let options = get_options(conn, host_id)?;
+    let options = ssh_options_repo::get(conn, host_id)?;
     let port_forwards = port_forward_repo::list_by_host(conn, host_id)?;
 
     Ok(HostFullConfigDto {
@@ -197,50 +196,6 @@ pub fn get_detail(conn: &Connection, host_id: &str) -> CoreResult<HostFullConfig
         options,
         port_forwards,
     })
-}
-
-pub fn get_options(conn: &Connection, host_id: &str) -> CoreResult<SshOptionsDto> {
-    let opt = conn
-        .query_row(
-            r#"
-            SELECT host_id, server_alive_interval, server_alive_count_max,
-                   compression, strict_host_key_checking, startup_command,
-                   forward_agent,
-                   COALESCE(auto_reconnect, 0), COALESCE(reconnect_interval_sec, 2)
-            FROM ssh_options
-            WHERE host_id = ?1
-            "#,
-            params![host_id],
-            |row| {
-                let compression: i64 = row.get(3)?;
-                let forward_agent: i64 = row.get(6)?;
-                let auto_reconnect: i64 = row.get(7)?;
-                Ok(SshOptionsDto {
-                    host_id: row.get(0)?,
-                    server_alive_interval: row.get(1)?,
-                    server_alive_count_max: row.get(2)?,
-                    compression: compression != 0,
-                    strict_host_key_checking: row.get(4)?,
-                    startup_command: row.get(5)?,
-                    forward_agent: forward_agent != 0,
-                    auto_reconnect: auto_reconnect != 0,
-                    reconnect_interval_sec: row.get(8)?,
-                })
-            },
-        )
-        .optional()?;
-
-    Ok(opt.unwrap_or(SshOptionsDto {
-        host_id: host_id.to_string(),
-        server_alive_interval: 60,
-        server_alive_count_max: 3,
-        compression: false,
-        strict_host_key_checking: "ACCEPT_NEW".to_string(),
-        startup_command: None,
-        forward_agent: false,
-        auto_reconnect: false,
-        reconnect_interval_sec: 2,
-    }))
 }
 
 pub fn insert_profile(conn: &Connection, row: &HostRowWrite<'_>) -> CoreResult<()> {
@@ -305,110 +260,6 @@ pub fn update_profile(conn: &Connection, row: &HostRowWrite<'_>) -> CoreResult<(
     Ok(())
 }
 
-pub fn insert_options(
-    conn: &Connection,
-    host_id: &str,
-    opts: &UpdateSshOptionsFieldsDto,
-) -> CoreResult<()> {
-    let startup_command = opts
-        .startup_command
-        .as_ref()
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty());
-
-    conn.execute(
-        r#"
-        INSERT INTO ssh_options (
-            host_id, server_alive_interval, server_alive_count_max,
-            compression, strict_host_key_checking, startup_command,
-            forward_agent, auto_reconnect, reconnect_interval_sec
-        ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
-        "#,
-        params![
-            host_id,
-            opts.server_alive_interval.unwrap_or(60),
-            opts.server_alive_count_max.unwrap_or(3),
-            if opts.compression.unwrap_or(false) { 1 } else { 0 },
-            opts.strict_host_key_checking.as_deref().unwrap_or("ACCEPT_NEW"),
-            startup_command,
-            if opts.forward_agent.unwrap_or(false) { 1 } else { 0 },
-            if opts.auto_reconnect.unwrap_or(false) { 1 } else { 0 },
-            opts.reconnect_interval_sec.unwrap_or(2).clamp(1, 60),
-        ],
-    )?;
-    Ok(())
-}
-
-pub fn insert_cloned_options(
-    conn: &Connection,
-    host_id: &str,
-    opts: &SshOptionsDto,
-) -> CoreResult<()> {
-    conn.execute(
-        r#"
-        INSERT INTO ssh_options (
-            host_id, server_alive_interval, server_alive_count_max,
-            compression, strict_host_key_checking, startup_command,
-            forward_agent, auto_reconnect, reconnect_interval_sec
-        ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
-        "#,
-        params![
-            host_id,
-            opts.server_alive_interval,
-            opts.server_alive_count_max,
-            if opts.compression { 1 } else { 0 },
-            opts.strict_host_key_checking,
-            opts.startup_command,
-            if opts.forward_agent { 1 } else { 0 },
-            if opts.auto_reconnect { 1 } else { 0 },
-            opts.reconnect_interval_sec,
-        ],
-    )?;
-    Ok(())
-}
-
-pub fn update_options(
-    conn: &Connection,
-    host_id: &str,
-    opts: UpdateSshOptionsFieldsDto,
-) -> CoreResult<()> {
-    let cur = get_options(conn, host_id)?;
-    let startup_command = match opts.startup_command {
-        Some(s) => {
-            let trimmed = s.trim().to_string();
-            if trimmed.is_empty() { None } else { Some(trimmed) }
-        }
-        None => cur.startup_command,
-    };
-    conn.execute(
-        r#"
-        UPDATE ssh_options
-        SET server_alive_interval = ?2,
-            server_alive_count_max = ?3,
-            compression = ?4,
-            strict_host_key_checking = ?5,
-            startup_command = ?6,
-            forward_agent = ?7,
-            auto_reconnect = ?8,
-            reconnect_interval_sec = ?9,
-            updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
-        WHERE host_id = ?1
-        "#,
-        params![
-            host_id,
-            opts.server_alive_interval.unwrap_or(cur.server_alive_interval),
-            opts.server_alive_count_max.unwrap_or(cur.server_alive_count_max),
-            if opts.compression.unwrap_or(cur.compression) { 1 } else { 0 },
-            opts.strict_host_key_checking.unwrap_or(cur.strict_host_key_checking),
-            startup_command,
-            if opts.forward_agent.unwrap_or(cur.forward_agent) { 1 } else { 0 },
-            if opts.auto_reconnect.unwrap_or(cur.auto_reconnect) { 1 } else { 0 },
-            opts.reconnect_interval_sec.unwrap_or(cur.reconnect_interval_sec).clamp(1, 60),
-        ],
-    )?;
-    Ok(())
-}
-
 pub fn exists(conn: &Connection, host_id: &str) -> CoreResult<bool> {
     let found: Option<String> = conn
         .query_row(
@@ -447,18 +298,6 @@ pub fn set_saved_secret(conn: &Connection, host_id: &str, ref_id: &str) -> CoreR
     conn.execute(
         "UPDATE host_profiles SET password_mode = 'SAVED', secret_ref_id = ?2, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?1",
         params![host_id, ref_id],
-    )?;
-    Ok(())
-}
-
-pub fn set_auto_reconnect(
-    conn: &Connection,
-    host_id: &str,
-    auto_reconnect: bool,
-) -> CoreResult<()> {
-    conn.execute(
-        "UPDATE ssh_options SET auto_reconnect = ?2, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE host_id = ?1",
-        params![host_id, if auto_reconnect { 1 } else { 0 }],
     )?;
     Ok(())
 }

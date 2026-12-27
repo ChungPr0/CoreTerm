@@ -58,6 +58,20 @@ impl JsonRpcResponse {
     }
 }
 
+pub fn is_jsonrpc_initialize(raw: &str) -> bool {
+    let Ok(Value::Object(map)) = serde_json::from_str::<Value>(raw.trim()) else {
+        return false;
+    };
+    map.get("method").and_then(Value::as_str) == Some("initialize")
+}
+
+pub fn is_jsonrpc_notification(raw: &str) -> bool {
+    let Ok(Value::Object(map)) = serde_json::from_str::<Value>(raw.trim()) else {
+        return false;
+    };
+    !map.contains_key("id")
+}
+
 pub fn negotiate_protocol_version(requested: Option<&str>) -> &'static str {
     match requested {
         Some(MCP_PROTOCOL_VERSION_2024) => MCP_PROTOCOL_VERSION_2024,
@@ -119,22 +133,15 @@ pub fn tool_text_result(text: impl Into<String>, is_error: bool) -> Value {
     })
 }
 
-/// Processes a single JSON-RPC 2.0 NDJSON line. Returns `None` for notifications (requests without `id`).
-pub async fn dispatch_rpc_line(
-    line: &str,
+pub fn parse_rpc_request(line: &str) -> Result<JsonRpcRequest, Box<JsonRpcResponse>> {
+    serde_json::from_str(line)
+        .map_err(|e| Box::new(JsonRpcResponse::err(None, -32700, format!("Parse error: {e}"))))
+}
+
+pub async fn dispatch_rpc_request(
+    req: JsonRpcRequest,
     ctx: &ToolExecContext<'_>,
 ) -> Option<JsonRpcResponse> {
-    let req: JsonRpcRequest = match serde_json::from_str(line) {
-        Ok(r) => r,
-        Err(e) => {
-            return Some(JsonRpcResponse::err(
-                None,
-                -32700,
-                format!("Parse error: {e}"),
-            ));
-        }
-    };
-
     if req.jsonrpc.as_deref() != Some("2.0") {
         req.id.as_ref()?;
         return Some(JsonRpcResponse::err(
@@ -174,18 +181,22 @@ pub async fn dispatch_rpc_line(
     Some(resp)
 }
 
-/// Handles an incoming MCP request locally when CoreTerm GUI is offline or MCP is disabled,
-/// so MCP clients stay alive and can lazily reconnect as soon as CoreTerm MCP is enabled.
+#[cfg(test)]
+pub async fn dispatch_rpc_line(
+    line: &str,
+    ctx: &ToolExecContext<'_>,
+) -> Option<JsonRpcResponse> {
+    match parse_rpc_request(line) {
+        Ok(req) => dispatch_rpc_request(req, ctx).await,
+        Err(err) => Some(*err),
+    }
+}
+
+/// Offline fallback so MCP clients stay alive and lazily reconnect once CoreTerm MCP is enabled.
 pub fn dispatch_offline_rpc_line(line: &str) -> Option<JsonRpcResponse> {
-    let req: JsonRpcRequest = match serde_json::from_str(line) {
+    let req = match parse_rpc_request(line) {
         Ok(r) => r,
-        Err(e) => {
-            return Some(JsonRpcResponse::err(
-                None,
-                -32700,
-                format!("Parse error: {e}"),
-            ));
-        }
+        Err(err) => return Some(*err),
     };
 
     req.id.as_ref()?;

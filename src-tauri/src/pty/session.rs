@@ -1,108 +1,22 @@
 use std::io::Write;
 use std::sync::atomic::AtomicBool;
-use std::sync::mpsc::SyncSender;
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
 
 use dashmap::DashMap;
 use portable_pty::{ChildKiller, MasterPty, PtySize};
-use tauri::ipc::Channel;
-use tauri::AppHandle;
 
 use crate::core::defaults::{MIN_PTY_COLS, MIN_PTY_ROWS};
 pub(super) use crate::core::defaults::{
     PTY_BATCH_WINDOW_MS as BATCH_WINDOW_MS, PTY_MAX_BATCH_BYTES as MAX_BATCH_SIZE,
-    PTY_PREWARM_BUFFER_LIMIT as PREWARM_BUFFER_LIMIT, PTY_READ_BUF_BYTES as READ_BUF_SIZE,
+    PTY_READ_BUF_BYTES as READ_BUF_SIZE,
 };
 use crate::core::error::{CoreError, CoreResult};
 use crate::infra::os::elevated_pty;
-use crate::infra::security::TabSecretKind;
 use zeroize::Zeroizing;
 
 use super::askpass::AskpassServerHandle;
-
-pub(super) struct PendingAskpassSecret {
-    pub prompt_type: String,
-    pub is_reusable: bool,
-    pub tx: SyncSender<Option<Zeroizing<String>>>,
-}
-
-pub(super) struct PendingAskpassHostKey {
-    pub tx: SyncSender<Option<String>>,
-}
-
-pub(super) struct StagedSecret {
-    pub kind: TabSecretKind,
-    pub secret: Zeroizing<String>,
-    pub save_to_vault: bool,
-    pub auto_reconnect: Option<bool>,
-}
-
-#[derive(Default)]
-pub(super) struct AskpassSessionBridge {
-    pub pending_secret: Mutex<Option<PendingAskpassSecret>>,
-    pub pending_host_key: Mutex<Option<PendingAskpassHostKey>>,
-    pub staged_secret: Mutex<Option<StagedSecret>>,
-}
-
-impl AskpassSessionBridge {
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    pub fn cancel_pending(&self) {
-        if let Ok(mut guard) = self.pending_secret.lock() {
-            if let Some(pending) = guard.take() {
-                let _ = pending.tx.send(None);
-            }
-        }
-        if let Ok(mut guard) = self.pending_host_key.lock() {
-            if let Some(pending) = guard.take() {
-                let _ = pending.tx.send(None);
-            }
-        }
-    }
-
-    pub fn stage_secret(&self, staged: StagedSecret) {
-        if let Ok(mut guard) = self.staged_secret.lock() {
-            *guard = Some(staged);
-        }
-    }
-
-    pub fn take_staged_secret(&self) -> Option<StagedSecret> {
-        self.staged_secret.lock().ok().and_then(|mut g| g.take())
-    }
-
-    pub fn clear_staged_secret(&self) {
-        if let Ok(mut guard) = self.staged_secret.lock() {
-            *guard = None;
-        }
-    }
-}
-
-pub(super) enum PrewarmSink {
-    Buffering(Vec<u8>),
-    Streaming(tokio::sync::mpsc::Sender<Vec<u8>>),
-    Closed,
-}
-
-pub(super) struct AttachedTabTarget {
-    pub app: AppHandle,
-    pub tab_id: String,
-    pub on_output: Channel<Vec<u8>>,
-    pub batcher_handle: tauri::async_runtime::JoinHandle<()>,
-}
-
-pub(super) struct PrewarmedLocalSession {
-    pub profile: crate::ipc::dto::ShellProfile,
-    pub session: Arc<PtySession>,
-    pub pid: Option<u32>,
-    pub is_admin: bool,
-    pub initial_cols: u16,
-    pub initial_rows: u16,
-    pub sink: Arc<Mutex<PrewarmSink>>,
-    pub attached: Arc<Mutex<Option<AttachedTabTarget>>>,
-}
+use super::ssh::{AskpassSessionBridge, StagedSecret};
 
 pub(super) struct ExitStatusSlot {
     pub lock: Mutex<Option<Option<u32>>>,
@@ -118,7 +32,7 @@ impl ExitStatusSlot {
     }
 }
 
-pub(super) enum PtyBackend {
+pub(super) enum SessionTransport {
     Direct {
         master: Mutex<Option<Box<dyn MasterPty + Send>>>,
         writer: Mutex<Option<Box<dyn Write + Send>>>,
@@ -137,7 +51,7 @@ pub struct PtySession {
     pub host_id: String,
     pub ssh_key_id: Option<String>,
     pub is_admin: bool,
-    pub(super) backend: PtyBackend,
+    pub(super) transport: SessionTransport,
     pub(super) askpass_bridge: Option<Arc<AskpassSessionBridge>>,
     pub(super) askpass_server: Mutex<Option<AskpassServerHandle>>,
     pub(super) manual_disconnect: AtomicBool,
@@ -207,10 +121,7 @@ impl PtySession {
     }
 
     pub(super) fn tab_id(&self) -> String {
-        self.tab_id
-            .lock()
-            .map(|g| g.clone())
-            .unwrap_or_default()
+        self.tab_id.lock().map(|g| g.clone()).unwrap_or_default()
     }
 
     pub(super) fn set_tab_id(&self, next_tab_id: &str) {
@@ -220,8 +131,8 @@ impl PtySession {
     }
 
     pub(super) fn write_bytes(&self, data: &[u8]) -> CoreResult<()> {
-        match &self.backend {
-            PtyBackend::Direct { writer, .. } => {
+        match &self.transport {
+            SessionTransport::Direct { writer, .. } => {
                 let mut guard = writer
                     .lock()
                     .map_err(|e| CoreError::Internal(format!("PTY writer mutex poisoned: {e}")))?;
@@ -233,10 +144,10 @@ impl PtySession {
                 Ok(())
             }
             #[cfg(windows)]
-            PtyBackend::Elevated { pipe_writer, .. } => {
-                let mut w = pipe_writer
-                    .lock()
-                    .map_err(|e| CoreError::Internal(format!("Elevated pipe mutex poisoned: {e}")))?;
+            SessionTransport::Elevated { pipe_writer, .. } => {
+                let mut w = pipe_writer.lock().map_err(|e| {
+                    CoreError::Internal(format!("Elevated pipe mutex poisoned: {e}"))
+                })?;
                 elevated_pty::write_frame(&mut *w, elevated_pty::FRAME_DATA, data)?;
                 Ok(())
             }
@@ -247,8 +158,8 @@ impl PtySession {
         if cols == 0 || rows == 0 {
             return Ok(());
         }
-        match &self.backend {
-            PtyBackend::Direct { master, .. } => {
+        match &self.transport {
+            SessionTransport::Direct { master, .. } => {
                 let guard = master
                     .lock()
                     .map_err(|e| CoreError::Internal(format!("PTY master mutex poisoned: {e}")))?;
@@ -265,10 +176,10 @@ impl PtySession {
                 Ok(())
             }
             #[cfg(windows)]
-            PtyBackend::Elevated { pipe_writer, .. } => {
-                let mut w = pipe_writer
-                    .lock()
-                    .map_err(|e| CoreError::Internal(format!("Elevated pipe mutex poisoned: {e}")))?;
+            SessionTransport::Elevated { pipe_writer, .. } => {
+                let mut w = pipe_writer.lock().map_err(|e| {
+                    CoreError::Internal(format!("Elevated pipe mutex poisoned: {e}"))
+                })?;
                 let mut payload = [0u8; 4];
                 payload[0..2].copy_from_slice(&cols.to_le_bytes());
                 payload[2..4].copy_from_slice(&rows.to_le_bytes());
@@ -284,8 +195,8 @@ impl PtySession {
         }
         let c = cols.max(MIN_PTY_COLS);
         let r = rows.max(MIN_PTY_ROWS);
-        match &self.backend {
-            PtyBackend::Direct { master, .. } => {
+        match &self.transport {
+            SessionTransport::Direct { master, .. } => {
                 let guard = master
                     .lock()
                     .map_err(|e| CoreError::Internal(format!("PTY master mutex poisoned: {e}")))?;
@@ -310,10 +221,10 @@ impl PtySession {
                 Ok(())
             }
             #[cfg(windows)]
-            PtyBackend::Elevated { pipe_writer, .. } => {
-                let mut w = pipe_writer
-                    .lock()
-                    .map_err(|e| CoreError::Internal(format!("Elevated pipe mutex poisoned: {e}")))?;
+            SessionTransport::Elevated { pipe_writer, .. } => {
+                let mut w = pipe_writer.lock().map_err(|e| {
+                    CoreError::Internal(format!("Elevated pipe mutex poisoned: {e}"))
+                })?;
                 let mut payload = [0u8; 4];
                 payload[0..2].copy_from_slice(&c.to_le_bytes());
                 payload[2..4].copy_from_slice(&r.to_le_bytes());
@@ -324,7 +235,7 @@ impl PtySession {
     }
 
     pub(super) fn close_pty_handles(&self) {
-        if let PtyBackend::Direct { master, writer, .. } = &self.backend {
+        if let SessionTransport::Direct { master, writer, .. } = &self.transport {
             if let Ok(mut w) = writer.lock() {
                 drop(w.take());
             }
@@ -336,15 +247,15 @@ impl PtySession {
 
     pub(super) fn terminate(&self) {
         self.shutdown_askpass();
-        match &self.backend {
-            PtyBackend::Direct { killer, .. } => {
+        match &self.transport {
+            SessionTransport::Direct { killer, .. } => {
                 if let Ok(mut k) = killer.lock() {
                     let _ = k.kill();
                 }
                 self.close_pty_handles();
             }
             #[cfg(windows)]
-            PtyBackend::Elevated {
+            SessionTransport::Elevated {
                 pipe_writer,
                 pipe_out,
             } => {
@@ -357,8 +268,8 @@ impl PtySession {
     }
 
     pub(super) fn wait_exit_code(&self) -> Option<u32> {
-        match &self.backend {
-            PtyBackend::Direct { exit_slot, .. } => {
+        match &self.transport {
+            SessionTransport::Direct { exit_slot, .. } => {
                 let guard = exit_slot.lock.lock().ok()?;
                 if let Some(code) = *guard {
                     return code;
@@ -370,7 +281,7 @@ impl PtySession {
                 guard.flatten()
             }
             #[cfg(windows)]
-            PtyBackend::Elevated { .. } => None,
+            SessionTransport::Elevated { .. } => None,
         }
     }
 }
@@ -383,36 +294,5 @@ pub(super) struct InFlightConnectGuard {
 impl Drop for InFlightConnectGuard {
     fn drop(&mut self) {
         self.map.remove(&self.tab_id);
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn askpass_bridge_stages_clears_and_takes_secret_with_vault_metadata() {
-        let bridge = AskpassSessionBridge::new();
-        bridge.stage_secret(StagedSecret {
-            kind: TabSecretKind::Password,
-            secret: Zeroizing::new("pw-123".to_string()),
-            save_to_vault: true,
-            auto_reconnect: Some(true),
-        });
-        bridge.clear_staged_secret();
-        assert!(bridge.take_staged_secret().is_none());
-
-        bridge.stage_secret(StagedSecret {
-            kind: TabSecretKind::KeyPassphrase,
-            secret: Zeroizing::new("pass-456".to_string()),
-            save_to_vault: true,
-            auto_reconnect: None,
-        });
-        let taken = bridge.take_staged_secret().expect("staged secret");
-        assert_eq!(taken.kind, TabSecretKind::KeyPassphrase);
-        assert_eq!(taken.secret.as_str(), "pass-456");
-        assert!(taken.save_to_vault);
-        assert_eq!(taken.auto_reconnect, None);
-        assert!(bridge.take_staged_secret().is_none());
     }
 }

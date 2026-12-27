@@ -173,12 +173,6 @@ impl TabSecretStore {
         });
     }
 
-    #[allow(dead_code)]
-    pub fn clear_all_passphrases(&self) {
-        self.entries
-            .retain(|k, _| k.kind != TabSecretKind::KeyPassphrase);
-    }
-
     pub fn clear_all(&self) {
         self.entries.clear();
         self.host_sudo_secrets.clear();
@@ -268,11 +262,6 @@ mod tests {
         assert!(store
             .get("tab-3", "host-b", TabSecretKind::KeyPassphrase)
             .is_some());
-
-        store.clear_all_passphrases();
-        assert!(store
-            .get("tab-3", "host-b", TabSecretKind::KeyPassphrase)
-            .is_none());
     }
 
     #[test]

@@ -9,13 +9,12 @@ use zeroize::Zeroizing;
 
 use crate::core::defaults::LOCAL_HOST_ID;
 use crate::core::error::{dedupe_error_text, CoreError, CoreResult};
+use crate::core::spawn_detached;
 use crate::hosts::HostService;
 use crate::infra::security::TabSecretStore;
 use crate::ipc::dto::SftpConnectAckDto;
 use crate::keys::KeyService;
-use crate::sftp::auth::{
-    apply_host_key_decision, deliver_secret_decision, PendingPromptSlots,
-};
+use crate::sftp::prompts::{apply_host_key_decision, deliver_secret_decision, PendingPromptSlots};
 use crate::sftp::session::{emit_status, RemoteSftpClient, SftpConnectParams};
 use crate::sftp::transfer::TransferEngine;
 
@@ -58,7 +57,6 @@ impl SftpSessionManager {
         format!("mcp:{}", host_id.trim())
     }
 
-    /// Returns a cached connected MCP `RemoteSftpClient` for `host_id`, or connects a fresh one.
     pub async fn get_or_connect_mcp_client(
         &self,
         app: &AppHandle,
@@ -69,20 +67,12 @@ impl SftpSessionManager {
     ) -> CoreResult<Arc<RemoteSftpClient>> {
         let tab_id = Self::mcp_tab_id(host_id);
         if !force_reconnect {
-            if let Some(slot) = self.sessions.get(&tab_id) {
-                if let TabSessionEntry::Connected { client, .. } = slot.entry.as_ref() {
-                    return Ok(Arc::clone(client));
-                }
+            if let Ok(client) = self.client(&tab_id) {
+                return Ok(client);
             }
         }
         self.connect(app, hosts, keys, &tab_id, host_id).await?;
-        self.sessions
-            .get(&tab_id)
-            .and_then(|slot| match slot.entry.as_ref() {
-                TabSessionEntry::Connected { client, .. } => Some(Arc::clone(client)),
-                TabSessionEntry::Connecting { .. } => None,
-            })
-            .ok_or_else(|| CoreError::Sftp("MCP SFTP session is not connected".to_string()))
+        self.client(&tab_id)
     }
 
     pub fn disconnect_mcp_sessions(&self, app: &AppHandle) {
@@ -95,14 +85,9 @@ impl SftpSessionManager {
         for tab_id in mcp_keys {
             if let Some((_, slot)) = self.sessions.remove(&tab_id) {
                 let app_clone = app.clone();
-                let fut = async move {
+                spawn_detached(async move {
                     Self::teardown_entry(&app_clone, &tab_id, &slot.entry, false).await;
-                };
-                if let Ok(handle) = tokio::runtime::Handle::try_current() {
-                    handle.spawn(fut);
-                } else {
-                    tauri::async_runtime::spawn(fut);
-                }
+                });
             }
         }
     }
@@ -142,7 +127,6 @@ impl SftpSessionManager {
         }
     }
 
-    /// Connects (or replaces) an SFTP session for `tab_id` targeting `host_id`.
     pub async fn connect(
         &self,
         app: &AppHandle,
@@ -271,7 +255,7 @@ impl SftpSessionManager {
         }
         Ok(())
     }
-    
+
     pub fn shutdown_all(&self) {
         let keys: Vec<String> = self.sessions.iter().map(|e| e.key().clone()).collect();
         for tab_id in keys {
@@ -309,9 +293,7 @@ impl SftpSessionManager {
         let entry = self
             .sessions
             .get(tab_id.trim())
-            .ok_or_else(|| {
-                CoreError::NotFound(format!("No active SFTP session for {tab_id}"))
-            })?
+            .ok_or_else(|| CoreError::NotFound(format!("No active SFTP session for {tab_id}")))?
             .entry
             .clone();
         match entry.as_ref() {
@@ -355,7 +337,15 @@ impl SftpSessionManager {
         }
     }
 
-    pub(super) fn connected_parts(
+    pub fn client(&self, tab_id: &str) -> CoreResult<Arc<RemoteSftpClient>> {
+        self.connected_parts(tab_id).map(|(client, _)| client)
+    }
+
+    pub fn transfers(&self, tab_id: &str) -> CoreResult<Arc<TransferEngine>> {
+        self.connected_parts(tab_id).map(|(_, transfers)| transfers)
+    }
+
+    fn connected_parts(
         &self,
         tab_id: &str,
     ) -> CoreResult<(Arc<RemoteSftpClient>, Arc<TransferEngine>)> {

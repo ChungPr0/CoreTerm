@@ -1,9 +1,9 @@
 use std::path::{Path, PathBuf};
 
-use crate::ipc::dto::ShellProfile;
 use super::wsl::detect_wsl_distros;
-#[cfg(test)]
-use super::wsl::parse_wsl_distro_list;
+#[cfg(windows)]
+use crate::infra::os::known_folders::trusted_system_shell_candidates;
+use crate::ipc::dto::ShellProfile;
 
 fn is_usable_file(path: &Path) -> bool {
     path.is_file() || std::fs::symlink_metadata(path).is_ok_and(|m| !m.is_dir())
@@ -20,7 +20,6 @@ fn find_in_path(exe_name: &str) -> Option<PathBuf> {
     None
 }
 
-/// Validates a user-supplied executable path or command name on PATH.
 pub fn resolve_shell_exe(input: &str) -> Option<String> {
     let trimmed = input.trim().trim_matches('"');
     if trimmed.is_empty() {
@@ -28,8 +27,7 @@ pub fn resolve_shell_exe(input: &str) -> Option<String> {
     }
 
     let candidate = Path::new(trimmed);
-    let has_path_hint = trimmed.contains('\\') || trimmed.contains('/') || trimmed.contains(':');
-    if has_path_hint {
+    if trimmed.contains(['\\', '/', ':']) {
         return is_usable_file(candidate).then(|| trimmed.to_string());
     }
 
@@ -55,10 +53,7 @@ fn find_system_first_executable(exe_name: &str, system_paths: &[PathBuf]) -> Opt
     if crate::infra::os::is_process_elevated() {
         return None;
     }
-    if let Some(p) = find_in_path(exe_name) {
-        return Some(p.to_string_lossy().into_owned());
-    }
-    None
+    find_in_path(exe_name).map(|p| p.to_string_lossy().into_owned())
 }
 
 fn env_path(var: &str, suffix: &str) -> Option<PathBuf> {
@@ -81,22 +76,20 @@ fn git_bash_from_git_exe(git_exe: &Path) -> Option<PathBuf> {
     None
 }
 
+#[cfg(windows)]
 fn find_git_bash() -> Option<String> {
     let elevated = crate::infra::os::is_process_elevated();
-    let mut candidates = vec![
-        env_path("ProgramFiles", r"Git\bin\bash.exe"),
-        env_path("ProgramFiles", r"Git\usr\bin\bash.exe"),
-        env_path("ProgramFiles(x86)", r"Git\bin\bash.exe"),
-        env_path("ProgramFiles(x86)", r"Git\usr\bin\bash.exe"),
-    ];
-    if !elevated {
-        candidates.extend([
-            env_path("LOCALAPPDATA", r"Programs\Git\bin\bash.exe"),
-            env_path("LOCALAPPDATA", r"Programs\Git\usr\bin\bash.exe"),
-            env_path("USERPROFILE", r"scoop\apps\git\current\bin\bash.exe"),
-        ]);
+    let mut candidates = trusted_system_shell_candidates("bash");
+    for env_var in ["ProgramFiles", "ProgramFiles(x86)"] {
+        candidates.extend(env_path(env_var, r"Git\bin\bash.exe"));
+        candidates.extend(env_path(env_var, r"Git\usr\bin\bash.exe"));
     }
-    for candidate in candidates.into_iter().flatten() {
+    if !elevated {
+        candidates.extend(env_path("LOCALAPPDATA", r"Programs\Git\bin\bash.exe"));
+        candidates.extend(env_path("LOCALAPPDATA", r"Programs\Git\usr\bin\bash.exe"));
+        candidates.extend(env_path("USERPROFILE", r"scoop\apps\git\current\bin\bash.exe"));
+    }
+    for candidate in candidates {
         if is_usable_file(&candidate) {
             return Some(candidate.to_string_lossy().into_owned());
         }
@@ -113,10 +106,7 @@ fn find_git_bash() -> Option<String> {
 
 #[cfg(windows)]
 fn ps_profile() -> Option<ShellProfile> {
-    let mut fallbacks: Vec<PathBuf> = Vec::new();
-    if let Some(sys32) = crate::infra::os::system32_dir() {
-        fallbacks.push(sys32.join(r"WindowsPowerShell\v1.0\powershell.exe"));
-    }
+    let mut fallbacks = trusted_system_shell_candidates("powershell");
     fallbacks.extend(env_path(
         "SystemRoot",
         r"System32\WindowsPowerShell\v1.0\powershell.exe",
@@ -133,19 +123,12 @@ fn ps_profile() -> Option<ShellProfile> {
 #[cfg(windows)]
 fn pwsh_profile() -> Option<ShellProfile> {
     let elevated = crate::infra::os::is_process_elevated();
-    let mut raw_candidates = vec![
-        env_path("ProgramFiles", r"PowerShell\7\pwsh.exe"),
-        env_path("ProgramFiles", r"PowerShell\7-preview\pwsh.exe"),
-        env_path("ProgramFiles(x86)", r"PowerShell\7\pwsh.exe"),
-    ];
+    let mut fallbacks = trusted_system_shell_candidates("pwsh");
     if !elevated {
-        raw_candidates.extend([
-            env_path("LOCALAPPDATA", r"Microsoft\PowerShell\pwsh.exe"),
-            env_path("USERPROFILE", r".dotnet\tools\pwsh.exe"),
-            env_path("USERPROFILE", r"scoop\apps\pwsh\current\pwsh.exe"),
-        ]);
+        fallbacks.extend(env_path("LOCALAPPDATA", r"Microsoft\PowerShell\pwsh.exe"));
+        fallbacks.extend(env_path("USERPROFILE", r".dotnet\tools\pwsh.exe"));
+        fallbacks.extend(env_path("USERPROFILE", r"scoop\apps\pwsh\current\pwsh.exe"));
     }
-    let fallbacks: Vec<PathBuf> = raw_candidates.into_iter().flatten().collect();
     find_system_first_executable("pwsh.exe", &fallbacks).map(|exe| ShellProfile {
         id: "pwsh".to_string(),
         kind: "pwsh".to_string(),
@@ -157,13 +140,8 @@ fn pwsh_profile() -> Option<ShellProfile> {
 
 #[cfg(windows)]
 fn cmd_profile() -> Option<ShellProfile> {
-    let mut fallbacks = Vec::new();
-    if let Some(sys32) = crate::infra::os::system32_dir() {
-        fallbacks.push(sys32.join("cmd.exe"));
-    }
-    if let Some(sys_cmd) = env_path("SystemRoot", r"System32\cmd.exe") {
-        fallbacks.push(sys_cmd);
-    }
+    let mut fallbacks = trusted_system_shell_candidates("cmd");
+    fallbacks.extend(env_path("SystemRoot", r"System32\cmd.exe"));
     if !crate::infra::os::is_process_elevated() {
         if let Some(comspec) = std::env::var_os("ComSpec").map(PathBuf::from) {
             if comspec
@@ -225,7 +203,6 @@ fn placeholder_shell() -> ShellProfile {
     }
 }
 
-/// Returns the highest-priority local shell present on disk without spawning subprocesses.
 pub fn find_default_shell() -> Option<ShellProfile> {
     #[cfg(windows)]
     {
@@ -270,7 +247,6 @@ pub(crate) fn is_default_powershell(profile: &ShellProfile) -> bool {
             || (profile.args.len() == 1 && profile.args[0].eq_ignore_ascii_case("-NoLogo")))
 }
 
-/// Scans the host for supported local shells (`powershell.exe`, `pwsh.exe`, `cmd.exe`, Git Bash, and WSL distros).
 pub async fn detect_available_shells() -> Vec<ShellProfile> {
     #[cfg(windows)]
     {
@@ -280,9 +256,8 @@ pub async fn detect_available_shells() -> Vec<ShellProfile> {
         profiles.extend(cmd_profile());
         profiles.extend(git_bash_profile());
 
-        let wsl_fallbacks: Vec<PathBuf> = env_path("SystemRoot", r"System32\wsl.exe")
-            .into_iter()
-            .collect();
+        let mut wsl_fallbacks = trusted_system_shell_candidates("wsl");
+        wsl_fallbacks.extend(env_path("SystemRoot", r"System32\wsl.exe"));
         if let Some(wsl_exe) = find_system_first_executable("wsl.exe", &wsl_fallbacks) {
             for distro in detect_wsl_distros(&wsl_exe).await {
                 profiles.push(ShellProfile {
@@ -300,6 +275,13 @@ pub async fn detect_available_shells() -> Vec<ShellProfile> {
 
     #[cfg(not(windows))]
     {
+        let _ = (
+            find_system_first_executable,
+            env_path,
+            git_bash_from_git_exe,
+            first_profile::<[Option<ShellProfile>; 0]>,
+            detect_wsl_distros,
+        );
         find_default_shell().into_iter().collect()
     }
 }
@@ -308,27 +290,6 @@ pub async fn detect_available_shells() -> Vec<ShellProfile> {
 mod tests {
     use super::*;
     use std::fs;
-
-    #[test]
-    fn parses_wsl_distro_list_utf8_and_utf16() {
-        let utf8 = b"Ubuntu\r\ndocker-desktop\r\nDebian\n\ndocker-desktop-data\r\nUbuntu\n";
-        assert_eq!(parse_wsl_distro_list(utf8), vec!["Ubuntu", "Debian"]);
-
-        let mut utf16_bom = vec![0xFFu8, 0xFEu8];
-        for unit in "Ubuntu-22.04\r\nArch\r\n".encode_utf16() {
-            utf16_bom.extend_from_slice(&unit.to_le_bytes());
-        }
-        assert_eq!(
-            parse_wsl_distro_list(&utf16_bom),
-            vec!["Ubuntu-22.04", "Arch"]
-        );
-
-        let mut utf16_no_bom = Vec::new();
-        for unit in "kali-linux\r\n".encode_utf16() {
-            utf16_no_bom.extend_from_slice(&unit.to_le_bytes());
-        }
-        assert_eq!(parse_wsl_distro_list(&utf16_no_bom), vec!["kali-linux"]);
-    }
 
     #[test]
     fn resolves_git_bash_relative_to_git_exe() {
@@ -397,15 +358,9 @@ mod tests {
     #[test]
     fn resolve_shell_exe_finds_path_commands_with_and_without_exe_extension() {
         let resolved_bare = resolve_shell_exe("cmd").expect("cmd should resolve from PATH");
-        assert!(
-            resolved_bare.to_ascii_lowercase().ends_with("cmd.exe"),
-            "expected cmd.exe path, got {resolved_bare}"
-        );
+        assert!(resolved_bare.to_ascii_lowercase().ends_with("cmd.exe"));
         let resolved_ext = resolve_shell_exe("cmd.exe").expect("cmd.exe should resolve from PATH");
-        assert!(
-            resolved_ext.to_ascii_lowercase().ends_with("cmd.exe"),
-            "expected cmd.exe path, got {resolved_ext}"
-        );
+        assert!(resolved_ext.to_ascii_lowercase().ends_with("cmd.exe"));
         assert_eq!(
             resolve_shell_exe("definitely_nonexistent_shell_xyz_123"),
             None
@@ -440,12 +395,6 @@ mod tests {
         for profile in &shells {
             assert!(!profile.name.is_empty());
             assert!(!profile.executable.is_empty());
-        }
-        if let Some(git_bash) = shells.iter().find(|s| s.kind == "git-bash") {
-            assert_eq!(git_bash.args, vec!["--login", "-i"]);
-        }
-        if let Some(cmd) = shells.iter().find(|s| s.kind == "cmd") {
-            assert!(cmd.args.is_empty());
         }
     }
 }

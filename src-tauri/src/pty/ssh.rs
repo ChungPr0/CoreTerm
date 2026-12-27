@@ -1,12 +1,13 @@
 use std::collections::HashSet;
 use std::ffi::OsString;
-use std::sync::mpsc::sync_channel;
-use std::sync::Arc;
+use std::sync::mpsc::{sync_channel, SyncSender};
+use std::sync::{Arc, Mutex};
 
 use tauri::{AppHandle, Emitter};
 use zeroize::Zeroizing;
 
 use crate::core::error::{CoreError, CoreResult};
+use crate::core::net_rules::format_port_conflict_error;
 use crate::hosts::HostService;
 use crate::infra::security::{TabSecretKind, TabSecretStore};
 use crate::ipc::dto::{PortForwardStatusDto, SessionHostKeyPromptEventDto};
@@ -20,9 +21,66 @@ use crate::pty::expect::ExpectSignal;
 use crate::ssh::{ActiveTunnelRegistry, SshCommandCompiler};
 
 use super::events::{emit_auth_prompt, emit_host_key_prompt, emit_status};
-use super::types::{
-    AskpassSessionBridge, PendingAskpassHostKey, PendingAskpassSecret, PtySession,
-};
+use super::session::PtySession;
+
+pub(super) struct PendingAskpassSecret {
+    pub prompt_type: String,
+    pub is_reusable: bool,
+    pub tx: SyncSender<Option<Zeroizing<String>>>,
+}
+
+pub(super) struct PendingAskpassHostKey {
+    pub tx: SyncSender<Option<String>>,
+}
+
+pub(super) struct StagedSecret {
+    pub kind: TabSecretKind,
+    pub secret: Zeroizing<String>,
+    pub save_to_vault: bool,
+    pub auto_reconnect: Option<bool>,
+}
+
+#[derive(Default)]
+pub(super) struct AskpassSessionBridge {
+    pub pending_secret: Mutex<Option<PendingAskpassSecret>>,
+    pub pending_host_key: Mutex<Option<PendingAskpassHostKey>>,
+    pub staged_secret: Mutex<Option<StagedSecret>>,
+}
+
+impl AskpassSessionBridge {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn cancel_pending(&self) {
+        if let Ok(mut guard) = self.pending_secret.lock() {
+            if let Some(pending) = guard.take() {
+                let _ = pending.tx.send(None);
+            }
+        }
+        if let Ok(mut guard) = self.pending_host_key.lock() {
+            if let Some(pending) = guard.take() {
+                let _ = pending.tx.send(None);
+            }
+        }
+    }
+
+    pub fn stage_secret(&self, staged: StagedSecret) {
+        if let Ok(mut guard) = self.staged_secret.lock() {
+            *guard = Some(staged);
+        }
+    }
+
+    pub fn take_staged_secret(&self) -> Option<StagedSecret> {
+        self.staged_secret.lock().ok().and_then(|mut g| g.take())
+    }
+
+    pub fn clear_staged_secret(&self) {
+        if let Ok(mut guard) = self.staged_secret.lock() {
+            *guard = None;
+        }
+    }
+}
 
 pub(super) struct SshLaunchPlan {
     pub args: Vec<OsString>,
@@ -88,14 +146,12 @@ pub(super) fn prepare_ssh_launch(
             skipped_rule_ids.insert(p.rule_id.clone());
         } else if p.status == "CONFLICT_EXTERNAL" {
             if strategy == "ABORT" {
-                let msg = format!(
-                    "Port {}:{} is already in use by {} (PID {})",
-                    p.bind_address,
+                let msg = format_port_conflict_error(
+                    &p.bind_address,
                     p.bind_port,
-                    p.conflicting_process_name
-                        .as_deref()
-                        .unwrap_or("another process"),
-                    p.conflicting_pid.unwrap_or(0)
+                    &p.status,
+                    p.conflicting_pid,
+                    p.conflicting_process_name.as_deref(),
                 );
                 emit_status(
                     app,
@@ -205,10 +261,7 @@ pub(super) fn spawn_ssh_askpass_server(ctx: SshAskpassContext) -> CoreResult<Ask
                     },
                 );
 
-                rx.recv()
-                    .ok()
-                    .flatten()
-                    .map(Zeroizing::new)
+                rx.recv().ok().flatten().map(Zeroizing::new)
             }
             AskpassDecision::PromptUserSecret {
                 prompt_type,
@@ -360,5 +413,36 @@ pub(super) fn handle_expect_signal(
                 None,
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn askpass_bridge_stages_clears_and_takes_secret_with_vault_metadata() {
+        let bridge = AskpassSessionBridge::new();
+        bridge.stage_secret(StagedSecret {
+            kind: TabSecretKind::Password,
+            secret: Zeroizing::new("pw-123".to_string()),
+            save_to_vault: true,
+            auto_reconnect: Some(true),
+        });
+        bridge.clear_staged_secret();
+        assert!(bridge.take_staged_secret().is_none());
+
+        bridge.stage_secret(StagedSecret {
+            kind: TabSecretKind::KeyPassphrase,
+            secret: Zeroizing::new("pass-456".to_string()),
+            save_to_vault: true,
+            auto_reconnect: None,
+        });
+        let taken = bridge.take_staged_secret().expect("staged secret");
+        assert_eq!(taken.kind, TabSecretKind::KeyPassphrase);
+        assert_eq!(taken.secret.as_str(), "pass-456");
+        assert!(taken.save_to_vault);
+        assert_eq!(taken.auto_reconnect, None);
+        assert!(bridge.take_staged_secret().is_none());
     }
 }

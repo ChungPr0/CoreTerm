@@ -7,10 +7,11 @@ use tokio_util::sync::CancellationToken;
 use tracing::{info, warn};
 use uuid::Uuid;
 
+use crate::core::defaults::DEFAULT_BIND_ADDRESS;
+use crate::core::net_rules::format_port_conflict_error;
+use crate::core::now_ms;
 use crate::sftp::session::RemoteSftpClient;
 use crate::ssh::ActiveTunnelRegistry;
-
-use super::approval::McpApprovalCoordinator;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -32,7 +33,7 @@ struct ActiveMcpTunnel {
 }
 
 /// Manages live ephemeral TCP port forwards over pooled `russh` `direct-tcpip` channels,
-/// synchronized with CoreTerm's `ActiveTunnelRegistry` to avoid port collisions with SSH tabs.
+/// synchronized with `ActiveTunnelRegistry` to avoid port collisions with SSH tabs.
 #[derive(Clone)]
 pub struct McpTunnelManager {
     tunnels: Arc<DashMap<String, ActiveMcpTunnel>>,
@@ -68,7 +69,7 @@ impl McpTunnelManager {
         target_host: &str,
         target_port: u16,
     ) -> Result<McpTunnelDto, String> {
-        let bind_addr = normalize_bind_address(bind_address)?;
+        let bind_addr = normalize_loopback_bind_address(bind_address)?;
         let tgt_host = target_host.trim();
         if tgt_host.is_empty() {
             return Err("Target host cannot be empty".to_string());
@@ -79,17 +80,13 @@ impl McpTunnelManager {
 
         let probe = self.registry.check_single_port(&bind_addr, bind_port);
         if probe.status != "AVAILABLE" {
-            let reason = match probe.conflicting_process_name {
-                Some(name) => format!(
-                    "Local port {bind_addr}:{bind_port} is already in use by {name} (PID {})",
-                    probe.conflicting_pid.unwrap_or(0)
-                ),
-                None => format!(
-                    "Local port {bind_addr}:{bind_port} is already in use ({})",
-                    probe.status
-                ),
-            };
-            return Err(reason);
+            return Err(format_port_conflict_error(
+                &bind_addr,
+                bind_port,
+                &probe.status,
+                probe.conflicting_pid,
+                probe.conflicting_process_name.as_deref(),
+            ));
         }
 
         let listener = TcpListener::bind((bind_addr.as_str(), bind_port))
@@ -116,7 +113,7 @@ impl McpTunnelManager {
             bind_port,
             target_host: tgt_host.to_string(),
             target_port,
-            created_at_ms: McpApprovalCoordinator::now_ms(),
+            created_at_ms: now_ms(),
         };
 
         self.tunnels.insert(
@@ -196,11 +193,7 @@ impl McpTunnelManager {
             .iter()
             .find(|e| e.value().info.bind_port == bind_port)
             .map(|e| e.key().clone())?;
-        if self.close_tunnel(&found_id) {
-            Some(found_id)
-        } else {
-            None
-        }
+        self.close_tunnel(&found_id).then_some(found_id)
     }
 
     pub fn close_all(&self) {
@@ -211,12 +204,12 @@ impl McpTunnelManager {
     }
 }
 
-fn normalize_bind_address(raw: &str) -> Result<String, String> {
+fn normalize_loopback_bind_address(raw: &str) -> Result<String, String> {
     let trimmed = raw.trim();
     if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("localhost") {
-        return Ok("127.0.0.1".to_string());
+        return Ok(DEFAULT_BIND_ADDRESS.to_string());
     }
-    if matches!(trimmed, "127.0.0.1" | "::1") {
+    if trimmed == DEFAULT_BIND_ADDRESS || trimmed == "::1" {
         return Ok(trimmed.to_string());
     }
     Err(format!(
@@ -229,11 +222,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn validates_and_normalizes_bind_address() {
-        assert_eq!(normalize_bind_address("").unwrap(), "127.0.0.1");
-        assert_eq!(normalize_bind_address("localhost").unwrap(), "127.0.0.1");
-        assert_eq!(normalize_bind_address("::1").unwrap(), "::1");
-        assert!(normalize_bind_address("0.0.0.0").is_err());
-        assert!(normalize_bind_address("192.168.1.5").is_err());
+    fn validates_and_normalizes_loopback_bind_address() {
+        assert_eq!(normalize_loopback_bind_address("").unwrap(), "127.0.0.1");
+        assert_eq!(
+            normalize_loopback_bind_address("localhost").unwrap(),
+            "127.0.0.1"
+        );
+        assert_eq!(normalize_loopback_bind_address("::1").unwrap(), "::1");
+        assert!(normalize_loopback_bind_address("0.0.0.0").is_err());
+        assert!(normalize_loopback_bind_address("192.168.1.5").is_err());
     }
 }

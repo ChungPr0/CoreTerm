@@ -3,7 +3,7 @@ use russh_sftp::protocol::{OpenFlags, StatusCode};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 use crate::core::error::{CoreError, CoreResult};
-use crate::core::path_guard::normalize_remote_path;
+use crate::core::remote_path::normalize_remote_path;
 use crate::core::text_guard::{
     decode_editable_utf8, validate_editable_size, MAX_EDITABLE_FILE_BYTES,
 };

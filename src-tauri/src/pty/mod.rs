@@ -6,10 +6,10 @@ pub mod expect;
 mod local;
 pub mod manager;
 mod prewarm;
+pub mod session;
 pub mod shells;
 mod spawn;
 mod ssh;
-mod types;
 mod wsl;
 
 pub use manager::PtySessionManager;

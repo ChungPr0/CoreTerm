@@ -108,7 +108,7 @@ impl ExpectStateMachine {
             || lower.contains("too many authentication failures")
             || lower.contains("no more authentication methods to try")
         {
-            let reason = Self::extract_last_line(&clean);
+            let reason = extract_last_non_empty_line(&clean);
             self.rolling_buf.clear();
             return ExpectSignal::AuthFailed { reason };
         }
@@ -154,7 +154,7 @@ impl ExpectStateMachine {
             .unwrap_or("")
             .to_string();
         let line = if matched_line.is_empty() {
-            Self::extract_last_line(clean)
+            extract_last_non_empty_line(clean)
         } else {
             matched_line
         };
@@ -196,15 +196,15 @@ impl ExpectStateMachine {
                     && !trimmed.to_lowercase().contains("key"))
         })
     }
+}
 
-    fn extract_last_line(buf: &str) -> String {
-        buf.lines()
-            .rev()
-            .find(|l| !l.trim().is_empty())
-            .unwrap_or("")
-            .trim()
-            .to_string()
-    }
+pub(crate) fn extract_last_non_empty_line(text: &str) -> String {
+    text.lines()
+        .rev()
+        .find(|line| !line.trim().is_empty())
+        .unwrap_or("")
+        .trim()
+        .to_string()
 }
 
 pub(crate) fn extract_algo_and_fingerprint(buf: &str) -> (String, String) {

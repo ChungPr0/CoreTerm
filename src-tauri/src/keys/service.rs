@@ -5,8 +5,9 @@ use uuid::Uuid;
 use zeroize::Zeroizing;
 
 use crate::core::error::{CoreError, CoreResult};
-use crate::core::path_guard::{clean_display_path, validate_delete_path};
+use crate::core::path_utils::path_components_equal;
 use crate::infra::db::{key_repo, SqliteDb};
+use crate::infra::local_fs::validate_delete_path;
 use crate::infra::os::restrict_private_key_dir_acl;
 use crate::infra::security::SecretVault;
 use crate::ipc::dto::{
@@ -34,19 +35,6 @@ impl KeyService {
         })
     }
 
-    fn normalized_dir_eq(a: &Path, b: &Path) -> bool {
-        let sa = clean_display_path(a);
-        let sb = clean_display_path(b);
-        #[cfg(windows)]
-        {
-            sa.eq_ignore_ascii_case(&sb)
-        }
-        #[cfg(not(windows))]
-        {
-            sa == sb
-        }
-    }
-
     fn is_direct_managed_key_file(&self, path: &Path) -> bool {
         let Ok(canon_keys_dir) = fs::canonicalize(&self.keys_dir) else {
             return false;
@@ -68,12 +56,12 @@ impl KeyService {
                 };
                 canon_path
                     .parent()
-                    .is_some_and(|p| Self::normalized_dir_eq(p, &canon_keys_dir))
+                    .is_some_and(|p| path_components_equal(p, &canon_keys_dir))
             }
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => path
                 .parent()
                 .and_then(|p| fs::canonicalize(p).ok())
-                .is_some_and(|canon_parent| Self::normalized_dir_eq(&canon_parent, &canon_keys_dir)),
+                .is_some_and(|canon_parent| path_components_equal(&canon_parent, &canon_keys_dir)),
             Err(_) => false,
         }
     }
@@ -106,7 +94,10 @@ impl KeyService {
         let mut conn = self.db.lock_conn()?;
         if let Err(err) = key_repo::validate_unique_name(&conn, &name) {
             let _ = fs::remove_file(&generated.private_key_path);
-            let _ = fs::remove_file(format!("{}.pub", generated.private_key_path.to_string_lossy()));
+            let _ = fs::remove_file(format!(
+                "{}.pub",
+                generated.private_key_path.to_string_lossy()
+            ));
             return Err(err);
         }
 
@@ -155,7 +146,8 @@ impl KeyService {
         let has_pw_hint = req.passphrase.as_ref().is_some_and(|p| !p.is_empty());
         let preview = SshKeyEngine::inspect_key_file(src_path, has_pw_hint);
 
-        if let Some(existing_name) = key_repo::find_name_by_fingerprint(&conn, &preview.fingerprint)? {
+        if let Some(existing_name) = key_repo::find_name_by_fingerprint(&conn, &preview.fingerprint)?
+        {
             return Err(CoreError::Validation(format!(
                 "This SSH key already exists in Vault as \"{existing_name}\" (duplicate key fingerprint)."
             )));
@@ -276,79 +268,5 @@ impl KeyService {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use tempfile::tempdir;
-
-    #[test]
-    fn deletes_managed_key_inside_keys_dir_and_rejects_outside_files() {
-        let tmp = tempdir().expect("tempdir");
-        let db = SqliteDb::init(tmp.path()).expect("init db");
-        let vault = SecretVault::new_in_memory();
-        let svc = KeyService::new(db, vault, tmp.path()).expect("key service");
-
-        let created = svc
-            .generate(GenerateSshKeyRequestDto {
-                name: "managed-ed25519".to_string(),
-                key_type: "ED25519".to_string(),
-                comment: Some("test@coreterm".to_string()),
-                passphrase: Some("pass123".to_string()),
-                set_default: false,
-            })
-            .expect("generate key");
-
-        let priv_path = PathBuf::from(&created.private_key_path);
-        let pub_path = PathBuf::from(format!("{}.pub", created.private_key_path));
-        assert!(priv_path.is_file());
-        assert!(pub_path.is_file());
-        assert!(svc.is_direct_managed_key_file(&priv_path));
-        assert!(svc.is_direct_managed_key_file(&pub_path));
-
-        let db_file = tmp.path().join("data").join("app.db");
-        assert!(!svc.is_direct_managed_key_file(&db_file));
-        let nested_dir = svc.keys_dir.join("nested");
-        fs::create_dir_all(&nested_dir).unwrap();
-        let nested_file = nested_dir.join("sub.key");
-        fs::write(&nested_file, b"sub").unwrap();
-        assert!(!svc.is_direct_managed_key_file(&nested_file));
-
-        let res = svc.delete(&created.id, true).expect("delete managed key");
-        assert!(res.deleted);
-        assert!(!priv_path.exists());
-        assert!(!pub_path.exists());
-
-        #[cfg(windows)]
-        let protected_target = std::env::var("WINDIR")
-            .map(|w| PathBuf::from(w).join("win.ini"))
-            .unwrap_or_else(|_| PathBuf::from(r"C:\Windows\win.ini"));
-        #[cfg(not(windows))]
-        let protected_target = PathBuf::from("/etc/hosts");
-
-        if protected_target.is_file() {
-            let mut conn = svc.db.lock_conn().expect("lock db");
-            let protected_str = protected_target.to_string_lossy().into_owned();
-            key_repo::insert(
-                &mut conn,
-                &key_repo::NewKeyRecord {
-                    id: "protected-key-ref",
-                    name: "protected-ref",
-                    key_type: "IMPORTED",
-                    private_key_path: &protected_str,
-                    public_key_content: None,
-                    fingerprint: "SHA256:protected-test",
-                    has_passphrase: false,
-                    secret_ref_id: None,
-                    set_default: false,
-                },
-            )
-            .expect("insert protected key ref");
-            drop(conn);
-
-            assert!(
-                svc.delete("protected-key-ref", true).is_err(),
-                "KeyService::delete must refuse deleting files outside keys_dir in protected dirs"
-            );
-            assert!(protected_target.is_file());
-        }
-    }
-}
+#[path = "service_tests.rs"]
+mod tests;

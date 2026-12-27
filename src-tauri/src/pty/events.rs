@@ -16,7 +16,7 @@ use crate::ipc::events::{
 };
 use crate::ssh::ActiveTunnelRegistry;
 
-use super::types::{PtySession, BATCH_WINDOW_MS, MAX_BATCH_SIZE};
+use super::session::{PtySession, BATCH_WINDOW_MS, MAX_BATCH_SIZE};
 
 pub(super) struct ReaderExitCtx<'a> {
     pub sessions_map: &'a DashMap<String, Arc<PtySession>>,

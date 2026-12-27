@@ -1,6 +1,6 @@
-use std::collections::{HashSet, VecDeque};
+use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 use dashmap::DashMap;
 use serde::{Deserialize, Serialize};
@@ -8,14 +8,13 @@ use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 use tokio::sync::oneshot;
 use uuid::Uuid;
 
-use crate::ipc::events::{
-    EVENT_MCP_ACTIVITY, EVENT_MCP_APPROVAL_REQUEST, EVENT_MCP_APPROVAL_RESOLVED,
-};
+use crate::core::now_ms;
+use crate::ipc::events::{EVENT_MCP_APPROVAL_REQUEST, EVENT_MCP_APPROVAL_RESOLVED};
 
+use super::activity::{McpActivityEntryDto, McpActivityLog};
 use super::policy::RiskLevel;
 
 const APPROVAL_TIMEOUT_SECS: u64 = 120;
-const MAX_ACTIVITY_ENTRIES: usize = 100;
 pub const APPROVAL_POPUP_WINDOW_LABEL: &str = "mcp-approval";
 const APPROVAL_POPUP_WIDTH: f64 = 512.0;
 const APPROVAL_POPUP_INITIAL_HEIGHT: f64 = 320.0;
@@ -46,25 +45,6 @@ pub struct McpApprovalRequestDto {
     pub created_at_ms: u64,
 }
 
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub struct McpActivityEntryDto {
-    pub id: String,
-    pub timestamp_ms: u64,
-    pub client_id: Option<String>,
-    pub client_name: Option<String>,
-    pub client_version: Option<String>,
-    pub tool_name: String,
-    pub target: Option<String>,
-    pub summary: String,
-    /// `"SUCCESS"` | `"REDACTED"` | `"DENIED"` | `"ERROR"`
-    pub status: String,
-    pub duration_ms: u64,
-    pub request_json: String,
-    pub response_json: String,
-    pub detail: Option<String>,
-}
-
 struct PendingApproval {
     tx: oneshot::Sender<ApprovalDecision>,
     dto: McpApprovalRequestDto,
@@ -74,7 +54,7 @@ struct PendingApproval {
 pub struct McpApprovalCoordinator {
     pending: Arc<DashMap<String, PendingApproval>>,
     session_trusted_hosts: Arc<DashMap<String, HashSet<String>>>,
-    activity: Arc<Mutex<VecDeque<McpActivityEntryDto>>>,
+    activity: McpActivityLog,
     app: Arc<Mutex<Option<AppHandle>>>,
 }
 
@@ -83,7 +63,7 @@ impl McpApprovalCoordinator {
         Self {
             pending: Arc::new(DashMap::new()),
             session_trusted_hosts: Arc::new(DashMap::new()),
-            activity: Arc::new(Mutex::new(VecDeque::with_capacity(MAX_ACTIVITY_ENTRIES))),
+            activity: McpActivityLog::new(app.clone()),
             app: Arc::new(Mutex::new(app)),
         }
     }
@@ -158,13 +138,6 @@ impl McpApprovalCoordinator {
         let _ = popup.set_focus();
     }
 
-    pub fn now_ms() -> u64 {
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map(|d| d.as_millis() as u64)
-            .unwrap_or(0)
-    }
-
     pub fn is_host_trusted_for_session(&self, host_id: &str, client_id: Option<&str>) -> bool {
         let key = client_id.unwrap_or("");
         self.session_trusted_hosts
@@ -207,40 +180,19 @@ impl McpApprovalCoordinator {
     }
 
     pub fn record_activity(&self, entry: McpActivityEntryDto) {
-        if let Ok(mut guard) = self.activity.lock() {
-            if guard.len() >= MAX_ACTIVITY_ENTRIES {
-                guard.pop_front();
-            }
-            guard.push_back(entry.clone());
-        }
-        if let Some(app) = self.get_app() {
-            let _ = app.emit(EVENT_MCP_ACTIVITY, &entry);
-        }
+        self.activity.record(entry);
     }
 
     pub fn list_activity(&self) -> Vec<McpActivityEntryDto> {
-        self.activity
-            .lock()
-            .map(|g| g.iter().rev().cloned().collect())
-            .unwrap_or_default()
+        self.activity.list()
     }
 
     pub fn clear_activity(&self) {
-        if let Ok(mut guard) = self.activity.lock() {
-            guard.clear();
-        }
+        self.activity.clear();
     }
 
     pub fn remove_activity_for_clients(&self, client_ids: &[String]) {
-        if client_ids.is_empty() {
-            return;
-        }
-        if let Ok(mut guard) = self.activity.lock() {
-            guard.retain(|entry| match entry.client_id.as_deref() {
-                Some(cid) => !client_ids.iter().any(|id| id == cid),
-                None => true,
-            });
-        }
+        self.activity.remove_for_clients(client_ids);
     }
 
     pub fn resolve_approval(&self, request_id: &str, decision: ApprovalDecision) -> bool {
@@ -266,8 +218,6 @@ impl McpApprovalCoordinator {
         self.hide_approval_popup_if_idle();
     }
 
-    /// Requests approval from the CoreTerm GUI user if required by `risk`.
-    /// Auto-allows `AutoReadOnly` and session-trusted `ApprovalRequired` calls.
     #[allow(clippy::too_many_arguments)]
     pub async fn check_or_request(
         &self,
@@ -319,7 +269,7 @@ impl McpApprovalCoordinator {
             detail,
             can_redact: risk == RiskLevel::SensitiveRead,
             can_trust_session: risk == RiskLevel::ApprovalRequired && host_id.is_some(),
-            created_at_ms: Self::now_ms(),
+            created_at_ms: now_ms(),
         };
 
         self.pending.insert(
@@ -333,20 +283,19 @@ impl McpApprovalCoordinator {
         let _ = app.emit(EVENT_MCP_APPROVAL_REQUEST, &payload);
         self.surface_approval_ui(&app);
 
-        let decision = match tokio::time::timeout(Duration::from_secs(APPROVAL_TIMEOUT_SECS), rx)
-            .await
-        {
-            Ok(Ok(d)) => d,
-            Ok(Err(_)) => ApprovalDecision::Deny,
-            Err(_) => {
-                self.pending.remove(&request_id);
-                let _ = app.emit(EVENT_MCP_APPROVAL_RESOLVED, &request_id);
-                self.hide_approval_popup_if_idle();
-                return Err(format!(
-                    "Approval timed out after {APPROVAL_TIMEOUT_SECS}s in CoreTerm UI."
-                ));
-            }
-        };
+        let decision =
+            match tokio::time::timeout(Duration::from_secs(APPROVAL_TIMEOUT_SECS), rx).await {
+                Ok(Ok(d)) => d,
+                Ok(Err(_)) => ApprovalDecision::Deny,
+                Err(_) => {
+                    self.pending.remove(&request_id);
+                    let _ = app.emit(EVENT_MCP_APPROVAL_RESOLVED, &request_id);
+                    self.hide_approval_popup_if_idle();
+                    return Err(format!(
+                        "Approval timed out after {APPROVAL_TIMEOUT_SECS}s in CoreTerm UI."
+                    ));
+                }
+            };
 
         if decision == ApprovalDecision::AllowSessionForHost {
             if let Some(hid) = host_id {
@@ -365,8 +314,7 @@ impl McpApprovalCoordinator {
         if main_visible {
             self.hide_approval_popup();
             if let Some(win) = app.get_webview_window("main") {
-                let _ = win.unminimize();
-                let _ = win.set_focus();
+                crate::infra::os::restore_and_focus_window(&win);
             }
             return;
         }
@@ -468,11 +416,9 @@ mod tests {
             ApprovalDecision::AllowOnce
         );
 
-        // Trust is scoped to the granting client session.
         assert!(!coord.is_host_trusted_for_session("h1", Some("c2")));
 
-        // Destructive must NEVER bypass approval even when host is session-trusted.
-        let destructive_res = coord
+        assert!(coord
             .check_or_request(
                 RiskLevel::AlwaysPromptDestructive,
                 "coreterm_ssh_exec",
@@ -484,7 +430,7 @@ mod tests {
                 "docker compose down -v".to_string(),
                 "docker compose down -v".to_string(),
             )
-            .await;
-        assert!(destructive_res.is_err());
+            .await
+            .is_err());
     }
 }

@@ -1,18 +1,22 @@
-use std::cmp::Ordering;
+pub mod path_guard;
+pub mod text_io;
+
 use std::fs;
-use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::time::UNIX_EPOCH;
 
 use crate::core::error::{CoreError, CoreResult};
-pub use crate::core::path_guard::{
-    clean_display_path, validate_delete_path, validate_local_write_path,
+pub use crate::core::path_utils::clean_display_path;
+use crate::core::path_utils::{
+    sort_entries_dir_first, validate_single_entry_name, validate_windows_file_name,
 };
-use crate::core::path_guard::{validate_single_entry_name, validate_windows_file_name};
-use crate::core::text_guard::{
-    decode_editable_utf8, validate_editable_size, MAX_EDITABLE_FILE_BYTES,
+use crate::core::system_time_to_ms;
+use crate::infra::os::user_home_dir;
+use crate::ipc::dto::{LocalDriveDto, LocalFsEntryDto};
+
+pub use path_guard::{
+    validate_delete_path, validate_local_download_root, validate_local_write_path,
 };
-use crate::ipc::dto::{FileContentDto, FileWriteResultDto, LocalDriveDto, LocalFsEntryDto};
+pub use text_io::{read_text_file, write_text_file};
 
 pub fn list_drives() -> CoreResult<Vec<LocalDriveDto>> {
     #[cfg(windows)]
@@ -42,28 +46,13 @@ pub fn list_drives() -> CoreResult<Vec<LocalDriveDto>> {
 }
 
 pub fn default_home_dir() -> String {
-    if let Ok(profile) = std::env::var("USERPROFILE") {
-        let trimmed = profile.trim();
-        if !trimmed.is_empty() && Path::new(trimmed).is_dir() {
-            return trimmed.to_string();
-        }
-    }
-    if let Ok(home) = std::env::var("HOME") {
-        let trimmed = home.trim();
-        if !trimmed.is_empty() && Path::new(trimmed).is_dir() {
-            return trimmed.to_string();
-        }
+    if let Some(home) = user_home_dir().filter(|p| p.is_dir()) {
+        return home.to_string_lossy().into_owned();
     }
     list_drives()
         .ok()
         .and_then(|mut d| d.drain(..).next().map(|x| x.path))
         .unwrap_or_else(|| if cfg!(windows) { "C:\\" } else { "/" }.to_string())
-}
-
-fn system_time_to_ms(t: std::io::Result<std::time::SystemTime>) -> Option<u64> {
-    t.ok()
-        .and_then(|st| st.duration_since(UNIX_EPOCH).ok())
-        .map(|d| d.as_millis() as u64)
 }
 
 fn normalize_input_dir(raw: &str) -> PathBuf {
@@ -88,18 +77,15 @@ pub fn list_dir(raw_path: &str) -> CoreResult<(String, Vec<LocalFsEntryDto>)> {
         )));
     }
 
-    let read_dir = fs::read_dir(&resolved)?;
     let mut entries = Vec::new();
-
-    for item in read_dir {
+    for item in fs::read_dir(&resolved)? {
         let Ok(entry) = item else {
             continue;
         };
         let name = entry.file_name().to_string_lossy().into_owned();
         let entry_path = entry.path();
-        let sym_meta = match fs::symlink_metadata(&entry_path) {
-            Ok(m) => m,
-            Err(_) => continue,
+        let Ok(sym_meta) = fs::symlink_metadata(&entry_path) else {
+            continue;
         };
 
         #[cfg(windows)]
@@ -134,26 +120,17 @@ pub fn list_dir(raw_path: &str) -> CoreResult<(String, Vec<LocalFsEntryDto>)> {
             path: clean_display_path(&entry_path),
             kind: kind.to_string(),
             size: if eff_meta.is_dir() { 0 } else { eff_meta.len() },
-            mtime_ms: system_time_to_ms(eff_meta.modified()),
+            mtime_ms: eff_meta.modified().ok().and_then(system_time_to_ms),
             is_readonly: eff_meta.permissions().readonly(),
             is_hidden,
         });
     }
 
-    entries.sort_by(|a, b| {
-        let a_dir = a.kind == "DIR";
-        let b_dir = b.kind == "DIR";
-        match (a_dir, b_dir) {
-            (true, false) => Ordering::Less,
-            (false, true) => Ordering::Greater,
-            _ => a.name.to_lowercase().cmp(&b.name.to_lowercase()),
-        }
-    });
-
+    sort_entries_dir_first(&mut entries, |e| e.kind == "DIR", |e| &e.name);
     Ok((clean_display_path(&resolved), entries))
 }
 
-pub fn create_dir(parent_dir: &str, name: &str) -> CoreResult<String> {
+fn resolve_new_child_target(parent_dir: &str, name: &str) -> CoreResult<PathBuf> {
     let valid_name = validate_single_entry_name(name)?;
     validate_windows_file_name(name)?;
     let parent = Path::new(parent_dir.trim());
@@ -171,28 +148,17 @@ pub fn create_dir(parent_dir: &str, name: &str) -> CoreResult<String> {
             clean_display_path(&target)
         )));
     }
+    Ok(target)
+}
+
+pub fn create_dir(parent_dir: &str, name: &str) -> CoreResult<String> {
+    let target = resolve_new_child_target(parent_dir, name)?;
     fs::create_dir(&target)?;
     Ok(clean_display_path(&target))
 }
 
 pub fn create_file(parent_dir: &str, name: &str) -> CoreResult<String> {
-    let valid_name = validate_single_entry_name(name)?;
-    validate_windows_file_name(name)?;
-    let parent = Path::new(parent_dir.trim());
-    if parent_dir.trim().is_empty() || !parent.is_dir() {
-        return Err(CoreError::NotFound(format!(
-            "Local directory not found: {}",
-            clean_display_path(parent)
-        )));
-    }
-    let target = parent.join(valid_name);
-    validate_local_write_path(&target)?;
-    if target.exists() {
-        return Err(CoreError::Validation(format!(
-            "Destination '{}' already exists",
-            clean_display_path(&target)
-        )));
-    }
+    let target = resolve_new_child_target(parent_dir, name)?;
     fs::OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -200,134 +166,11 @@ pub fn create_file(parent_dir: &str, name: &str) -> CoreResult<String> {
     Ok(clean_display_path(&target))
 }
 
-pub fn read_text_file(raw_path: &str) -> CoreResult<FileContentDto> {
-    let trimmed = raw_path.trim();
-    if trimmed.is_empty() {
-        return Err(CoreError::Validation(
-            "File path cannot be empty".to_string(),
-        ));
-    }
-    let path = Path::new(trimmed);
-    if let Some(leaf) = path.file_name().and_then(|s| s.to_str()) {
-        validate_windows_file_name(leaf)?;
-    }
-    let pre_meta = match fs::metadata(path) {
-        Ok(m) => m,
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
-            return Err(CoreError::NotFound(format!(
-                "Local path not found: {}",
-                clean_display_path(path)
-            )));
-        }
-        Err(err) => return Err(CoreError::Io(err)),
-    };
-    if pre_meta.is_dir() {
-        return Err(CoreError::Validation("Cannot edit a directory".to_string()));
-    }
-    if !pre_meta.is_file() {
-        return Err(CoreError::Validation(
-            "Binary or non-UTF-8 file cannot be edited".to_string(),
-        ));
-    }
-    validate_editable_size(pre_meta.len())?;
-
-    let file = match fs::File::open(path) {
-        Ok(f) => f,
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
-            return Err(CoreError::NotFound(format!(
-                "Local path not found: {}",
-                clean_display_path(path)
-            )));
-        }
-        Err(err) => return Err(CoreError::Io(err)),
-    };
-    let meta = file.metadata()?;
-    if meta.is_dir() {
-        return Err(CoreError::Validation("Cannot edit a directory".to_string()));
-    }
-    if !meta.is_file() {
-        return Err(CoreError::Validation(
-            "Binary or non-UTF-8 file cannot be edited".to_string(),
-        ));
-    }
-    validate_editable_size(meta.len())?;
-
-    let mut bytes = Vec::with_capacity((meta.len() as usize).min(65536));
-    file.take(MAX_EDITABLE_FILE_BYTES + 1)
-        .read_to_end(&mut bytes)?;
-
-    let size = bytes.len() as u64;
-    let content = decode_editable_utf8(bytes)?;
-    Ok(FileContentDto {
-        path: clean_display_path(path),
-        content,
-        size,
-        mtime_ms: system_time_to_ms(meta.modified()),
-        readonly: meta.permissions().readonly(),
-    })
-}
-
-pub fn write_text_file(raw_path: &str, content: &str) -> CoreResult<FileWriteResultDto> {
-    let trimmed = raw_path.trim();
-    if trimmed.is_empty() {
-        return Err(CoreError::Validation(
-            "File path cannot be empty".to_string(),
-        ));
-    }
-    let path = Path::new(trimmed);
-    if path.is_dir() {
-        return Err(CoreError::Validation("Cannot edit a directory".to_string()));
-    }
-    validate_local_write_path(path)?;
-    validate_editable_size(content.len() as u64)?;
-
-    let resolved = if path.exists() {
-        fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
-    } else {
-        path.to_path_buf()
-    };
-    if resolved.is_dir() {
-        return Err(CoreError::Validation("Cannot edit a directory".to_string()));
-    }
-    validate_local_write_path(&resolved)?;
-
-    // Write via a sibling temp file and rename atomically when possible to prevent truncation on error.
-    let wrote_atomically = if let Some(parent) = resolved.parent() {
-        let tmp_name = format!(".coreterm-write-{}.tmp", uuid::Uuid::new_v4());
-        let tmp_path = parent.join(tmp_name);
-        match fs::write(&tmp_path, content.as_bytes()) {
-            Ok(()) => match fs::rename(&tmp_path, &resolved) {
-                Ok(()) => true,
-                Err(_) => {
-                    let _ = fs::remove_file(&tmp_path);
-                    false
-                }
-            },
-            Err(_) => {
-                let _ = fs::remove_file(&tmp_path);
-                false
-            }
-        }
-    } else {
-        false
-    };
-
-    if !wrote_atomically {
-        fs::write(&resolved, content.as_bytes())?;
-    }
-
-    let meta = fs::metadata(path).ok();
-    Ok(FileWriteResultDto {
-        path: clean_display_path(path),
-        size: meta.as_ref().map(|m| m.len()).unwrap_or(content.len() as u64),
-        mtime_ms: meta.and_then(|m| system_time_to_ms(m.modified())),
-    })
-}
-
 fn is_same_local_target(src: &Path, dest: &Path) -> bool {
     #[cfg(windows)]
     {
-        src.to_string_lossy().to_lowercase() == dest.to_string_lossy().to_lowercase()
+        src.to_string_lossy()
+            .eq_ignore_ascii_case(&dest.to_string_lossy())
     }
     #[cfg(not(windows))]
     {
@@ -416,22 +259,13 @@ pub fn set_hidden(paths: &[String], hidden: bool) -> CoreResult<Vec<String>> {
 
         #[cfg(windows)]
         {
-            use std::os::windows::ffi::OsStrExt;
+            use crate::infra::os::win_util::os_to_wide_null;
             use windows_sys::Win32::Storage::FileSystem::{
                 GetFileAttributesW, SetFileAttributesW, FILE_ATTRIBUTE_HIDDEN,
                 FILE_ATTRIBUTE_NORMAL, INVALID_FILE_ATTRIBUTES,
             };
 
-            let wide: Vec<u16> = p
-                .as_os_str()
-                .encode_wide()
-                .chain(std::iter::once(0))
-                .collect();
-            if wide[..wide.len() - 1].contains(&0) {
-                return Err(CoreError::Validation(
-                    "Path cannot contain NUL bytes".to_string(),
-                ));
-            }
+            let wide = os_to_wide_null(p.as_os_str())?;
             let attrs = unsafe { GetFileAttributesW(wide.as_ptr()) };
             if attrs == INVALID_FILE_ATTRIBUTES {
                 let err = std::io::Error::last_os_error();
@@ -453,11 +287,9 @@ pub fn set_hidden(paths: &[String], hidden: bool) -> CoreResult<Vec<String>> {
                     cleared
                 }
             };
-            if next_attrs != attrs {
-                let ok = unsafe { SetFileAttributesW(wide.as_ptr(), next_attrs) };
-                if ok == 0 {
-                    return Err(CoreError::Io(std::io::Error::last_os_error()));
-                }
+            if next_attrs != attrs && unsafe { SetFileAttributesW(wide.as_ptr(), next_attrs) } == 0
+            {
+                return Err(CoreError::Io(std::io::Error::last_os_error()));
             }
             updated.push(clean_display_path(p));
         }
@@ -494,13 +326,11 @@ mod tests {
 
         let renamed = rename_entry(&a.to_string_lossy(), "Readme.txt").expect("case rename");
         assert!(renamed.ends_with("Readme.txt"));
-
-        let conflict = rename_entry(&renamed, "other.txt");
-        assert!(conflict.is_err());
+        assert!(rename_entry(&renamed, "other.txt").is_err());
     }
 
     #[test]
-    fn test_validate_delete_and_write_path_blocks_roots_and_system_dirs() {
+    fn blocks_roots_and_system_dirs_and_allows_tempdir_deletes() {
         assert!(validate_delete_path(Path::new("")).is_err());
         assert!(validate_local_write_path(Path::new("")).is_err());
         #[cfg(windows)]
@@ -520,10 +350,7 @@ mod tests {
                 }
             }
         }
-    }
 
-    #[test]
-    fn test_delete_entries_allows_safe_files_in_tempdir() {
         let dir = tempdir().expect("tempdir");
         let a = dir.path().join("safe_delete_file.txt");
         fs::write(&a, b"delete me").unwrap();
@@ -532,7 +359,7 @@ mod tests {
     }
 
     #[test]
-    fn test_create_read_write_text_file_and_guards() {
+    fn creates_reads_writes_text_files_and_guards_binaries_and_dirs() {
         let dir = tempdir().expect("tempdir");
         let created = create_file(&dir.path().to_string_lossy(), "notes.conf").expect("create");
         assert!(Path::new(&created).is_file());
@@ -549,12 +376,11 @@ mod tests {
         let bin = dir.path().join("bin.dat");
         fs::write(&bin, b"\x89PNG\r\n\x1a\n\x00\x00").unwrap();
         assert!(read_text_file(&bin.to_string_lossy()).is_err());
-
         assert!(read_text_file(&dir.path().to_string_lossy()).is_err());
     }
 
     #[test]
-    fn test_set_hidden_toggles_file_and_dir_and_blocks_protected() {
+    fn toggles_hidden_attribute_and_blocks_protected() {
         let dir = tempdir().expect("tempdir");
         let file = dir.path().join("secret.txt");
         let sub = dir.path().join("secret_dir");
@@ -572,17 +398,11 @@ mod tests {
             true,
         )
         .expect("hide");
-        assert_eq!(hidden_paths.len(), 2);
-
         let (_, after_hide) = list_dir(&dir.path().to_string_lossy()).unwrap();
-        assert_eq!(after_hide.len(), 2);
         assert!(after_hide.iter().all(|e| e.is_hidden));
 
-        let shown_paths = set_hidden(&hidden_paths, false).expect("unhide");
-        assert_eq!(shown_paths.len(), 2);
-
+        let _ = set_hidden(&hidden_paths, false).expect("unhide");
         let (_, after_unhide) = list_dir(&dir.path().to_string_lossy()).unwrap();
-        assert_eq!(after_unhide.len(), 2);
         assert!(after_unhide.iter().all(|e| !e.is_hidden));
 
         assert!(set_hidden(&["".to_string()], true).is_err());

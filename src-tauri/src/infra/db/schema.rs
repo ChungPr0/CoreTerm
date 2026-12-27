@@ -1,12 +1,14 @@
+use std::time::Duration;
+
 use rusqlite::Connection;
 
+use crate::core::defaults::SQLITE_BUSY_TIMEOUT_MS;
 use crate::core::error::CoreResult;
 
 pub const PRAGMA_INIT_SQL: &str = r#"
 PRAGMA foreign_keys = ON;
 PRAGMA journal_mode = WAL;
 PRAGMA synchronous = NORMAL;
-PRAGMA busy_timeout = 5000;
 "#;
 
 pub const SCHEMA_DDL_SQL: &str = r#"
@@ -94,6 +96,7 @@ CREATE INDEX IF NOT EXISTS idx_port_forwards_host_enabled ON port_forwards(host_
 "#;
 
 pub fn configure_and_migrate(conn: &Connection) -> CoreResult<()> {
+    conn.busy_timeout(Duration::from_millis(SQLITE_BUSY_TIMEOUT_MS))?;
     conn.execute_batch(PRAGMA_INIT_SQL)?;
     conn.execute_batch(SCHEMA_DDL_SQL)?;
     let has_sort_order: bool = conn
@@ -107,7 +110,6 @@ pub fn configure_and_migrate(conn: &Connection) -> CoreResult<()> {
             [],
         )?;
     }
-    // Drop removed CPU/RAM telemetry columns on existing databases.
     let ssh_opt_cols: Vec<String> = conn
         .prepare("PRAGMA table_info(ssh_options)")?
         .query_map([], |r| r.get::<_, String>(1))?
@@ -118,11 +120,55 @@ pub fn configure_and_migrate(conn: &Connection) -> CoreResult<()> {
             conn.execute(&format!("ALTER TABLE ssh_options DROP COLUMN {legacy_col}"), [])?;
         }
     }
-    // Settings moved to localStorage; clean up legacy table on existing DBs.
     conn.execute("DROP TABLE IF EXISTS app_settings", [])?;
     let _ = conn.execute(
         "INSERT OR IGNORE INTO host_groups (name) SELECT DISTINCT TRIM(group_name) FROM host_profiles WHERE TRIM(group_name) <> ''",
         [],
     );
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use rusqlite::params;
+    use tempfile::tempdir;
+
+    use crate::infra::db::SqliteDb;
+
+    #[test]
+    fn initializes_sqlite_schema_and_pragmas() {
+        let dir = tempdir().expect("create temp dir");
+        let db = SqliteDb::init(dir.path()).expect("init database");
+
+        let conn = db.lock_conn().unwrap();
+        let fk_enabled: i64 = conn
+            .query_row("PRAGMA foreign_keys;", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(fk_enabled, 1);
+
+        let journal_mode: String = conn
+            .query_row("PRAGMA journal_mode;", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(journal_mode.to_lowercase(), "wal");
+
+        for table in ["ssh_keys", "host_profiles", "ssh_options", "port_forwards"] {
+            let count: i64 = conn
+                .query_row(
+                    "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=?1",
+                    params![table],
+                    |r| r.get(0),
+                )
+                .unwrap();
+            assert_eq!(count, 1);
+        }
+
+        let legacy_count: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='app_settings'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(legacy_count, 0);
+    }
 }

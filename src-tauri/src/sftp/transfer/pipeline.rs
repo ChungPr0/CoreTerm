@@ -14,7 +14,9 @@ use super::conflict::{
 use super::job::{TransferDirection, TransferJobRecord};
 use crate::core::defaults::{SFTP_COPY_CHUNK_BYTES, SFTP_PROGRESS_EMIT_INTERVAL_MS};
 use crate::core::error::{dedupe_error_text, CoreError, CoreResult};
-use crate::core::path_guard::{remote_leaf_name, validate_local_write_path};
+use crate::core::remote_path::remote_file_name;
+use crate::core::system_time_to_ms;
+use crate::infra::local_fs::validate_local_write_path;
 use crate::ipc::events::EVENT_SFTP_TRANSFER_PROGRESS;
 use crate::sftp::error_map::is_permission_denied_error;
 
@@ -85,11 +87,7 @@ pub async fn run_transfer_checking_conflict(
             validate_local_write_path(Path::new(&dest_path))?;
             match tokio::fs::metadata(&dest_path).await {
                 Ok(m) => {
-                    let mtime = m
-                        .modified()
-                        .ok()
-                        .and_then(|st| st.duration_since(std::time::UNIX_EPOCH).ok())
-                        .map(|d| d.as_millis() as u64);
+                    let mtime = m.modified().ok().and_then(system_time_to_ms);
                     Some((m.len(), mtime, m.is_dir()))
                 }
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
@@ -134,7 +132,7 @@ pub async fn run_transfer_checking_conflict(
                     validate_local_write_path(Path::new(&dest_path))?;
                 }
                 let leaf = match job.direction {
-                    TransferDirection::Upload => remote_leaf_name(&dest_path).to_string(),
+                    TransferDirection::Upload => remote_file_name(&dest_path).to_string(),
                     TransferDirection::Download => Path::new(&dest_path)
                         .file_name()
                         .map(|n| n.to_string_lossy().into_owned())

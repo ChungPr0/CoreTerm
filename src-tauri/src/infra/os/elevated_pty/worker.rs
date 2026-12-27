@@ -15,8 +15,9 @@ mod win_worker {
         DEFAULT_TERM_COLS, DEFAULT_TERM_ROWS, MIN_PTY_COLS, MIN_PTY_ROWS, PTY_READ_BUF_BYTES,
     };
     use crate::infra::os::elevated_pty::pipe::{
-        is_valid_coreterm_pipe_base, open_client_pipe, verify_pipe_server_pid, OwnedHandle,
+        is_valid_coreterm_pipe_base, open_client_pipe, verify_pipe_server_pid,
     };
+    use crate::infra::os::win_util::OwnedHandle;
     use crate::infra::os::elevated_pty::protocol::{
         read_frame, write_frame, FRAME_CLEAR, FRAME_CLOSE, FRAME_DATA, FRAME_ERROR, FRAME_EXIT,
         FRAME_HANDSHAKE, FRAME_RESIZE,

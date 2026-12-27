@@ -41,25 +41,23 @@ pub async fn sftp_submit_secret(
     save_to_vault: Option<bool>,
     auto_reconnect: Option<bool>,
 ) -> AppResult<()> {
-    state
-        .sftp_manager
-        .submit_secret(&tab_id, secret, save_to_vault.unwrap_or(false), auto_reconnect)
+    state.sftp_manager.submit_secret(
+        &tab_id,
+        secret,
+        save_to_vault.unwrap_or(false),
+        auto_reconnect,
+    )
 }
 
 #[tauri::command(rename_all = "snake_case")]
-pub async fn sftp_cancel_sudo_prompt(
-    state: State<'_, AppState>,
-    tab_id: String,
-) -> AppResult<()> {
+pub async fn sftp_cancel_sudo_prompt(state: State<'_, AppState>, tab_id: String) -> AppResult<()> {
     state.sftp_manager.cancel_sudo_prompt(&tab_id)
 }
 
 #[tauri::command(rename_all = "snake_case")]
-pub async fn sftp_elevate(
-    state: State<'_, AppState>,
-    tab_id: String,
-) -> AppResult<()> {
-    state.sftp_manager.elevate_sudo(&tab_id).await
+pub async fn sftp_elevate(state: State<'_, AppState>, tab_id: String) -> AppResult<()> {
+    let client = state.sftp_manager.client(&tab_id)?;
+    client.ensure_sudo_backend().await.map(|_| ())
 }
 
 #[tauri::command(rename_all = "snake_case")]
@@ -78,10 +76,8 @@ pub async fn sftp_list_dir(
     path: String,
     use_sudo: Option<bool>,
 ) -> AppResult<SftpListDirResultDto> {
-    let (resolved, entries) = state
-        .sftp_manager
-        .remote_list_dir(&tab_id, &path, use_sudo.unwrap_or(false))
-        .await?;
+    let client = state.sftp_manager.client(&tab_id)?;
+    let (resolved, entries) = client.list_dir(&path, use_sudo.unwrap_or(false)).await?;
     Ok(SftpListDirResultDto {
         path: resolved,
         entries,
@@ -96,9 +92,9 @@ pub async fn sftp_create_dir(
     name: String,
     use_sudo: Option<bool>,
 ) -> AppResult<String> {
-    state
-        .sftp_manager
-        .remote_create_dir(&tab_id, &parent_dir, &name, use_sudo.unwrap_or(false))
+    let client = state.sftp_manager.client(&tab_id)?;
+    client
+        .create_dir(&parent_dir, &name, use_sudo.unwrap_or(false))
         .await
 }
 
@@ -110,9 +106,9 @@ pub async fn sftp_create_file(
     name: String,
     use_sudo: Option<bool>,
 ) -> AppResult<String> {
-    state
-        .sftp_manager
-        .remote_create_file(&tab_id, &parent_dir, &name, use_sudo.unwrap_or(false))
+    let client = state.sftp_manager.client(&tab_id)?;
+    client
+        .create_file(&parent_dir, &name, use_sudo.unwrap_or(false))
         .await
 }
 
@@ -123,10 +119,8 @@ pub async fn sftp_read_file(
     path: String,
     use_sudo: Option<bool>,
 ) -> AppResult<FileContentDto> {
-    state
-        .sftp_manager
-        .remote_read_file(&tab_id, &path, use_sudo.unwrap_or(false))
-        .await
+    let client = state.sftp_manager.client(&tab_id)?;
+    client.read_text_file(&path, use_sudo.unwrap_or(false)).await
 }
 
 #[tauri::command(rename_all = "snake_case")]
@@ -137,9 +131,9 @@ pub async fn sftp_write_file(
     content: String,
     use_sudo: Option<bool>,
 ) -> AppResult<FileWriteResultDto> {
-    state
-        .sftp_manager
-        .remote_write_file(&tab_id, &path, &content, use_sudo.unwrap_or(false))
+    let client = state.sftp_manager.client(&tab_id)?;
+    client
+        .write_text_file(&path, &content, use_sudo.unwrap_or(false))
         .await
 }
 
@@ -151,9 +145,9 @@ pub async fn sftp_rename(
     new_name: String,
     use_sudo: Option<bool>,
 ) -> AppResult<String> {
-    state
-        .sftp_manager
-        .remote_rename(&tab_id, &old_path, &new_name, use_sudo.unwrap_or(false))
+    let client = state.sftp_manager.client(&tab_id)?;
+    client
+        .rename_entry(&old_path, &new_name, use_sudo.unwrap_or(false))
         .await
 }
 
@@ -164,9 +158,9 @@ pub async fn sftp_delete(
     paths: Vec<String>,
     use_sudo: Option<bool>,
 ) -> AppResult<()> {
-    state
-        .sftp_manager
-        .remote_delete(&tab_id, paths, use_sudo.unwrap_or(false))
+    let client = state.sftp_manager.client(&tab_id)?;
+    client
+        .delete_entries(&paths, use_sudo.unwrap_or(false))
         .await
 }
 
@@ -178,10 +172,8 @@ pub async fn sftp_chmod(
     mode: u32,
     use_sudo: Option<bool>,
 ) -> AppResult<()> {
-    state
-        .sftp_manager
-        .remote_chmod(&tab_id, &path, mode, use_sudo.unwrap_or(false))
-        .await
+    let client = state.sftp_manager.client(&tab_id)?;
+    client.chmod(&path, mode, use_sudo.unwrap_or(false)).await
 }
 
 #[tauri::command(rename_all = "snake_case")]
@@ -193,10 +185,9 @@ pub async fn sftp_upload(
     conflict_policy: String,
     use_sudo: Option<bool>,
 ) -> AppResult<Vec<SftpTransferJobDto>> {
-    state
-        .sftp_manager
+    let transfers = state.sftp_manager.transfers(&tab_id)?;
+    transfers
         .enqueue_uploads(
-            &tab_id,
             local_paths,
             remote_dir,
             conflict_policy,
@@ -214,10 +205,9 @@ pub async fn sftp_download(
     conflict_policy: String,
     use_sudo: Option<bool>,
 ) -> AppResult<Vec<SftpTransferJobDto>> {
-    state
-        .sftp_manager
+    let transfers = state.sftp_manager.transfers(&tab_id)?;
+    transfers
         .enqueue_downloads(
-            &tab_id,
             remote_paths,
             local_dir,
             conflict_policy,
@@ -232,7 +222,7 @@ pub async fn sftp_pause_transfer(
     tab_id: String,
     job_id: String,
 ) -> AppResult<()> {
-    state.sftp_manager.pause_transfer(&tab_id, &job_id)
+    state.sftp_manager.transfers(&tab_id)?.pause_job(&job_id)
 }
 
 #[tauri::command(rename_all = "snake_case")]
@@ -241,7 +231,7 @@ pub async fn sftp_resume_transfer(
     tab_id: String,
     job_id: String,
 ) -> AppResult<()> {
-    state.sftp_manager.resume_transfer(&tab_id, &job_id)
+    state.sftp_manager.transfers(&tab_id)?.resume_job(&job_id)
 }
 
 #[tauri::command(rename_all = "snake_case")]
@@ -250,7 +240,10 @@ pub async fn sftp_retry_transfer_sudo(
     tab_id: String,
     job_id: String,
 ) -> AppResult<()> {
-    state.sftp_manager.retry_transfer_sudo(&tab_id, &job_id)
+    state
+        .sftp_manager
+        .transfers(&tab_id)?
+        .retry_job_with_sudo(&job_id)
 }
 
 #[tauri::command(rename_all = "snake_case")]
@@ -259,7 +252,7 @@ pub async fn sftp_cancel_transfer(
     tab_id: String,
     job_id: String,
 ) -> AppResult<()> {
-    state.sftp_manager.cancel_transfer(&tab_id, &job_id)
+    state.sftp_manager.transfers(&tab_id)?.cancel_job(&job_id)
 }
 
 #[tauri::command(rename_all = "snake_case")]
@@ -272,7 +265,8 @@ pub async fn sftp_resolve_conflict(
 ) -> AppResult<()> {
     state
         .sftp_manager
-        .resolve_conflict(&tab_id, &conflict_id, &action, apply_to_all)
+        .transfers(&tab_id)?
+        .resolve_conflict(&conflict_id, &action, apply_to_all)
 }
 
 #[tauri::command(rename_all = "snake_case")]
@@ -285,7 +279,8 @@ pub async fn sftp_resolve_sudo_prompt(
 ) -> AppResult<()> {
     state
         .sftp_manager
-        .resolve_sudo_prompt(&tab_id, &prompt_id, use_sudo, apply_to_all)
+        .transfers(&tab_id)?
+        .resolve_sudo_prompt(&prompt_id, use_sudo, apply_to_all)
 }
 
 #[tauri::command(rename_all = "snake_case")]
@@ -293,7 +288,7 @@ pub async fn sftp_list_transfers(
     state: State<'_, AppState>,
     tab_id: String,
 ) -> AppResult<Vec<SftpTransferJobDto>> {
-    state.sftp_manager.list_transfers(&tab_id)
+    Ok(state.sftp_manager.transfers(&tab_id)?.list_jobs())
 }
 
 #[tauri::command(rename_all = "snake_case")]
@@ -301,5 +296,6 @@ pub async fn sftp_clear_finished_transfers(
     state: State<'_, AppState>,
     tab_id: String,
 ) -> AppResult<()> {
-    state.sftp_manager.clear_finished_transfers(&tab_id)
+    state.sftp_manager.transfers(&tab_id)?.clear_finished();
+    Ok(())
 }

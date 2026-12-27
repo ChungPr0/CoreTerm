@@ -4,6 +4,9 @@ use rusqlite::{params, Connection};
 use uuid::Uuid;
 
 use crate::core::error::{CoreError, CoreResult};
+use crate::core::net_rules::{
+    normalize_forward_targets, port_forwards_conflict, validate_and_normalize_bind_address,
+};
 use crate::ipc::dto::{
     DeleteResultDto, PortForwardRuleDto, PortForwardToggleResultDto, SavePortForwardDto,
     UpsertPortForwardRequestDto,
@@ -42,112 +45,45 @@ pub fn list_by_host(conn: &Connection, host_id: &str) -> CoreResult<Vec<PortForw
     Ok(rules)
 }
 
-pub fn validate_and_normalize_bind_address(addr: &str) -> CoreResult<String> {
-    let trimmed = addr.trim();
-    if trimmed.is_empty() {
-        return Ok("127.0.0.1".to_string());
-    }
-    if trimmed.starts_with('-') {
-        return Err(CoreError::Validation(format!(
-            "Bind address cannot start with hyphen: '{trimmed}'"
-        )));
-    }
-    if trimmed.chars().any(|c| c.is_whitespace() || c.is_control() || c == ';' || c == '&' || c == '|' || c == '`' || c == '$') {
-        return Err(CoreError::Validation(format!(
-            "Bind address contains invalid characters: '{trimmed}'"
-        )));
-    }
-    Ok(trimmed.to_string())
-}
-
-pub fn normalize_bind_addr(addr: &str) -> &str {
-    let trimmed = addr.trim();
-    if trimmed.is_empty() || trimmed == "localhost" {
-        "127.0.0.1"
-    } else {
-        trimmed
-    }
-}
-
-pub fn normalize_targets(
-    forward_type: &str,
-    target_host: Option<String>,
-    target_port: Option<u16>,
-) -> CoreResult<(Option<String>, Option<u16>)> {
-    match forward_type {
-        "DYNAMIC" => Ok((None, None)),
-        "LOCAL" | "REMOTE" => {
-            let th = target_host
-                .map(|s| s.trim().to_string())
-                .filter(|s| !s.is_empty())
-                .ok_or_else(|| {
-                    CoreError::Validation(format!(
-                        "{forward_type} port forward requires a target host"
-                    ))
-                })?;
-            if th.starts_with('-') {
-                return Err(CoreError::Validation(format!(
-                    "Target host cannot start with hyphen: '{th}'"
-                )));
-            }
-            if th.chars().any(|c| c.is_whitespace() || c.is_control() || c == ';' || c == '&' || c == '|' || c == '`' || c == '$') {
-                return Err(CoreError::Validation(format!(
-                    "Target host contains invalid characters: '{th}'"
-                )));
-            }
-            let tp = target_port.filter(|p| *p > 0).ok_or_else(|| {
-                CoreError::Validation(format!(
-                    "{forward_type} port forward requires a valid target port"
-                ))
-            })?;
-            Ok((Some(th), Some(tp)))
-        }
-        other => Err(CoreError::Validation(format!(
-            "Invalid forward_type '{other}'"
-        ))),
-    }
-}
-
-pub fn upsert(
+pub fn list_all_with_host(
     conn: &Connection,
-    req: UpsertPortForwardRequestDto,
-) -> CoreResult<PortForwardRuleDto> {
-    if req.bind_port == 0 {
-        return Err(CoreError::Validation(
-            "Bind port must be between 1 and 65535".to_string(),
-        ));
-    }
-    let rule_id = req
-        .id
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| Uuid::new_v4().to_string());
-    let bind_address = validate_and_normalize_bind_address(&req.bind_address)?;
-    let (target_host, target_port) =
-        normalize_targets(&req.forward_type, req.target_host, req.target_port)?;
+) -> CoreResult<Vec<(String, String, PortForwardRuleDto)>> {
+    let mut stmt = conn.prepare(
+        r#"
+        SELECT pf.id, pf.host_id, h.alias, pf.label, pf.forward_type,
+               pf.bind_address, pf.bind_port, pf.target_host, pf.target_port, pf.is_enabled
+        FROM port_forwards pf
+        JOIN host_profiles h ON h.id = pf.host_id
+        ORDER BY h.group_name ASC, h.alias ASC, pf.created_at ASC
+        "#,
+    )?;
 
-    if req.is_enabled {
-        let existing = list_by_host(conn, &req.host_id)?;
-        let req_is_local = req.forward_type == "LOCAL" || req.forward_type == "DYNAMIC";
-        let norm_req = normalize_bind_addr(&bind_address);
-        for other in existing {
-            if other.id == rule_id || !other.is_enabled || other.bind_port != req.bind_port {
-                continue;
-            }
-            let other_is_local = other.forward_type == "LOCAL" || other.forward_type == "DYNAMIC";
-            if (req_is_local && other_is_local) || (req.forward_type == "REMOTE" && other.forward_type == "REMOTE") {
-                let norm_other = normalize_bind_addr(&other.bind_address);
-                if norm_req == norm_other || norm_req == "0.0.0.0" || norm_other == "0.0.0.0" {
-                    let side = if req_is_local { "local" } else { "remote" };
-                    return Err(CoreError::Validation(format!(
-                        "Duplicate {side} listening port {} between rules '{}' and '{}'",
-                        req.bind_port, req.label, other.label
-                    )));
-                }
-            }
-        }
-    }
+    let rows = stmt.query_map([], |row| {
+        let host_id: String = row.get(1)?;
+        let host_alias: String = row.get(2)?;
+        let is_enabled: i64 = row.get(9)?;
+        let rule = PortForwardRuleDto {
+            id: row.get(0)?,
+            host_id: host_id.clone(),
+            label: row.get(3)?,
+            forward_type: row.get(4)?,
+            bind_address: row.get(5)?,
+            bind_port: row.get(6)?,
+            target_host: row.get(7)?,
+            target_port: row.get(8)?,
+            is_enabled: is_enabled != 0,
+        };
+        Ok((host_id, host_alias, rule))
+    })?;
 
+    let mut items = Vec::new();
+    for r in rows {
+        items.push(r?);
+    }
+    Ok(items)
+}
+
+fn write_rule_row(conn: &Connection, rule: &PortForwardRuleDto) -> CoreResult<()> {
     conn.execute(
         r#"
         INSERT INTO port_forwards (
@@ -164,65 +100,131 @@ pub fn upsert(
             is_enabled = excluded.is_enabled
         "#,
         params![
-            rule_id,
-            req.host_id,
-            req.label,
-            req.forward_type,
-            bind_address,
-            req.bind_port,
-            target_host,
-            target_port,
-            if req.is_enabled { 1 } else { 0 },
+            rule.id,
+            rule.host_id,
+            rule.label,
+            rule.forward_type,
+            rule.bind_address,
+            rule.bind_port,
+            rule.target_host,
+            rule.target_port,
+            i64::from(rule.is_enabled),
         ],
     )?;
+    Ok(())
+}
+
+fn prepare_rule_dto(host_id: &str, r: SavePortForwardDto) -> CoreResult<PortForwardRuleDto> {
+    if r.bind_port == 0 {
+        return Err(CoreError::Validation(
+            "Bind port must be between 1 and 65535".to_string(),
+        ));
+    }
+    let rule_id = r
+        .id
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| Uuid::new_v4().to_string());
+    let bind_address = validate_and_normalize_bind_address(&r.bind_address)?;
+    let (target_host, target_port) =
+        normalize_forward_targets(&r.forward_type, r.target_host, r.target_port)?;
 
     Ok(PortForwardRuleDto {
         id: rule_id,
-        host_id: req.host_id,
-        label: req.label,
-        forward_type: req.forward_type,
+        host_id: host_id.to_string(),
+        label: r.label,
+        forward_type: r.forward_type,
         bind_address,
-        bind_port: req.bind_port,
+        bind_port: r.bind_port,
         target_host,
         target_port,
-        is_enabled: req.is_enabled,
+        is_enabled: r.is_enabled,
     })
 }
 
-/// Atomically syncs all port forward rules for `host_id` inside the caller's transaction.
+pub fn upsert(
+    conn: &Connection,
+    req: UpsertPortForwardRequestDto,
+) -> CoreResult<PortForwardRuleDto> {
+    let prepared = prepare_rule_dto(
+        &req.host_id,
+        SavePortForwardDto {
+            id: req.id,
+            label: req.label,
+            forward_type: req.forward_type,
+            bind_address: req.bind_address,
+            bind_port: req.bind_port,
+            target_host: req.target_host,
+            target_port: req.target_port,
+            is_enabled: req.is_enabled,
+        },
+    )?;
+
+    if prepared.is_enabled {
+        for other in list_by_host(conn, &prepared.host_id)? {
+            if other.id == prepared.id || !other.is_enabled {
+                continue;
+            }
+            if let Some(side) = port_forwards_conflict(
+                &prepared.forward_type,
+                &prepared.bind_address,
+                prepared.bind_port,
+                &other.forward_type,
+                &other.bind_address,
+                other.bind_port,
+            ) {
+                return Err(CoreError::Validation(format!(
+                    "Duplicate {side} listening port {} between rules '{}' and '{}'",
+                    prepared.bind_port, prepared.label, other.label
+                )));
+            }
+        }
+    }
+
+    write_rule_row(conn, &prepared)?;
+    Ok(prepared)
+}
+
 pub fn replace_for_host(
     conn: &Connection,
     host_id: &str,
     rules: &[SavePortForwardDto],
 ) -> CoreResult<()> {
-    let keep_ids: HashSet<String> = rules
-        .iter()
-        .filter_map(|r| r.id.as_deref().map(str::trim).filter(|s| !s.is_empty()))
-        .map(str::to_string)
-        .collect();
+    let mut prepared = Vec::with_capacity(rules.len());
+    for r in rules {
+        prepared.push(prepare_rule_dto(host_id, r.clone())?);
+    }
 
-    let existing = list_by_host(conn, host_id)?;
-    for rule in existing {
-        if !keep_ids.contains(&rule.id) {
-            conn.execute("DELETE FROM port_forwards WHERE id = ?1", params![rule.id])?;
+    let enabled: Vec<&PortForwardRuleDto> = prepared.iter().filter(|r| r.is_enabled).collect();
+    for i in 0..enabled.len() {
+        for j in (i + 1)..enabled.len() {
+            let a = enabled[i];
+            let b = enabled[j];
+            if let Some(side) = port_forwards_conflict(
+                &a.forward_type,
+                &a.bind_address,
+                a.bind_port,
+                &b.forward_type,
+                &b.bind_address,
+                b.bind_port,
+            ) {
+                return Err(CoreError::Validation(format!(
+                    "Duplicate {side} listening port {} between rules '{}' and '{}'",
+                    a.bind_port, a.label, b.label
+                )));
+            }
         }
     }
 
-    for rule in rules {
-        upsert(
-            conn,
-            UpsertPortForwardRequestDto {
-                id: rule.id.clone(),
-                host_id: host_id.to_string(),
-                label: rule.label.clone(),
-                forward_type: rule.forward_type.clone(),
-                bind_address: rule.bind_address.clone(),
-                bind_port: rule.bind_port,
-                target_host: rule.target_host.clone(),
-                target_port: rule.target_port,
-                is_enabled: rule.is_enabled,
-            },
-        )?;
+    let keep_ids: HashSet<&str> = prepared.iter().map(|r| r.id.as_str()).collect();
+    for existing in list_by_host(conn, host_id)? {
+        if !keep_ids.contains(existing.id.as_str()) {
+            conn.execute("DELETE FROM port_forwards WHERE id = ?1", params![existing.id])?;
+        }
+    }
+
+    for rule in &prepared {
+        write_rule_row(conn, rule)?;
     }
 
     Ok(())
@@ -235,7 +237,7 @@ pub fn toggle(
 ) -> CoreResult<PortForwardToggleResultDto> {
     let affected = conn.execute(
         "UPDATE port_forwards SET is_enabled = ?2 WHERE id = ?1",
-        params![rule_id, if is_enabled { 1 } else { 0 }],
+        params![rule_id, i64::from(is_enabled)],
     )?;
     if affected == 0 {
         return Err(CoreError::NotFound(format!(

@@ -1,5 +1,5 @@
 #[cfg(windows)]
-use std::env::current_exe;
+use super::win_util::{resolve_registered_exe_path, to_wide_null};
 #[cfg(windows)]
 use windows_sys::Win32::Foundation::ERROR_SUCCESS;
 #[cfg(windows)]
@@ -9,16 +9,12 @@ use windows_sys::Win32::System::Registry::{
 };
 
 #[cfg(windows)]
-fn to_wide_null(s: &str) -> Vec<u16> {
-    s.encode_utf16().chain(std::iter::once(0)).collect()
-}
-
-#[cfg(windows)]
 const KEY_DIR_SHELL: &str = "Software\\Classes\\Directory\\shell\\CoreTerm";
 #[cfg(windows)]
 const KEY_BG_SHELL: &str = "Software\\Classes\\Directory\\Background\\shell\\CoreTerm";
 #[cfg(windows)]
 const KEY_FILE_SHELL: &str = "Software\\Classes\\*\\shell\\CoreTerm";
+#[cfg(windows)]
 const MENU_TITLE: &str = "Open in CoreTerm";
 const OPT_OUT_MARKER_FILE: &str = "context_menu_disabled";
 
@@ -60,6 +56,7 @@ fn set_registry_string(hkey: HKEY, name: Option<&str>, val: &str) -> Result<(), 
     }
 }
 
+#[cfg(windows)]
 pub(crate) fn expected_shell_command(exe_path: &str, arg_placeholder: &str) -> String {
     format!("\"{exe_path}\" \"{arg_placeholder}\"")
 }
@@ -94,7 +91,6 @@ fn register_single_shell_key(
     let _ = set_registry_string(hkey, Some("Icon"), &icon_val);
     unsafe { RegCloseKey(hkey) };
 
-    // Create command subkey
     let cmd_path = format!("{base_path}\\command");
     let wide_cmd = to_wide_null(&cmd_path);
     let mut hcmd: HKEY = std::ptr::null_mut();
@@ -156,34 +152,8 @@ pub fn is_context_menu_registered() -> bool {
 
 #[cfg(windows)]
 pub fn register_context_menu() -> Result<(), String> {
-    #[allow(unused_mut)]
-    let mut exe = current_exe().map_err(|e| format!("Failed to get current executable path: {e}"))?;
-
-    #[cfg(debug_assertions)]
-    {
-        // When running in debug mode (e.g. `npm run tauri dev`), the debug executable connects
-        // to `http://localhost:1420` (Vite dev server) and does not embed static UI assets.
-        // If registered to Windows Explorer context menu, right-clicking a folder on system startup
-        // will fail with ERR_CONNECTION_REFUSED (localhost refused to connect).
-        // Check if a release binary exists in sibling target/release directory to register instead.
-        if let Some(parent) = exe.parent() {
-            if parent.ends_with("debug") {
-                if let Some(rel_dir) = parent.parent().map(|p| p.join("release")) {
-                    let rel_exe = rel_dir.join("coreterm.exe");
-                    if rel_exe.exists() {
-                        exe = rel_exe;
-                    } else {
-                        return Err(
-                            "Cannot register debug executable to context menu because it requires the Vite dev server (localhost:1420). Please build release first (npm run build && npm run tauri build).".to_string()
-                        );
-                    }
-                }
-            }
-        }
-    }
-
-    let exe_str = exe.to_string_lossy().to_string();
-
+    let exe = resolve_registered_exe_path("context menu")?;
+    let exe_str = exe.to_string_lossy();
     register_single_shell_key(KEY_DIR_SHELL, &exe_str, "%V")?;
     register_single_shell_key(KEY_BG_SHELL, &exe_str, "%V")?;
     register_single_shell_key(KEY_FILE_SHELL, &exe_str, "%1")?;
@@ -197,13 +167,11 @@ pub fn register_context_menu() -> Result<(), String> {
 
 #[cfg(windows)]
 pub fn unregister_context_menu() -> Result<(), String> {
-    unsafe {
-        let wide_dir = to_wide_null(KEY_DIR_SHELL);
-        let _ = RegDeleteTreeW(HKEY_CURRENT_USER, wide_dir.as_ptr());
-        let wide_bg = to_wide_null(KEY_BG_SHELL);
-        let _ = RegDeleteTreeW(HKEY_CURRENT_USER, wide_bg.as_ptr());
-        let wide_file = to_wide_null(KEY_FILE_SHELL);
-        let _ = RegDeleteTreeW(HKEY_CURRENT_USER, wide_file.as_ptr());
+    for key in [KEY_DIR_SHELL, KEY_BG_SHELL, KEY_FILE_SHELL] {
+        let wide = to_wide_null(key);
+        unsafe {
+            let _ = RegDeleteTreeW(HKEY_CURRENT_USER, wide.as_ptr());
+        }
     }
     Ok(())
 }
@@ -211,40 +179,6 @@ pub fn unregister_context_menu() -> Result<(), String> {
 #[cfg(not(windows))]
 pub fn unregister_context_menu() -> Result<(), String> {
     Ok(())
-}
-
-#[cfg(windows)]
-pub fn is_installed_version() -> bool {
-    let Ok(exe) = current_exe() else { return false };
-    let exe_name = exe.file_name().unwrap_or_default().to_string_lossy().to_lowercase();
-    if exe_name.contains("portable") {
-        return false;
-    }
-    let exe_str = exe.to_string_lossy().to_lowercase();
-    if let Some(parent) = exe.parent() {
-        if parent.join("Uninstall CoreTerm.exe").exists()
-            || parent.join("uninstall.exe").exists()
-        {
-            return true;
-        }
-    }
-    if let Ok(prog_files) = std::env::var("ProgramFiles") {
-        if exe_str.starts_with(&prog_files.to_lowercase()) {
-            return true;
-        }
-    }
-    if let Ok(prog_files_x86) = std::env::var("ProgramFiles(x86)") {
-        if exe_str.starts_with(&prog_files_x86.to_lowercase()) {
-            return true;
-        }
-    }
-    if let Ok(local_app_data) = std::env::var("LOCALAPPDATA") {
-        let programs = format!("{}\\programs\\", local_app_data.to_lowercase());
-        if exe_str.starts_with(&programs) {
-            return true;
-        }
-    }
-    false
 }
 
 #[cfg(windows)]
@@ -290,11 +224,6 @@ fn get_registered_command_for(base_path: &str) -> Result<String, String> {
 }
 
 #[cfg(windows)]
-pub fn get_registered_command() -> Result<String, String> {
-    get_registered_command_for(KEY_DIR_SHELL)
-}
-
-#[cfg(windows)]
 pub fn sync_context_menu_if_enabled(app_data_dir: &std::path::Path) {
     #[cfg(debug_assertions)]
     {
@@ -304,27 +233,14 @@ pub fn sync_context_menu_if_enabled(app_data_dir: &std::path::Path) {
                 .map(|cmd| cmd.contains(r"\target\debug\") || cmd.contains("/target/debug/"))
                 .unwrap_or(false)
         });
-        if points_to_debug {
-            if let Ok(exe) = current_exe() {
-                if let Some(parent) = exe.parent() {
-                    if parent.ends_with("debug") {
-                        if let Some(rel) = parent
-                            .parent()
-                            .map(|p| p.join("release").join("coreterm.exe"))
-                        {
-                            if rel.exists() {
-                                let _ = register_context_menu();
-                            }
-                        }
-                    }
-                }
-            }
+        if points_to_debug && resolve_registered_exe_path("context menu").is_ok() {
+            let _ = register_context_menu();
         }
     }
 
     #[cfg(not(debug_assertions))]
     {
-        if !is_installed_version() {
+        if !crate::infra::os::detect_install_kind().can_install_in_app() {
             return;
         }
         let any_registered = is_shell_key_registered(KEY_DIR_SHELL)
@@ -337,7 +253,7 @@ pub fn sync_context_menu_if_enabled(app_data_dir: &std::path::Path) {
             return;
         }
 
-        if let Ok(exe) = current_exe() {
+        if let Ok(exe) = std::env::current_exe() {
             let exe_str = exe.to_string_lossy();
             let all_match = [
                 (KEY_DIR_SHELL, "%V"),

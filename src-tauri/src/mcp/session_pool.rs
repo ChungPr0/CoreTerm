@@ -9,7 +9,6 @@ use crate::keys::KeyService;
 use crate::sftp::session::RemoteSftpClient;
 use crate::sftp::SftpSessionManager;
 
-/// Resolves hosts by ID or alias and reuses pooled `russh` + SFTP sessions via `SftpSessionManager`.
 #[derive(Clone)]
 pub struct McpSessionPool {
     hosts: HostService,
@@ -41,7 +40,6 @@ impl McpSessionPool {
         &self.keys
     }
 
-    /// Resolves a host by exact `id` or case-insensitive `alias`.
     pub fn resolve_host(&self, host_ref: &str) -> CoreResult<HostFullConfigDto> {
         let needle = host_ref.trim();
         if needle.is_empty() {

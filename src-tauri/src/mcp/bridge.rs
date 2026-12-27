@@ -5,17 +5,14 @@ use crate::infra::os::startup::BACKGROUND_LAUNCH_FLAG;
 use crate::infra::os::startup_prefs;
 
 use super::pipe_security::default_mcp_pipe_name;
-use super::protocol::dispatch_offline_rpc_line;
+use super::protocol::{dispatch_offline_rpc_line, is_jsonrpc_initialize, is_jsonrpc_notification};
 
 pub const MCP_BRIDGE_FLAG: &str = "--mcp";
 const AUTO_WAKE_COOLDOWN: Duration = Duration::from_secs(10);
 const AUTO_WAKE_POLL_INTERVAL: Duration = Duration::from_millis(100);
 const AUTO_WAKE_MAX_WAIT: Duration = Duration::from_secs(3);
 
-/// Runs the lightweight `coreterm.exe --mcp` stdio JSON-RPC 2.0 relay.
-///
-/// Connects lazily to the active CoreTerm GUI Named Pipe so MCP clients can start
-/// before CoreTerm GUI is opened and immediately work once MCP is enabled.
+/// Lightweight `coreterm.exe --mcp` stdio JSON-RPC 2.0 relay that connects lazily to the GUI Named Pipe.
 #[cfg(windows)]
 pub fn run_mcp_stdio_bridge() -> i32 {
     let pipe_name = default_mcp_pipe_name();
@@ -48,14 +45,12 @@ pub fn run_mcp_stdio_bridge() -> i32 {
         }
         let is_notification = is_jsonrpc_notification(trimmed);
 
-        // Try forwarding to the live CoreTerm GUI pipe (reconnecting lazily if needed).
         let mut forwarded = false;
         for attempt in 0..2 {
             if pipe.is_none() {
                 pipe = try_open_pipe(&pipe_name)
                     .or_else(|| try_auto_wake_and_open_pipe(&pipe_name, &mut last_auto_wake));
-                // Replay cached `initialize` after GUI restart / late startup so CoreTerm
-                // captures the real AI client name & version instead of `coreterm.exe`.
+                // Replay cached `initialize` after GUI restart so CoreTerm captures the real AI client name & version.
                 if !is_init {
                     if let (Some(ref mut p), Some(ref init_line)) = (&mut pipe, &cached_initialize)
                     {
@@ -167,8 +162,7 @@ fn try_auto_wake_and_open_pipe(
 
 #[cfg(windows)]
 fn try_open_pipe(pipe_name: &str) -> Option<BufReader<std::fs::File>> {
-    use std::fs::OpenOptions;
-    OpenOptions::new()
+    std::fs::OpenOptions::new()
         .read(true)
         .write(true)
         .open(pipe_name)
@@ -186,18 +180,4 @@ fn replay_initialize(pipe: &mut BufReader<std::fs::File>, init_line: &str) -> bo
     }
     let mut discard = String::new();
     matches!(pipe.read_line(&mut discard), Ok(n) if n > 0)
-}
-
-fn is_jsonrpc_initialize(line: &str) -> bool {
-    serde_json::from_str::<serde_json::Value>(line)
-        .ok()
-        .and_then(|v| v.get("method").and_then(|m| m.as_str()).map(|m| m == "initialize"))
-        .unwrap_or(false)
-}
-
-fn is_jsonrpc_notification(line: &str) -> bool {
-    serde_json::from_str::<serde_json::Value>(line)
-        .ok()
-        .map(|v| v.get("id").is_none())
-        .unwrap_or(false)
 }

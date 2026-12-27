@@ -72,3 +72,29 @@ pub(super) async fn detect_wsl_distros(wsl_exe: &str) -> Vec<String> {
     }
     parse_wsl_distro_list(&output.stdout)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_wsl_distro_list_utf8_and_utf16() {
+        let utf8 = b"Ubuntu\r\ndocker-desktop\r\nDebian\n\ndocker-desktop-data\r\nUbuntu\n";
+        assert_eq!(parse_wsl_distro_list(utf8), vec!["Ubuntu", "Debian"]);
+
+        let mut utf16_bom = vec![0xFFu8, 0xFEu8];
+        for unit in "Ubuntu-22.04\r\nArch\r\n".encode_utf16() {
+            utf16_bom.extend_from_slice(&unit.to_le_bytes());
+        }
+        assert_eq!(
+            parse_wsl_distro_list(&utf16_bom),
+            vec!["Ubuntu-22.04", "Arch"]
+        );
+
+        let mut utf16_no_bom = Vec::new();
+        for unit in "kali-linux\r\n".encode_utf16() {
+            utf16_no_bom.extend_from_slice(&unit.to_le_bytes());
+        }
+        assert_eq!(parse_wsl_distro_list(&utf16_no_bom), vec!["kali-linux"]);
+    }
+}

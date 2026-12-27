@@ -1,7 +1,9 @@
 pub mod auth;
+pub mod channel_exec;
 pub mod error_map;
+pub mod fs_ops;
 pub mod manager;
-mod manager_ops;
+pub mod prompts;
 pub mod session;
 pub mod sudo;
 pub mod text_io;
