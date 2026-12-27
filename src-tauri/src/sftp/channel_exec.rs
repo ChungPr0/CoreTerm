@@ -28,6 +28,42 @@ pub struct ChannelExecResult {
     pub truncated: bool,
 }
 
+impl ChannelExecResult {
+    fn ingest_msg(
+        &mut self,
+        msg: Option<ChannelMsg>,
+        eof_seen: &mut bool,
+        max_stdout_bytes: usize,
+        max_stderr_bytes: usize,
+    ) -> bool {
+        match msg {
+            Some(ChannelMsg::Data { data }) => {
+                if push_capped(&mut self.stdout, &data, max_stdout_bytes) {
+                    self.truncated = true;
+                }
+                true
+            }
+            Some(ChannelMsg::ExtendedData { data, .. }) => {
+                if push_capped(&mut self.stderr, &data, max_stderr_bytes) {
+                    self.truncated = true;
+                }
+                true
+            }
+            Some(ChannelMsg::ExitStatus { exit_status }) => {
+                self.exit_code = Some(exit_status);
+                !*eof_seen
+            }
+            // OpenSSH sends SSH_MSG_CHANNEL_EOF before exit-status; wait for ExitStatus or Close.
+            Some(ChannelMsg::Eof) => {
+                *eof_seen = true;
+                self.exit_code.is_none()
+            }
+            Some(ChannelMsg::Close) | None => false,
+            _ => true,
+        }
+    }
+}
+
 pub struct ChannelExecSpec<'a> {
     pub command: &'a str,
     pub password: Option<&'a str>,
@@ -109,10 +145,13 @@ pub async fn run_channel_exec(
 
     let _ = channel.eof().await;
 
-    let mut stdout = Vec::new();
-    let mut stderr = Vec::new();
-    let mut exit_code = None;
-    let mut truncated = false;
+    let mut out = ChannelExecResult {
+        stdout: Vec::new(),
+        stderr: Vec::new(),
+        exit_code: None,
+        truncated: false,
+    };
+    let mut eof_seen = false;
 
     let collect_res = tokio::time::timeout(Duration::from_secs(spec.timeout_sec), async {
         loop {
@@ -121,22 +160,13 @@ pub async fn run_channel_exec(
                     return Err(CoreError::Sftp("Connection cancelled".to_string()));
                 }
                 msg = channel.wait() => {
-                    match msg {
-                        Some(ChannelMsg::Data { data }) => {
-                            if push_capped(&mut stdout, &data, spec.max_stdout_bytes) {
-                                truncated = true;
-                            }
-                        }
-                        Some(ChannelMsg::ExtendedData { data, .. }) => {
-                            if push_capped(&mut stderr, &data, spec.max_stderr_bytes) {
-                                truncated = true;
-                            }
-                        }
-                        Some(ChannelMsg::ExitStatus { exit_status }) => {
-                            exit_code = Some(exit_status);
-                        }
-                        Some(ChannelMsg::Eof) | Some(ChannelMsg::Close) | None => break,
-                        _ => {}
+                    if !out.ingest_msg(
+                        msg,
+                        &mut eof_seen,
+                        spec.max_stdout_bytes,
+                        spec.max_stderr_bytes,
+                    ) {
+                        break;
                     }
                 }
             }
@@ -147,12 +177,7 @@ pub async fn run_channel_exec(
 
     let _ = channel.close().await;
     match collect_res {
-        Ok(Ok(())) => Ok(ChannelExecResult {
-            stdout,
-            stderr,
-            exit_code,
-            truncated,
-        }),
+        Ok(Ok(())) => Ok(out),
         Ok(Err(e)) => Err(e),
         Err(_) => Err(CoreError::Sftp(spec.timeout_err.to_string())),
     }
@@ -251,5 +276,53 @@ mod tests {
         assert!(push_capped(&mut buf, b" world!", 8));
         assert!(push_capped(&mut buf, b"ignored", 8));
         assert_eq!(buf, b"hello wo");
+    }
+
+    #[test]
+    fn captures_exit_status_sent_after_eof_or_before_eof() {
+        let run = |msgs: Vec<Option<ChannelMsg>>| {
+            let mut res = ChannelExecResult {
+                stdout: Vec::new(),
+                stderr: Vec::new(),
+                exit_code: None,
+                truncated: false,
+            };
+            let mut eof_seen = false;
+            let mut consumed = 0;
+            for m in msgs {
+                consumed += 1;
+                if !res.ingest_msg(m, &mut eof_seen, 64, 64) {
+                    break;
+                }
+            }
+            (res, consumed)
+        };
+
+        let (openssh_order, consumed_a) = run(vec![
+            Some(ChannelMsg::Data {
+                data: b"ok\n".as_slice().into(),
+            }),
+            Some(ChannelMsg::Eof),
+            Some(ChannelMsg::ExitStatus { exit_status: 0 }),
+            Some(ChannelMsg::Close),
+        ]);
+        assert_eq!(openssh_order.stdout, b"ok\n");
+        assert_eq!(openssh_order.exit_code, Some(0));
+        assert_eq!(consumed_a, 3);
+
+        let (status_first, consumed_b) = run(vec![
+            Some(ChannelMsg::ExitStatus { exit_status: 7 }),
+            Some(ChannelMsg::Data {
+                data: b"tail".as_slice().into(),
+            }),
+            Some(ChannelMsg::Eof),
+            Some(ChannelMsg::Close),
+        ]);
+        assert_eq!(status_first.stdout, b"tail");
+        assert_eq!(status_first.exit_code, Some(7));
+        assert_eq!(consumed_b, 3);
+
+        let (no_status, _) = run(vec![Some(ChannelMsg::Eof), Some(ChannelMsg::Close)]);
+        assert_eq!(no_status.exit_code, None);
     }
 }
