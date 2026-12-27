@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useRef } from "react";
 import { getEditableInput } from "@/shared/utils/editableTarget";
 import type { FileItem } from "../types";
-import { findTypeaheadIndex } from "./fileListUtils";
+import { findTypeaheadIndex } from "../utils/fileListUtils";
 
 const TYPEAHEAD_RESET_MS = 750;
 

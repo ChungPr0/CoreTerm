@@ -22,7 +22,6 @@ describe("keyValidation", () => {
   });
 
   it("validates key name requirements and length limits", () => {
-    // Empty name
     expect(validateKeyForm("generate", "", "", MOCK_KEYS)).toEqual({
       ok: false,
       errorKey: "vault.name_required",
@@ -32,14 +31,12 @@ describe("keyValidation", () => {
       errorKey: "vault.name_required",
     });
 
-    // Too long name (> 64 chars)
     const longName = "a".repeat(65);
     expect(validateKeyForm("generate", longName, "", MOCK_KEYS)).toEqual({
       ok: false,
       errorKey: "vault.name_too_long",
     });
 
-    // Valid 64 chars name
     const maxName = "a".repeat(64);
     expect(validateKeyForm("generate", maxName, "", MOCK_KEYS)).toEqual({
       ok: true,
@@ -59,13 +56,11 @@ describe("keyValidation", () => {
   });
 
   it("validates source path requirements and duplicate path checks on import", () => {
-    // Empty path
     expect(validateKeyForm("import", "new_key", "   ", MOCK_KEYS)).toEqual({
       ok: false,
       errorKey: "vault.path_required",
     });
 
-    // Duplicate path (case insensitive)
     expect(
       validateKeyForm("import", "new_key", ' "c:\\keys\\prod_ed25519" ', MOCK_KEYS)
     ).toEqual({
@@ -74,7 +69,6 @@ describe("keyValidation", () => {
       detail: "prod_deploy",
     });
 
-    // Valid import
     expect(
       validateKeyForm("import", "new_key", ' "C:\\different\\key.pem" ', MOCK_KEYS)
     ).toEqual({

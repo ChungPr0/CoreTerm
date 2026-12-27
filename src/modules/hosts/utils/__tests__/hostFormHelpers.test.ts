@@ -191,7 +191,7 @@ describe("hostFormHelpers", () => {
 
   it("maps LOCAL, REMOTE, and DYNAMIC port forward rules accurately", () => {
     const fields = createHostFormFields(SAMPLE_HOST);
-    fields.groupName = "   "; // Test default group fallback
+    fields.groupName = "   ";
     fields.forwards = [
       {
         id: "f-local",
@@ -238,7 +238,6 @@ describe("hostFormHelpers", () => {
       expect(rem.target_host).toBe("localhost");
       expect(rem.target_port).toBe(3000);
 
-      // DYNAMIC forces target_host and target_port to null
       expect(dyn.target_host).toBeNull();
       expect(dyn.target_port).toBeNull();
       expect(dyn.is_enabled).toBe(false);
@@ -299,7 +298,6 @@ describe("hostFormHelpers", () => {
       errorParams: { port: 8080 },
     });
 
-    // If Rule 2 is disabled, no collision
     fields.forwards[1].is_enabled = false;
     expect(validateAndBuildHostPayload(fields).ok).toBe(true);
   });

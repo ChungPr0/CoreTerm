@@ -5,7 +5,7 @@ import { useTabsStore } from "@/modules/workspace";
 import { usePtyAuthPrompts } from "./usePtyAuthPrompts";
 import { useSessionController } from "./useSessionController";
 
-interface UseSshSessionsOpts {
+export interface UseWorkspaceSessionsOpts {
   isAppElevated: boolean;
   defaultShellProfile: ShellProfile | null;
   allProfiles: HostProfileSummaryDto[];
@@ -17,11 +17,10 @@ interface UseSshSessionsOpts {
   onExitWindow?: () => void;
 }
 
-export function useSshSessions(opts: UseSshSessionsOpts) {
+export function useWorkspaceSessions(opts: UseWorkspaceSessionsOpts) {
   const tabs = useTabsStore((s) => s.tabs);
   const activeTabId = useTabsStore((s) => s.activeTabId);
   const renamingTabId = useTabsStore((s) => s.renamingTabId);
-  const openedSftpTabs = useTabsStore((s) => s.openedSftpTabs);
   const sftpModalByTab = useTabsStore((s) => s.sftpModalByTab);
   const editorCloseSeqByTab = useTabsStore((s) => s.editorCloseSeqByTab);
   const setEditorDirty = useTabsStore((s) => s.setEditorDirty);
@@ -34,7 +33,6 @@ export function useSshSessions(opts: UseSshSessionsOpts) {
   const setSftpState = useTabsStore((s) => s.setSftpState);
   const removeTabIfMultiple = useTabsStore((s) => s.removeTabIfMultiple);
   const toggleAutoReconnect = useTabsStore((s) => s.toggleAutoReconnect);
-  const markLocalTabsAdmin = useTabsStore((s) => s.markLocalTabsAdmin);
 
   const controller = useSessionController(opts);
   const prompts = usePtyAuthPrompts(controller.spawnHostTab);
@@ -60,7 +58,6 @@ export function useSshSessions(opts: UseSshSessionsOpts) {
     stableTabs,
     activeTabId,
     renamingTabId,
-    openedSftpTabs,
     sftpModalByTab,
     editorCloseSeqByTab,
     setEditorDirty,
@@ -104,6 +101,5 @@ export function useSshSessions(opts: UseSshSessionsOpts) {
     handleElevationCancelled: removeTabIfMultiple,
     toggleAutoReconnect,
     syncHostConfigInTabs: controller.syncHostConfigInTabs,
-    markLocalTabsAdmin,
   };
 }

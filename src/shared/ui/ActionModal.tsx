@@ -5,6 +5,7 @@ import { useI18n } from "@/shared/i18n";
 import { Button, type ButtonVariant } from "./Button";
 import { IconButton } from "./IconButton";
 import { ModalShell } from "./ModalShell";
+import { isPromiseLike } from "./useLockedAsyncButton";
 
 export type ActionModalTone = "primary" | "danger" | "warning" | "success" | "neutral";
 export type ActionModalSize = "sm" | "md" | "lg";
@@ -112,7 +113,7 @@ export const ActionModal: React.FC<ActionModalProps> = ({
     }
     if (onConfirm) {
       const res = onConfirm();
-      if (res && typeof (res as PromiseLike<void>).then === "function") {
+      if (isPromiseLike(res)) {
         setConfirmPending(true);
         Promise.resolve(res).finally(() => setConfirmPending(false));
       }

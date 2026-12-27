@@ -2,7 +2,6 @@ import React, { useEffect, useRef } from "react";
 import {
   Clipboard,
   ClipboardCopy,
-  FolderOpen,
   Minimize2,
   Plug,
   Plus,
@@ -11,14 +10,19 @@ import {
   Settings as SettingsIcon,
   TextSelect,
 } from "lucide-react";
+import { DEFAULT_HOST_GROUP } from "@/shared/defaults";
 import type { ContextMenuEntry, MenuState } from "@/shared/ui";
 import { copyText, readText, replaceInputSelection } from "@/shared/utils/clipboard";
 import { getEditableInput } from "@/shared/utils/editableTarget";
 import { getShortcutChord } from "@/shared/utils/shortcuts";
-import { useSettingsStore } from "@/modules/settings/useSettingsStore";
+import { useSettingsStore } from "@/modules/settings";
 import { useTabsStore } from "../hooks/useTabsStore";
 import type { ShellProfile } from "../types";
-import { buildLaunchItems, type LocalTabLaunchOpts } from "./tabMenus";
+import {
+  buildLaunchItems,
+  buildOpenExplorerMenuEntry,
+  type LocalTabLaunchOpts,
+} from "./tabMenus";
 
 interface UseGlobalContextMenuOpts {
   t: (key: string, params?: Record<string, string | number>) => string;
@@ -174,17 +178,10 @@ export function useGlobalContextMenu(opts: UseGlobalContextMenuOpts) {
         id: "gen-new-connection",
         label: t("ctx.new_connection"),
         icon: <Plus className="h-3.5 w-3.5 text-ct-success-fg" />,
-        onSelect: () => onNewHost("Default"),
+        onSelect: () => onNewHost(DEFAULT_HOST_GROUP),
       },
       ...(onOpenExplorer
-        ? [
-            {
-              id: "gen-explorer",
-              label: t("ctx.explorer_open_tab"),
-              icon: <FolderOpen className="h-3.5 w-3.5 text-ct-accent-fg" />,
-              onSelect: onOpenExplorer,
-            } as ContextMenuEntry,
-          ]
+        ? [buildOpenExplorerMenuEntry(t, "gen-explorer", onOpenExplorer)]
         : []),
       ...(onOpenMcp && activeTabKind !== "mcp"
         ? [

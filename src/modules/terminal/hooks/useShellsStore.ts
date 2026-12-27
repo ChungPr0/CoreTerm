@@ -1,8 +1,9 @@
 import { create } from "zustand";
 import { DEFAULT_SHELL_PRIORITY } from "@/shared/defaults";
 import type { ShellProfile } from "@/shared/types/ipc";
+import { pathBaseName } from "@/shared/utils/path";
 import { DEFAULT_LOCAL_SHELL } from "@/modules/workspace";
-import { detectAvailableShells } from "../api/sessionApi";
+import { sessionApi } from "../api/sessionApi";
 
 export function mergeShells(
   detected: ShellProfile[],
@@ -74,8 +75,9 @@ export function formatShellArgs(args: string[]): string {
 }
 
 export function shellNameFromPath(executablePath: string, fallback = "Custom Shell"): string {
-  const file = executablePath.trim().split(/[/\\]/).pop() ?? "";
-  return file.replace(/\.(exe|cmd|bat|com)$/i, "") || fallback;
+  const trimmed = executablePath.trim();
+  if (!trimmed || /[\\/]$/.test(trimmed)) return fallback;
+  return pathBaseName(trimmed).replace(/\.(exe|cmd|bat|com)$/i, "") || fallback;
 }
 
 export function makeCustomShell(input: {
@@ -106,7 +108,7 @@ export const useShellsStore = create<ShellsStoreState>((set) => ({
   isLoaded: false,
   detectShells: async (refresh = false) => {
     try {
-      const shells = await detectAvailableShells(refresh);
+      const shells = await sessionApi.detectAvailableShells(refresh);
       set({ shells, isLoaded: true });
       return shells;
     } catch {

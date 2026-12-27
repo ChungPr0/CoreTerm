@@ -8,7 +8,7 @@ import type {
 } from "@/shared/types/ipc";
 import type { ContextMenuEntry } from "@/shared/ui";
 import { useTabsStore } from "@/modules/workspace";
-import { buildSplitDividerMenu } from "../menus/sftpMenus";
+import { buildSftpSplitDividerMenu } from "../menus/sftpMenus";
 
 const SftpPane = lazy(() =>
   import("./SftpPane").then((m) => ({ default: m.SftpPane }))
@@ -39,7 +39,6 @@ interface SftpSplitContainerProps {
   }) => void;
   onModalChange: (tabId: string, open: boolean) => void;
   onSftpState: (tabId: string, state: SftpConnectionState) => void;
-  onToggleAutoReconnect: (tabId: string, enabled: boolean) => void;
   onOpenSftpTab?: () => void;
   onOpenSshTab?: () => void;
   onOpenSettings?: () => void;
@@ -62,7 +61,6 @@ export const SftpSplitContainer: React.FC<SftpSplitContainerProps> = ({
   onConfirmDelete,
   onModalChange,
   onSftpState,
-  onToggleAutoReconnect,
   onOpenSftpTab,
   onOpenSshTab,
   onOpenSettings,
@@ -114,7 +112,6 @@ export const SftpSplitContainer: React.FC<SftpSplitContainerProps> = ({
             onConfirmDelete={onConfirmDelete}
             onModalChange={onModalChange}
             onSftpState={onSftpState}
-            onToggleAutoReconnect={onToggleAutoReconnect}
             onOpenSshTab={onOpenSshTab}
             onOpenSettings={onOpenSettings}
             onCloseTab={onCloseTab ? () => onCloseTab(tab.tabId) : undefined}
@@ -152,7 +149,7 @@ export const SftpSplitContainer: React.FC<SftpSplitContainerProps> = ({
             onShowMenu(
               e.clientX,
               e.clientY,
-              buildSplitDividerMenu({
+              buildSftpSplitDividerMenu({
                 t,
                 onResetSplit: resetSplitRatio,
                 isLocalExplorer: isLocal,
@@ -205,7 +202,6 @@ export const SftpSplitContainer: React.FC<SftpSplitContainerProps> = ({
                 onConfirmDelete={onConfirmDelete}
                 onModalChange={onModalChange}
                 onSftpState={onSftpState}
-                onToggleAutoReconnect={onToggleAutoReconnect}
                 onCloseSplit={() => onToggleSftpSplit(tab.tabId)}
                 onOpenSftpTab={onOpenSftpTab}
                 onOpenSettings={onOpenSettings}

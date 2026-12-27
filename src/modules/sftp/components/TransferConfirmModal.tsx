@@ -3,6 +3,7 @@ import { ArrowRight, Download, Folder, Upload } from "lucide-react";
 import { SFTP_TRANSFER_PREVIEW_LIMIT } from "@/shared/defaults";
 import { useI18n } from "@/shared/i18n";
 import { ActionModal, sanitizeTooltipText } from "@/shared/ui";
+import { pathBaseName } from "@/shared/utils/path";
 
 export interface PendingTransfer {
   direction: "upload" | "download";
@@ -15,11 +16,6 @@ interface TransferConfirmModalProps {
   busy?: boolean;
   onCancel: () => void;
   onConfirm: () => Promise<void>;
-}
-
-function pathBaseName(p: string): string {
-  const trimmed = p.replace(/[\\/]+$/, "");
-  return trimmed.split(/[\\/]/).pop() || p;
 }
 
 export const TransferConfirmModal: React.FC<TransferConfirmModalProps> = ({

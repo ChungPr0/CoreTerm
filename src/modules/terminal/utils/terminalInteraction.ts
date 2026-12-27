@@ -31,9 +31,6 @@ export interface DetectedHttpUrl {
   endIndex: number;
 }
 
-const PASTE_PREVIEW_MAX_LINES = TERM_PASTE_PREVIEW_MAX_LINES;
-const PASTE_PREVIEW_MAX_CHARS = TERM_PASTE_PREVIEW_MAX_CHARS;
-const MAX_WRAPPED_SCAN_LINES = TERM_URL_MAX_WRAPPED_SCAN_LINES;
 const HTTP_URL_RE = /https?:\/\/[^\s<>"'`\x00-\x1f\x7f]+/gi;
 const UNSAFE_PASTE_CHARS_RE =
   /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]/;
@@ -48,7 +45,6 @@ const CLOSING_TO_OPENING: Record<string, string> = {
   "}": "{",
 };
 
-/** Removes trailing spaces and horizontal tabs per line while preserving line breaks. */
 export function trimTerminalPasteText(text: string): string {
   return text.replace(/[ \t]+(\r?\n)/g, "$1").replace(/[ \t]+$/, "");
 }
@@ -80,17 +76,16 @@ function buildPastePreview(rawText: string): string {
       formatVisiblePreviewChar
     );
   const lines = visible.split("\n");
-  const slicedLines = lines.slice(0, PASTE_PREVIEW_MAX_LINES);
+  const slicedLines = lines.slice(0, TERM_PASTE_PREVIEW_MAX_LINES);
   let out = slicedLines.join("\n");
-  let truncated = lines.length > PASTE_PREVIEW_MAX_LINES;
-  if (out.length > PASTE_PREVIEW_MAX_CHARS) {
-    out = out.slice(0, PASTE_PREVIEW_MAX_CHARS);
+  let truncated = lines.length > TERM_PASTE_PREVIEW_MAX_LINES;
+  if (out.length > TERM_PASTE_PREVIEW_MAX_CHARS) {
+    out = out.slice(0, TERM_PASTE_PREVIEW_MAX_CHARS);
     truncated = true;
   }
   return truncated ? `${out}…` : out;
 }
 
-/** Applies configured paste transformations and determines whether confirmation is required. */
 export function evaluateTerminalPaste(
   rawText: string,
   opts: EvaluateTerminalPasteOpts
@@ -146,7 +141,6 @@ export function evaluateTerminalPaste(
   };
 }
 
-/** Normalizes a candidate string into a canonical Punycode http(s) URL, or null if unsafe. */
 export function normalizeSafeHttpUrl(candidate: string): string | null {
   const trimmed = candidate.trim();
   if (!trimmed || trimmed.length > 2048) return null;
@@ -174,7 +168,6 @@ export function normalizeSafeHttpUrl(candidate: string): string | null {
   }
 }
 
-/** Validates that a candidate string is a well-formed http(s) URL safe to open externally. */
 export function isSafeHttpUrl(candidate: string): boolean {
   return normalizeSafeHttpUrl(candidate) !== null;
 }
@@ -208,7 +201,6 @@ function stripUnbalancedTrailingPunctuation(raw: string): string {
   return raw.slice(0, end);
 }
 
-/** Extracts safe http(s) URLs with exact 0-based character offsets from a single logical line. */
 export function extractHttpUrlsFromText(text: string): DetectedHttpUrl[] {
   if (!text || (!text.includes("http://") && !text.includes("https://") && !/https?:\/\//i.test(text))) {
     return [];
@@ -240,7 +232,7 @@ function readLogicalLineAt(buffer: Terminal["buffer"]["active"], targetIdx: numb
   let startIdx = targetIdx;
   while (
     startIdx > 0 &&
-    targetIdx - startIdx < MAX_WRAPPED_SCAN_LINES &&
+    targetIdx - startIdx < TERM_URL_MAX_WRAPPED_SCAN_LINES &&
     buffer.getLine(startIdx)?.isWrapped
   ) {
     startIdx--;
@@ -249,7 +241,7 @@ function readLogicalLineAt(buffer: Terminal["buffer"]["active"], targetIdx: numb
   let endIdx = targetIdx;
   while (
     endIdx + 1 < buffer.length &&
-    endIdx - targetIdx < MAX_WRAPPED_SCAN_LINES &&
+    endIdx - targetIdx < TERM_URL_MAX_WRAPPED_SCAN_LINES &&
     buffer.getLine(endIdx + 1)?.isWrapped
   ) {
     endIdx++;
@@ -269,7 +261,6 @@ function readLogicalLineAt(buffer: Terminal["buffer"]["active"], targetIdx: numb
   return { startIdx, segments, combined };
 }
 
-/** Creates an xterm.js ILinkProvider supporting wrapped lines and Ctrl+Click activation. */
 export function createTerminalUrlLinkProvider(
   term: Terminal,
   opts: {
@@ -351,7 +342,6 @@ export function createTerminalUrlLinkProvider(
   };
 }
 
-/** Creates an OSC 8 hyperlink handler respecting the URL detection setting and Ctrl+Click. */
 export function createOsc8LinkHandler(opts: {
   enabled: () => boolean;
   onOpenUrl: (url: string) => void;

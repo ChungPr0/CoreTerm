@@ -26,10 +26,8 @@ export type TranslationParams = Record<string, string | number>;
 interface I18nContextValue {
   locale: Locale;
   localePreference: LocalePreference;
-  setLocale: (loc: Locale) => void;
   setLocalePreference: (pref: LocalePreference) => void;
   resetLocalePreference: () => void;
-  toggleLocale: () => void;
   t: (key: string, params?: TranslationParams) => string;
 }
 
@@ -61,10 +59,8 @@ function translate(
 const defaultContextValue: I18nContextValue = {
   locale: resolveSystemLocale(),
   localePreference: DEFAULT_LOCALE_PREFERENCE,
-  setLocale: () => {},
   setLocalePreference: () => {},
   resetLocalePreference: () => {},
-  toggleLocale: () => {},
   t: (k, params) => translate(resolveSystemLocale(), k, params),
 };
 
@@ -130,14 +126,6 @@ export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({
     setLocalePreferenceState(DEFAULT_LOCALE_PREFERENCE);
   };
 
-  const setLocale = (loc: Locale) => {
-    setLocalePreference(loc);
-  };
-
-  const toggleLocale = () => {
-    setLocalePreference(locale === "vi" ? "en" : "vi");
-  };
-
   const t = (key: string, params?: TranslationParams): string =>
     translate(locale, key, params);
 
@@ -146,10 +134,8 @@ export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({
       value={{
         locale,
         localePreference,
-        setLocale,
         setLocalePreference,
         resetLocalePreference,
-        toggleLocale,
         t,
       }}
     >

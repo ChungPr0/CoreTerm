@@ -1,6 +1,6 @@
 import { PRIVILEGED_PORT_THRESHOLD } from "@/shared/defaults";
 import type { ForwardType } from "@/shared/types/ipc";
-import type { DraftPortForward } from "../components/hostFormTypes";
+import type { DraftPortForward } from "../types";
 
 export function normalizeBindAddr(addr: string): string {
   const t = addr.trim().toLowerCase();

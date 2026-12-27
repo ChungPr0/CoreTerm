@@ -20,10 +20,7 @@ export {
   type EditorLanguageSpec,
   type EditorLineEnding,
 } from "./utils/editorLanguage";
-export {
-  coreTermSyntaxHighlighting,
-  createCoreTermEditorTheme,
-} from "./utils/editorTheme";
+export { createCoreTermEditorTheme } from "./utils/editorTheme";
 export type {
   EditorCursorPos,
   EditorDiscardAction,

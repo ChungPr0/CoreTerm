@@ -171,24 +171,4 @@ export const sessionApi = {
   ): Promise<UnlistenFn> {
     return listenEvent(EVENT_SESSION_HOST_KEY_PROMPT, handler);
   },
-
-  appGetLaunchDir(): Promise<string | null> {
-    return invoke<string | null>("app_get_launch_dir");
-  },
-
-  appGetLaunchFiles(): Promise<string[]> {
-    return invoke<string[]>("app_get_launch_files");
-  },
-
-  contextMenuGetStatus(): Promise<boolean> {
-    return invoke<boolean>("context_menu_get_status");
-  },
-
-  contextMenuSetEnabled(enabled: boolean): Promise<boolean> {
-    return invoke<boolean>("context_menu_set_enabled", { enabled });
-  },
 };
-
-export function detectAvailableShells(refresh = false): Promise<ShellProfile[]> {
-  return sessionApi.detectAvailableShells(refresh);
-}

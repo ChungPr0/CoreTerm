@@ -34,38 +34,10 @@ const PLAIN_SPEC: EditorLanguageSpec = {
 
 export const EDITOR_LANGUAGES: EditorLanguageSpec[] = [
   PLAIN_SPEC,
-  {
-    id: "shell",
-    label: "Shell / Bash",
-    loadExtension: async () => {
-      const { shell } = await import("@codemirror/legacy-modes/mode/shell");
-      return StreamLanguage.define(shell);
-    },
-  },
-  {
-    id: "properties",
-    label: "Config / INI / Env",
-    loadExtension: async () => {
-      const { properties } = await import("@codemirror/legacy-modes/mode/properties");
-      return StreamLanguage.define(properties);
-    },
-  },
-  {
-    id: "nginx",
-    label: "Nginx",
-    loadExtension: async () => {
-      const { nginx } = await import("@codemirror/legacy-modes/mode/nginx");
-      return StreamLanguage.define(nginx);
-    },
-  },
-  {
-    id: "dockerfile",
-    label: "Dockerfile",
-    loadExtension: async () => {
-      const { dockerFile } = await import("@codemirror/legacy-modes/mode/dockerfile");
-      return StreamLanguage.define(dockerFile);
-    },
-  },
+  legacySpec("shell", "Shell / Bash", async () => (await import("@codemirror/legacy-modes/mode/shell")).shell),
+  legacySpec("properties", "Config / INI / Env", async () => (await import("@codemirror/legacy-modes/mode/properties")).properties),
+  legacySpec("nginx", "Nginx", async () => (await import("@codemirror/legacy-modes/mode/nginx")).nginx),
+  legacySpec("dockerfile", "Dockerfile", async () => (await import("@codemirror/legacy-modes/mode/dockerfile")).dockerFile),
   {
     id: "yaml",
     label: "YAML",
@@ -76,14 +48,7 @@ export const EDITOR_LANGUAGES: EditorLanguageSpec[] = [
     label: "JSON",
     loadExtension: async () => (await import("@codemirror/lang-json")).json(),
   },
-  {
-    id: "toml",
-    label: "TOML",
-    loadExtension: async () => {
-      const { toml } = await import("@codemirror/legacy-modes/mode/toml");
-      return StreamLanguage.define(toml);
-    },
-  },
+  legacySpec("toml", "TOML", async () => (await import("@codemirror/legacy-modes/mode/toml")).toml),
   {
     id: "javascript",
     label: "JavaScript",
@@ -140,46 +105,11 @@ export const EDITOR_LANGUAGES: EditorLanguageSpec[] = [
     label: "Markdown",
     loadExtension: async () => (await import("@codemirror/lang-markdown")).markdown(),
   },
-  {
-    id: "powershell",
-    label: "PowerShell",
-    loadExtension: async () => {
-      const { powerShell } = await import("@codemirror/legacy-modes/mode/powershell");
-      return StreamLanguage.define(powerShell);
-    },
-  },
-  {
-    id: "go",
-    label: "Go",
-    loadExtension: async () => {
-      const { go } = await import("@codemirror/legacy-modes/mode/go");
-      return StreamLanguage.define(go);
-    },
-  },
-  {
-    id: "rust",
-    label: "Rust",
-    loadExtension: async () => {
-      const { rust } = await import("@codemirror/legacy-modes/mode/rust");
-      return StreamLanguage.define(rust);
-    },
-  },
-  {
-    id: "ruby",
-    label: "Ruby",
-    loadExtension: async () => {
-      const { ruby } = await import("@codemirror/legacy-modes/mode/ruby");
-      return StreamLanguage.define(ruby);
-    },
-  },
-  {
-    id: "lua",
-    label: "Lua",
-    loadExtension: async () => {
-      const { lua } = await import("@codemirror/legacy-modes/mode/lua");
-      return StreamLanguage.define(lua);
-    },
-  },
+  legacySpec("powershell", "PowerShell", async () => (await import("@codemirror/legacy-modes/mode/powershell")).powerShell),
+  legacySpec("go", "Go", async () => (await import("@codemirror/legacy-modes/mode/go")).go),
+  legacySpec("rust", "Rust", async () => (await import("@codemirror/legacy-modes/mode/rust")).rust),
+  legacySpec("ruby", "Ruby", async () => (await import("@codemirror/legacy-modes/mode/ruby")).ruby),
+  legacySpec("lua", "Lua", async () => (await import("@codemirror/legacy-modes/mode/lua")).lua),
   legacySpec("java", "Java", async () => (await import("@codemirror/legacy-modes/mode/clike")).java),
   legacySpec("c", "C", async () => (await import("@codemirror/legacy-modes/mode/clike")).c),
   legacySpec("cpp", "C++", async () => (await import("@codemirror/legacy-modes/mode/clike")).cpp),

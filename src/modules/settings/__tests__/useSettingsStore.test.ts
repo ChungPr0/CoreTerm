@@ -21,7 +21,7 @@ describe("useSettingsStore", () => {
     vi.stubGlobal("window", { localStorage: storageMock });
     vi.resetModules();
 
-    const { useSettingsStore } = await import("../useSettingsStore");
+    const { useSettingsStore } = await import("../hooks/useSettingsStore");
     const initial = useSettingsStore.getState().settings;
     expect(typeof initial.launchCols).toBe("number");
     expect(typeof initial.launchRows).toBe("number");
@@ -78,7 +78,7 @@ describe("useSettingsStore", () => {
     vi.stubGlobal("localStorage", storageMock);
     vi.resetModules();
 
-    const { useSettingsStore } = await import("../useSettingsStore");
+    const { useSettingsStore } = await import("../hooks/useSettingsStore");
     const settings = useSettingsStore.getState().settings;
     expect(settings.launchCols).toBeGreaterThan(0);
     expect(settings.launchRows).toBeGreaterThan(0);
@@ -107,7 +107,7 @@ describe("useSettingsStore", () => {
     vi.stubGlobal("localStorage", storageMock);
     vi.resetModules();
 
-    const { useSettingsStore } = await import("../useSettingsStore");
+    const { useSettingsStore } = await import("../hooks/useSettingsStore");
     const settings = useSettingsStore.getState().settings;
 
     // Must be clamped to reasonable bounds
@@ -134,7 +134,7 @@ describe("useSettingsStore", () => {
     vi.stubGlobal("localStorage", storageMock);
     vi.resetModules();
 
-    const { useSettingsStore } = await import("../useSettingsStore");
+    const { useSettingsStore } = await import("../hooks/useSettingsStore");
     const initialDefaultId = useSettingsStore.getState().settings.defaultShellId;
 
     const firstCustom = {
@@ -191,7 +191,7 @@ describe("useSettingsStore", () => {
     vi.stubGlobal("localStorage", storageMock);
     vi.resetModules();
 
-    const { useSettingsStore } = await import("../useSettingsStore");
+    const { useSettingsStore } = await import("../hooks/useSettingsStore");
     expect(useSettingsStore.getState().settings.customShells).toEqual([
       {
         id: "c4",
@@ -227,8 +227,8 @@ describe("useSettingsStore", () => {
     vi.stubGlobal("localStorage", storageMock);
     vi.resetModules();
 
-    const { useSettingsStore } = await import("../useSettingsStore");
-    const { DEFAULT_SETTINGS, sanitizeSettings } = await import("../settingsStorage");
+    const { useSettingsStore } = await import("../hooks/useSettingsStore");
+    const { DEFAULT_SETTINGS, sanitizeSettings } = await import("../utils/settingsStorage");
     const hydrated = useSettingsStore.getState().settings;
     expect(hydrated.launchCols).toBe(110);
     expect(hydrated.launchRows).toBe(32);

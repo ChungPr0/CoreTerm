@@ -3,6 +3,7 @@ import { AlertTriangle, Check, Code2, Copy, Eye, EyeOff, Plug, RefreshCw, Shield
 import { useI18n } from "@/shared/i18n";
 import { Button, IconButton, Input, Switch, useAlert } from "@/shared/ui";
 import { copyText } from "@/shared/utils/clipboard";
+import { formatLocalizedError } from "@/shared/utils/formatError";
 import {
   matchesSettingsQuery,
   SettingsCard,
@@ -21,6 +22,21 @@ function maskToken(token: string): string {
   if (!token) return "—";
   if (token.length <= 10) return "••••••••";
   return `${token.slice(0, 4)}••••••••••••${token.slice(-4)}`;
+}
+
+function buildHttpMcpConfigJson(url: string, token: string): string {
+  return JSON.stringify(
+    {
+      mcpServers: {
+        coreterm: {
+          url,
+          headers: { Authorization: `Bearer ${token}` },
+        },
+      },
+    },
+    null,
+    2
+  );
 }
 
 export const McpSettingsSection: React.FC<McpSettingsSectionProps> = ({ query }) => {
@@ -66,62 +82,26 @@ export const McpSettingsSection: React.FC<McpSettingsSectionProps> = ({ query })
   useEffect(() => {
     if (!status || !isDraftValid || parsedDraft === httpPort) return;
     const id = window.setTimeout(() => {
-      void setHttpConfig(true, parsedDraft).catch((err) => alert.error(String(err)));
+      void setHttpConfig(true, parsedDraft).catch((err) =>
+        alert.error(formatLocalizedError(err, t))
+      );
     }, 400);
     return () => window.clearTimeout(id);
-  }, [alert, httpPort, isDraftValid, parsedDraft, setHttpConfig, status]);
+  }, [alert, httpPort, isDraftValid, parsedDraft, setHttpConfig, status, t]);
 
-  const stdioConfigJson = useMemo(() => {
+  const configSnippets = useMemo(() => {
     const exe = status?.executable_path || "coreterm.exe";
-    return JSON.stringify(
-      {
-        mcpServers: {
-          coreterm: {
-            command: exe,
-            args: ["--mcp"],
-          },
-        },
-      },
-      null,
-      2
-    );
-  }, [status?.executable_path]);
-
-  const sseConfigJson = useMemo(() => {
     const token = status?.http_token || "";
-    return JSON.stringify(
-      {
-        mcpServers: {
-          coreterm: {
-            url: sseUrl,
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-          },
-        },
-      },
-      null,
-      2
-    );
-  }, [sseUrl, status?.http_token]);
-
-  const httpStreamConfigJson = useMemo(() => {
-    const token = status?.http_token || "";
-    return JSON.stringify(
-      {
-        mcpServers: {
-          coreterm: {
-            url: streamUrl,
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-          },
-        },
-      },
-      null,
-      2
-    );
-  }, [streamUrl, status?.http_token]);
+    return {
+      stdio: JSON.stringify(
+        { mcpServers: { coreterm: { command: exe, args: ["--mcp"] } } },
+        null,
+        2
+      ),
+      sse: buildHttpMcpConfigJson(sseUrl, token),
+      stream: buildHttpMcpConfigJson(streamUrl, token),
+    };
+  }, [sseUrl, status?.executable_path, status?.http_token, streamUrl]);
 
   const showEnable = matchesSettingsQuery(
     query,
@@ -131,32 +111,19 @@ export const McpSettingsSection: React.FC<McpSettingsSectionProps> = ({ query })
     t("mcp.background_title"),
     t("mcp.background_desc"),
     t("mcp.global_config_title"),
-    "mcp",
-    "tray",
-    "background",
-    "ai",
-    "agent",
-    "port",
-    "sse",
-    "stream",
-    "http"
+    "mcp tray background ai agent port sse stream http"
   );
   const showManual = matchesSettingsQuery(
     query,
     t("mcp.manual_config_title"),
     t("mcp.manual_config_desc"),
-    "stdio",
-    "sse",
-    "http",
-    "stream",
-    "config"
+    "stdio sse http stream config"
   );
   const showTrust = matchesSettingsQuery(
     query,
     t("mcp.session_trust_title"),
     t("mcp.session_trust_desc", { count: status?.trusted_hosts.length ?? 0 }),
-    "trust",
-    "approval"
+    "trust approval"
   );
 
   if (!showEnable && !showManual && !showTrust) {
@@ -173,18 +140,43 @@ export const McpSettingsSection: React.FC<McpSettingsSectionProps> = ({ query })
     const valid = isDraftValid ? parsedDraft : 38450;
     setPortDraft(String(valid));
     if (valid !== httpPort) {
-      void setHttpConfig(true, valid).catch((err) => alert.error(String(err)));
+      void setHttpConfig(true, valid).catch((err) =>
+        alert.error(formatLocalizedError(err, t))
+      );
     }
   };
 
-  const previewJson =
-    previewKind === "sse"
-      ? sseConfigJson
-      : previewKind === "stdio"
-        ? stdioConfigJson
-        : previewKind === "stream"
-          ? httpStreamConfigJson
-          : null;
+  const renderEndpointRow = (title: string, url: string) => (
+    <SettingsRow key={title} title={title}>
+      <div className={`flex flex-wrap items-center justify-end gap-2 ${enabled ? "" : "opacity-60"}`}>
+        <code className="px-2 py-1 rounded-ct-sm border border-ct-border-subtle bg-ct-panel text-[11px] font-mono text-ct-fg-secondary select-text">
+          {url}
+        </code>
+        <Button
+          variant="outline"
+          size="xs"
+          leftIcon={<Copy className="w-3 h-3" />}
+          onClick={async () => {
+            await copyText(url);
+            alert.success(t("mcp.copied_url"));
+          }}
+        >
+          {t("common.copy")}
+        </Button>
+      </div>
+    </SettingsRow>
+  );
+
+  const manualCopyActions: Array<{
+    kind: ConfigPreviewKind;
+    labelKey: string;
+    copiedKey: string;
+    tabLabel: string;
+  }> = [
+    { kind: "sse", labelKey: "mcp.copy_sse_config", copiedKey: "mcp.copied_sse_config", tabLabel: "SSE" },
+    { kind: "stdio", labelKey: "mcp.copy_stdio_config", copiedKey: "mcp.copied_stdio_config", tabLabel: "Stdio" },
+    { kind: "stream", labelKey: "mcp.copy_http_stream_config", copiedKey: "mcp.copied_http_stream_config", tabLabel: "HTTP Stream" },
+  ];
 
   return (
     <section className="space-y-4">
@@ -209,9 +201,9 @@ export const McpSettingsSection: React.FC<McpSettingsSectionProps> = ({ query })
                 checked={enabled}
                 aria-label={t("mcp.enable_title")}
                 onChange={(next) => {
-                  void setEnabled(next).catch((err) => {
-                    alert.error(String(err));
-                  });
+                  void setEnabled(next).catch((err) =>
+                    alert.error(formatLocalizedError(err, t))
+                  );
                 }}
               />
             </SettingsRow>
@@ -225,9 +217,9 @@ export const McpSettingsSection: React.FC<McpSettingsSectionProps> = ({ query })
                 disabled={!enabled}
                 aria-label={t("mcp.background_title")}
                 onChange={(next) => {
-                  void setBackgroundEnabled(next).catch((err) => {
-                    alert.error(String(err));
-                  });
+                  void setBackgroundEnabled(next).catch((err) =>
+                    alert.error(formatLocalizedError(err, t))
+                  );
                 }}
               />
             </SettingsRow>
@@ -264,43 +256,8 @@ export const McpSettingsSection: React.FC<McpSettingsSectionProps> = ({ query })
               />
             </SettingsRow>
 
-            <SettingsRow title="SSE">
-              <div className={`flex flex-wrap items-center justify-end gap-2 ${enabled ? "" : "opacity-60"}`}>
-                <code className="px-2 py-1 rounded-ct-sm border border-ct-border-subtle bg-ct-panel text-[11px] font-mono text-ct-fg-secondary select-text">
-                  {sseUrl}
-                </code>
-                <Button
-                  variant="outline"
-                  size="xs"
-                  leftIcon={<Copy className="w-3 h-3" />}
-                  onClick={async () => {
-                    await copyText(sseUrl);
-                    alert.success(t("mcp.copied_url"));
-                  }}
-                >
-                  {t("common.copy")}
-                </Button>
-              </div>
-            </SettingsRow>
-
-            <SettingsRow title="HTTP Stream">
-              <div className={`flex flex-wrap items-center justify-end gap-2 ${enabled ? "" : "opacity-60"}`}>
-                <code className="px-2 py-1 rounded-ct-sm border border-ct-border-subtle bg-ct-panel text-[11px] font-mono text-ct-fg-secondary select-text">
-                  {streamUrl}
-                </code>
-                <Button
-                  variant="outline"
-                  size="xs"
-                  leftIcon={<Copy className="w-3 h-3" />}
-                  onClick={async () => {
-                    await copyText(streamUrl);
-                    alert.success(t("mcp.copied_url"));
-                  }}
-                >
-                  {t("common.copy")}
-                </Button>
-              </div>
-            </SettingsRow>
+            {renderEndpointRow("SSE", sseUrl)}
+            {renderEndpointRow("HTTP Stream", streamUrl)}
 
             <SettingsRow title={t("mcp.http_token_label")} stacked>
               <div className={`flex flex-wrap items-center gap-2 ${enabled ? "" : "opacity-60"}`}>
@@ -359,36 +316,19 @@ export const McpSettingsSection: React.FC<McpSettingsSectionProps> = ({ query })
           >
             <div className="space-y-2.5">
               <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={async () => {
-                    await copyText(sseConfigJson);
-                    alert.success(t("mcp.copied_sse_config"));
-                  }}
-                >
-                  {t("mcp.copy_sse_config")}
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={async () => {
-                    await copyText(stdioConfigJson);
-                    alert.success(t("mcp.copied_stdio_config"));
-                  }}
-                >
-                  {t("mcp.copy_stdio_config")}
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={async () => {
-                    await copyText(httpStreamConfigJson);
-                    alert.success(t("mcp.copied_http_stream_config"));
-                  }}
-                >
-                  {t("mcp.copy_http_stream_config")}
-                </Button>
+                {manualCopyActions.map(({ kind, labelKey, copiedKey }) => (
+                  <Button
+                    key={kind}
+                    variant="outline"
+                    size="sm"
+                    onClick={async () => {
+                      await copyText(configSnippets[kind]);
+                      alert.success(t(copiedKey));
+                    }}
+                  >
+                    {t(labelKey)}
+                  </Button>
+                ))}
                 <Button
                   variant="ghost"
                   size="sm"
@@ -399,22 +339,22 @@ export const McpSettingsSection: React.FC<McpSettingsSectionProps> = ({ query })
                 </Button>
               </div>
 
-              {previewKind && previewJson && (
+              {previewKind && (
                 <div className="rounded-ct-md border border-ct-border bg-ct-app overflow-hidden">
                   <div className="px-2.5 py-1.5 border-b border-ct-border bg-ct-panel/60 flex items-center gap-1.5">
-                    {(["sse", "stdio", "stream"] as const).map((kind) => (
+                    {manualCopyActions.map(({ kind, tabLabel }) => (
                       <Button
                         key={kind}
                         size="xs"
                         variant={previewKind === kind ? "secondary" : "ghost"}
                         onClick={() => setPreviewKind(kind)}
                       >
-                        {kind === "sse" ? "SSE" : kind === "stdio" ? "Stdio" : "HTTP Stream"}
+                        {tabLabel}
                       </Button>
                     ))}
                   </div>
                   <pre className="p-2.5 text-[11px] font-mono text-ct-fg-secondary overflow-auto max-h-48 select-text">
-                    {previewJson}
+                    {configSnippets[previewKind]}
                   </pre>
                 </div>
               )}

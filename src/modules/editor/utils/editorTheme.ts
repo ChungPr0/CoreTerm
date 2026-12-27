@@ -39,8 +39,6 @@ const SYNTAX_BY_THEME: Record<ResolvedTheme, Extension> = {
   light: createSyntaxHighlighting("light"),
 };
 
-export const coreTermSyntaxHighlighting: Extension = SYNTAX_BY_THEME.dark;
-
 export function createCoreTermEditorTheme(
   fontSizePx: number,
   theme: ResolvedTheme = "dark"

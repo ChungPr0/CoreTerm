@@ -1,4 +1,4 @@
-import { DEFAULT_HOST_GROUP } from "@/shared/defaults";
+import { clampSshReconnectInterval, DEFAULT_HOST_GROUP } from "@/shared/defaults";
 import type {
   AuthMethod,
   CreateHostRequestDto,
@@ -7,6 +7,12 @@ import type {
   PasswordMode,
   StrictHostKeyChecking,
 } from "../types";
+import {
+  addressesConflict,
+  isInvalidForwardHostOrAddr,
+  isValidPortNumber,
+  normalizeBindAddr,
+} from "./portForwardValidation";
 
 export interface HostFormFields {
   alias: string;
@@ -31,7 +37,7 @@ export interface HostFormFields {
 }
 
 export const clampReconnectInterval = (v: number): number =>
-  Math.min(Math.max(Number(v) || 2, 1), 60);
+  v < 0 ? 1 : clampSshReconnectInterval(v);
 
 export function isAutoReconnectAllowed(
   authMethod: AuthMethod | string,
@@ -131,7 +137,7 @@ export function validateAndBuildHostPayload(
   if (/\s/.test(cleanHost) || /[\x00-\x1F\x7F]/.test(cleanHost)) {
     return { ok: false, errorKey: "errors.host_host_invalid_chars" };
   }
-  if (!Number.isInteger(portNum) || portNum < 1 || portNum > 65535) {
+  if (!isValidPortNumber(portNum)) {
     return { ok: false, errorKey: "errors.host_port_range" };
   }
   if (!cleanUsername) return { ok: false, errorKey: "errors.host_username_empty" };
@@ -156,62 +162,50 @@ export function validateAndBuildHostPayload(
   }
 
   for (const pf of fields.forwards) {
-    const bindPortNum = Number(pf.bind_port);
-    if (!Number.isInteger(bindPortNum) || bindPortNum < 1 || bindPortNum > 65535) {
+    if (!isValidPortNumber(Number(pf.bind_port))) {
       return { ok: false, errorKey: "errors.forward_port_range" };
     }
-    const cleanBindAddr = pf.bind_address.trim();
-    if (cleanBindAddr.startsWith("-") || /\s/.test(cleanBindAddr) || /[;`&$|]/.test(cleanBindAddr)) {
+    if (isInvalidForwardHostOrAddr(pf.bind_address)) {
       return { ok: false, errorKey: "errors.forward_bind_address_invalid" };
     }
     if (pf.forward_type !== "DYNAMIC") {
       const cleanTargetHost = (pf.target_host || "").trim();
-      const targetPortNum = Number(pf.target_port);
       if (!cleanTargetHost) {
         return { ok: false, errorKey: "errors.forward_target_required" };
       }
-      if (cleanTargetHost.startsWith("-") || /\s/.test(cleanTargetHost) || /[;`&$|]/.test(cleanTargetHost)) {
+      if (isInvalidForwardHostOrAddr(cleanTargetHost)) {
         return { ok: false, errorKey: "errors.forward_target_host_invalid" };
       }
-      if (!Number.isInteger(targetPortNum) || targetPortNum < 1 || targetPortNum > 65535) {
+      if (!isValidPortNumber(Number(pf.target_port))) {
         return { ok: false, errorKey: "errors.forward_port_range" };
       }
     }
   }
-
-  const normalizeAddr = (addr: string) => {
-    const t = addr.trim().toLowerCase();
-    return !t || t === "localhost" ? "127.0.0.1" : t;
-  };
 
   const enabledForwards = fields.forwards.filter((r) => r.is_enabled);
   for (let i = 0; i < enabledForwards.length; i++) {
     for (let j = i + 1; j < enabledForwards.length; j++) {
       const a = enabledForwards[i];
       const b = enabledForwards[j];
+      if (a.bind_port !== b.bind_port) continue;
+      if (!addressesConflict(normalizeBindAddr(a.bind_address), normalizeBindAddr(b.bind_address))) {
+        continue;
+      }
       const aIsLocal = a.forward_type === "LOCAL" || a.forward_type === "DYNAMIC";
       const bIsLocal = b.forward_type === "LOCAL" || b.forward_type === "DYNAMIC";
-
-      if (aIsLocal && bIsLocal && a.bind_port === b.bind_port) {
-        const addrA = normalizeAddr(a.bind_address);
-        const addrB = normalizeAddr(b.bind_address);
-        if (addrA === addrB || addrA === "0.0.0.0" || addrB === "0.0.0.0") {
-          return {
-            ok: false,
-            errorKey: "errors.forward_duplicate_local_port",
-            errorParams: { port: a.bind_port },
-          };
-        }
-      } else if (a.forward_type === "REMOTE" && b.forward_type === "REMOTE" && a.bind_port === b.bind_port) {
-        const addrA = normalizeAddr(a.bind_address);
-        const addrB = normalizeAddr(b.bind_address);
-        if (addrA === addrB || addrA === "0.0.0.0" || addrB === "0.0.0.0") {
-          return {
-            ok: false,
-            errorKey: "errors.forward_duplicate_remote_port",
-            errorParams: { port: a.bind_port },
-          };
-        }
+      if (aIsLocal && bIsLocal) {
+        return {
+          ok: false,
+          errorKey: "errors.forward_duplicate_local_port",
+          errorParams: { port: a.bind_port },
+        };
+      }
+      if (a.forward_type === "REMOTE" && b.forward_type === "REMOTE") {
+        return {
+          ok: false,
+          errorKey: "errors.forward_duplicate_remote_port",
+          errorParams: { port: a.bind_port },
+        };
       }
     }
   }

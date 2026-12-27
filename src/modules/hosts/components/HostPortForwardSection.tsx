@@ -10,9 +10,8 @@ import {
 import { useI18n } from "@/shared/i18n";
 import { Button, IconButton, Switch } from "@/shared/ui";
 import { hostsApi } from "../api/hostsApi";
-import type { PortProbeResultDto } from "../types";
+import type { DraftPortForward, PortProbeResultDto } from "../types";
 import { buildForwardConflictMap } from "../utils/portForwardValidation";
-import type { DraftPortForward } from "./hostFormTypes";
 
 interface HostPortForwardSectionProps {
   forwards: DraftPortForward[];

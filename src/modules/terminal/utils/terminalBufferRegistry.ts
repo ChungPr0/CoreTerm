@@ -38,7 +38,6 @@ export function hasTerminalSelection(tabId: string): boolean {
   return Boolean(term && term.hasSelection());
 }
 
-/** Joins soft-wrapped xterm rows into logical lines and strips trailing empty viewport rows. */
 export function extractLogicalLines(buffer: TerminalBufferLike): string[] {
   const logical: string[] = [];
   for (let y = 0; y < buffer.length; y++) {

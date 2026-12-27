@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { useSettingsStore } from "@/modules/settings/useSettingsStore";
+import { useSettingsStore } from "@/modules/settings";
 import {
   buildEditorBannerMenu,
   buildEditorContextItems,

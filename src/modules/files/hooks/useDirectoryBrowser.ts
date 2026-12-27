@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FileItem } from "../types";
-import { type DirHistory, EMPTY_HISTORY, pushDirHistory } from "./fileListUtils";
+import { type DirHistory, EMPTY_HISTORY, pushDirHistory } from "../utils/fileListUtils";
 
 interface UseDirectoryBrowserOptions {
   defaultHome?: string;

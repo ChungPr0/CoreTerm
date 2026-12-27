@@ -10,7 +10,7 @@ import {
   sortAndFilterItems,
   type SortDir,
   type SortKey,
-} from "../hooks/fileListUtils";
+} from "../utils/fileListUtils";
 import { useFileSelection } from "../hooks/useFileSelection";
 import { FileListHeader } from "./FileListHeader";
 import { FileColGroup, FileTableHeader, useTableColumns } from "./FileTableHeader";

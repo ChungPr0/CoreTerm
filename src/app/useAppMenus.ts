@@ -1,137 +1,117 @@
 import React from "react";
 import type { MenuState } from "@/shared/ui";
-import type { ShellProfile, TerminalTabItem } from "@/shared/types/ipc";
-import { useHostMenus, type HostProfileSummaryDto } from "@/modules/hosts";
-import {
-  useTerminalMenus,
-  type NewLocalTabOpts,
-  type TerminalContextActions,
-} from "@/modules/terminal";
-import { useGlobalContextMenu, useTabMenus } from "@/modules/workspace";
+import type { SettingsCategoryId, ShellProfile } from "@/shared/types/ipc";
+import { useHostMenus, type useHostProfiles } from "@/modules/hosts";
+import { useTerminalMenus, type useWorkspaceSessions } from "@/modules/terminal";
+import { useGlobalContextMenu, useTabMenus, useTabsStore } from "@/modules/workspace";
+import type { useWindowLifecycle } from "./useWindowLifecycle";
 
 interface UseAppMenusOpts {
   t: (key: string, params?: Record<string, string | number>) => string;
-  tabs: TerminalTabItem[];
-  allProfiles: HostProfileSummaryDto[];
+  hosts: ReturnType<typeof useHostProfiles>;
+  sessions: ReturnType<typeof useWorkspaceSessions>;
+  lifecycle: ReturnType<typeof useWindowLifecycle>;
   isAppElevated: boolean;
-  isFullscreen?: boolean;
   shellProfiles: ShellProfile[];
   defaultShellProfile: ShellProfile | null;
   setContextMenu: React.Dispatch<React.SetStateAction<MenuState | null>>;
-  onNewLocalTab: (opts?: NewLocalTabOpts) => void;
-  onRenameTab: (tabId: string) => void;
   onFindInTab: (tabId: string) => void;
-  onReconnectTab: (tabId: string) => void;
-  onToggleSftp: (tabId: string) => void;
-  onOpenSftp: (host: HostProfileSummaryDto) => void;
-  onOpenExplorer?: (initialCwd?: string) => void;
-  onOpenDirectoryInTerminal?: (dir: string) => void;
-  onDuplicateTab: (tab: TerminalTabItem) => void;
-  onCloseTab: (tabId: string) => void;
-  onCloseOtherTabs: (tabId: string) => void;
-  onConnectHost: (host: HostProfileSummaryDto) => void;
-  onEditHost: (hostId: string) => void;
-  onDuplicateHost: (host: HostProfileSummaryDto) => void;
-  onDeleteHost: (host: HostProfileSummaryDto) => void;
-  onNewHost: (initialGroup?: string) => void;
-  onOpenGroupModal: () => void;
-  onDeleteGroup: (groupName: string) => void;
+  onFocusTerminal: () => void;
   onOpenVault: () => void;
   onOpenMcp?: () => void;
-  onOpenSettings: () => void;
-  onOpenMcpSettings?: () => void;
-  onClearMcpActivity?: () => void;
-  hasMcpActivity?: boolean;
+  onOpenSettings: (section?: SettingsCategoryId) => void;
+  onClearMcpActivity: () => void;
+  hasMcpActivity: boolean;
   onOpenPalette: () => void;
   onDismissSidebar: () => void;
-  onRequestCloseWindow?: () => void;
-  onExitFullscreen?: () => void;
-  onWindowStateChange?: () => void;
 }
 
-export type { MenuState, TerminalContextActions };
-
-/** Composes feature menu hooks and registers the global fallback context menu. */
 export function useAppMenus(opts: UseAppMenusOpts) {
+  const { hosts, sessions, lifecycle } = opts;
+  const openGeneralSettings = () => opts.onOpenSettings();
+
   const terminalMenus = useTerminalMenus({
     t: opts.t,
     isAppElevated: opts.isAppElevated,
     shellProfiles: opts.shellProfiles,
     defaultShellProfile: opts.defaultShellProfile,
-    allProfiles: opts.allProfiles,
+    allProfiles: hosts.allProfiles,
     setContextMenu: opts.setContextMenu,
-    onNewLocalTab: opts.onNewLocalTab,
+    onNewLocalTab: sessions.newLocalTab,
     onFindInTab: opts.onFindInTab,
-    onReconnectTab: opts.onReconnectTab,
-    onToggleSftp: opts.onToggleSftp,
-    onOpenSftp: opts.onOpenSftp,
-    onOpenExplorer: opts.onOpenExplorer,
-    onOpenSettings: opts.onOpenSettings,
-    onCloseTab: opts.onCloseTab,
-    isFullscreen: opts.isFullscreen,
-    onExitFullscreen: opts.onExitFullscreen,
+    onReconnectTab: (id) => sessions.reconnectTab(id),
+    onToggleSftp: (id) => sessions.toggleSftpSplit(id),
+    onOpenSftp: sessions.openSftpTab,
+    onOpenExplorer: sessions.openExplorerTab,
+    onOpenSettings: openGeneralSettings,
+    onCloseTab: sessions.closeTabById,
+    isFullscreen: lifecycle.isFullscreen,
+    onExitFullscreen: lifecycle.toggleFullscreen,
   });
 
   const tabMenus = useTabMenus({
     t: opts.t,
-    tabs: opts.tabs,
-    allProfiles: opts.allProfiles,
+    tabs: sessions.tabs,
+    allProfiles: hosts.allProfiles,
     isAppElevated: opts.isAppElevated,
     shellProfiles: opts.shellProfiles,
     defaultShellProfile: opts.defaultShellProfile,
     setContextMenu: opts.setContextMenu,
-    onNewLocalTab: opts.onNewLocalTab,
-    onRenameTab: opts.onRenameTab,
+    onNewLocalTab: sessions.newLocalTab,
+    onRenameTab: sessions.startRenamingTab,
     onFindInTab: opts.onFindInTab,
-    onReconnectTab: opts.onReconnectTab,
-    onToggleSftp: opts.onToggleSftp,
-    onOpenSftp: opts.onOpenSftp,
-    onOpenExplorer: opts.onOpenExplorer,
-    onOpenDirectoryInTerminal: opts.onOpenDirectoryInTerminal,
-    onConnectHost: opts.onConnectHost,
-    onDuplicateTab: opts.onDuplicateTab,
+    onReconnectTab: (id) => sessions.reconnectTab(id),
+    onToggleSftp: (id) => sessions.toggleSftpSplit(id),
+    onOpenSftp: sessions.openSftpTab,
+    onOpenExplorer: sessions.openExplorerTab,
+    onOpenDirectoryInTerminal: (dir) => {
+      useTabsStore.getState().openDirectoryInTab(dir);
+      opts.onFocusTerminal();
+    },
+    onConnectHost: (h) => void sessions.connectHost(h),
+    onDuplicateTab: sessions.duplicateTab,
     onOpenMcp: opts.onOpenMcp,
-    onOpenSettings: opts.onOpenSettings,
-    onOpenMcpSettings: opts.onOpenMcpSettings,
+    onOpenSettings: openGeneralSettings,
+    onOpenMcpSettings: () => opts.onOpenSettings("mcp"),
     onClearMcpActivity: opts.onClearMcpActivity,
     hasMcpActivity: opts.hasMcpActivity,
-    onCloseTab: opts.onCloseTab,
-    onCloseOtherTabs: opts.onCloseOtherTabs,
-    onRequestCloseWindow: opts.onRequestCloseWindow,
-    onWindowStateChange: opts.onWindowStateChange,
+    onCloseTab: sessions.closeTabById,
+    onCloseOtherTabs: lifecycle.requestCloseOtherTabs,
+    onRequestCloseWindow: lifecycle.requestCloseWindow,
+    onWindowStateChange: lifecycle.syncWindowState,
   });
 
   const hostMenus = useHostMenus({
     t: opts.t,
     setContextMenu: opts.setContextMenu,
-    onConnectHost: opts.onConnectHost,
-    onOpenSftp: opts.onOpenSftp,
-    onEditHost: opts.onEditHost,
-    onDuplicateHost: opts.onDuplicateHost,
-    onDeleteHost: opts.onDeleteHost,
-    onNewHost: opts.onNewHost,
-    onOpenGroupModal: opts.onOpenGroupModal,
-    onDeleteGroup: opts.onDeleteGroup,
-    onOpenExplorer: opts.onOpenExplorer ? () => opts.onOpenExplorer?.() : undefined,
+    onConnectHost: (h) => void sessions.connectHost(h),
+    onOpenSftp: sessions.openSftpTab,
+    onEditHost: (id) => void hosts.editHost(id),
+    onDuplicateHost: (h) => void hosts.duplicateHost(h),
+    onDeleteHost: hosts.requestDeleteHost,
+    onNewHost: hosts.openNewHost,
+    onOpenGroupModal: () => hosts.setIsGroupModalOpen(true),
+    onDeleteGroup: hosts.requestDeleteGroup,
+    onOpenExplorer: () => sessions.openExplorerTab(),
     onOpenVault: opts.onOpenVault,
-    onOpenSettings: opts.onOpenSettings,
+    onOpenSettings: openGeneralSettings,
     onDismissSidebar: opts.onDismissSidebar,
   });
 
   useGlobalContextMenu({
     t: opts.t,
     isAppElevated: opts.isAppElevated,
-    isFullscreen: opts.isFullscreen,
+    isFullscreen: lifecycle.isFullscreen,
     shellProfiles: opts.shellProfiles,
     defaultShellProfile: opts.defaultShellProfile,
     setContextMenu: opts.setContextMenu,
-    onNewLocalTab: opts.onNewLocalTab,
-    onNewHost: opts.onNewHost,
-    onOpenExplorer: opts.onOpenExplorer ? () => opts.onOpenExplorer?.() : undefined,
+    onNewLocalTab: sessions.newLocalTab,
+    onNewHost: hosts.openNewHost,
+    onOpenExplorer: () => sessions.openExplorerTab(),
     onOpenMcp: opts.onOpenMcp,
     onOpenPalette: opts.onOpenPalette,
-    onOpenSettings: opts.onOpenSettings,
-    onExitFullscreen: opts.onExitFullscreen,
+    onOpenSettings: openGeneralSettings,
+    onExitFullscreen: lifecycle.toggleFullscreen,
   });
 
   return {

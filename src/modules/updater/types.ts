@@ -18,7 +18,7 @@ export interface AppUpdateEnvDto {
 
 export interface UpdateCheckResultDto {
   available: boolean;
-  current_version: StringOrPrimitive;
+  current_version: string;
   install_kind: InstallKind;
   version?: string | null;
   tag_name?: string | null;
@@ -30,8 +30,6 @@ export interface UpdateCheckResultDto {
   can_install_in_app: boolean;
   is_downloaded: boolean;
 }
-
-type StringOrPrimitive = string;
 
 export interface UpdateDownloadProgressDto {
   downloaded_bytes: number;

@@ -7,6 +7,7 @@ import {
   isSftpPermissionDeniedError,
   isSudoCancelledError,
 } from "@/shared/utils/formatError";
+import { pathBaseName } from "@/shared/utils/path";
 import { sftpApi } from "../api/sftpApi";
 import type {
   SftpConnectionState,
@@ -29,11 +30,6 @@ interface UseSftpTransfersOptions {
   onError: (err: unknown) => void;
   onRequestSudoPrompt?: (prompt: SftpActionSudoPrompt) => void;
   t: (key: string, params?: Record<string, string | number>) => string;
-}
-
-function pathBaseName(p: string): string {
-  const trimmed = p.replace(/[\\/]+$/, "");
-  return trimmed.split(/[\\/]/).pop() || p;
 }
 
 export function useSftpTransfers({
@@ -311,10 +307,9 @@ export function useSftpTransfers({
     [tabId]
   );
 
-  const retryTransferSudo = useCallback(
-    (jobId: string) => {
-      alertedJobsRef.current.delete(jobId);
-      void sftpApi.sftpRetryTransferSudo(tabId, jobId).catch((err) => {
+  const runTransferJobAction = useCallback(
+    (jobId: string, action: (tabId: string, jobId: string) => Promise<void>) => {
+      void action(tabId, jobId).catch((err) => {
         const msg = extractRawErrorMessage(err);
         if (/not found/i.test(msg)) {
           setJobs((prev) => prev.filter((j) => j.job_id !== jobId));
@@ -326,44 +321,27 @@ export function useSftpTransfers({
     [tabId]
   );
 
+  const retryTransferSudo = useCallback(
+    (jobId: string) => {
+      alertedJobsRef.current.delete(jobId);
+      runTransferJobAction(jobId, sftpApi.sftpRetryTransferSudo);
+    },
+    [runTransferJobAction]
+  );
+
   const pauseTransfer = useCallback(
-    (jobId: string) => {
-      void sftpApi.sftpPauseTransfer(tabId, jobId).catch((err) => {
-        const msg = extractRawErrorMessage(err);
-        if (/not found/i.test(msg)) {
-          setJobs((prev) => prev.filter((j) => j.job_id !== jobId));
-        } else {
-          onErrorRef.current(err);
-        }
-      });
-    },
-    [tabId]
+    (jobId: string) => runTransferJobAction(jobId, sftpApi.sftpPauseTransfer),
+    [runTransferJobAction]
   );
+
   const resumeTransfer = useCallback(
-    (jobId: string) => {
-      void sftpApi.sftpResumeTransfer(tabId, jobId).catch((err) => {
-        const msg = extractRawErrorMessage(err);
-        if (/not found/i.test(msg)) {
-          setJobs((prev) => prev.filter((j) => j.job_id !== jobId));
-        } else {
-          onErrorRef.current(err);
-        }
-      });
-    },
-    [tabId]
+    (jobId: string) => runTransferJobAction(jobId, sftpApi.sftpResumeTransfer),
+    [runTransferJobAction]
   );
+
   const cancelTransfer = useCallback(
-    (jobId: string) => {
-      void sftpApi.sftpCancelTransfer(tabId, jobId).catch((err) => {
-        const msg = extractRawErrorMessage(err);
-        if (/not found/i.test(msg)) {
-          setJobs((prev) => prev.filter((j) => j.job_id !== jobId));
-        } else {
-          onErrorRef.current(err);
-        }
-      });
-    },
-    [tabId]
+    (jobId: string) => runTransferJobAction(jobId, sftpApi.sftpCancelTransfer),
+    [runTransferJobAction]
   );
   const clearFinished = useCallback(() => {
     void sftpApi

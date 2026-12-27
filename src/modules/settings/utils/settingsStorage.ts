@@ -10,6 +10,7 @@ import {
   clampTermScrollback,
   DEFAULT_CONFLICT_POLICY,
   DEFAULT_SHELL_ID,
+  DEFAULT_THEME_MODE,
   EDITOR_FONT_SIZE_DEFAULT,
   EDITOR_TAB_SIZE_DEFAULT,
   LAUNCH_COLS_DEFAULT,
@@ -20,19 +21,18 @@ import {
   SSH_DEFAULT_USERNAME,
   STORAGE_KEY_FULLSCREEN_TABS_MIGRATION,
   STORAGE_KEY_SETTINGS,
-  DEFAULT_THEME_MODE,
   TERMINAL_FONT_PRESETS,
   TERM_FONT_FAMILY_DEFAULT,
   TERM_FONT_SIZE_DEFAULT,
   TERM_LINE_HEIGHT_DEFAULT,
   TERM_SCROLLBACK_DEFAULT,
 } from "@/shared/defaults";
+import { parseThemeMode } from "@/shared/theme";
 import type {
   SftpConflictPolicy,
   ShellProfile,
   StrictHostKeyChecking,
 } from "@/shared/types/ipc";
-import { parseThemeMode } from "@/shared/theme";
 import { sanitizeKeybindings } from "@/shared/utils/shortcuts";
 import type {
   AppSettingsValues,
@@ -48,10 +48,7 @@ import type {
   TerminalCursorStyle,
   UpdateMode,
   WarnPasteMultilineMode,
-} from "./types";
-
-const SETTINGS_STORAGE_KEY = STORAGE_KEY_SETTINGS;
-const FULLSCREEN_TABS_MIGRATION_KEY = STORAGE_KEY_FULLSCREEN_TABS_MIGRATION;
+} from "../types";
 
 export const DEFAULT_SETTINGS: AppSettingsValues = {
   launchCols: LAUNCH_COLS_DEFAULT,
@@ -63,7 +60,6 @@ export const DEFAULT_SETTINGS: AppSettingsValues = {
   newInstanceBehavior: "attach",
   launchMode: "default",
   centerOnLaunch: false,
-
   themeMode: DEFAULT_THEME_MODE,
   alwaysOnTop: false,
   useActiveTabTitle: true,
@@ -71,7 +67,6 @@ export const DEFAULT_SETTINGS: AppSettingsValues = {
   newTabPosition: "end",
   tabWidthMode: "equal",
   showTabsInFullscreen: false,
-
   terminalCopyOnSelect: false,
   terminalRightClickPaste: false,
   terminalTrimPasteWhitespace: true,
@@ -80,9 +75,7 @@ export const DEFAULT_SETTINGS: AppSettingsValues = {
   warnCloseMultiTabs: true,
   warnPasteLarge: true,
   warnPasteMultiline: "bracketed_disabled",
-
   keybindings: {},
-
   terminalFontSize: TERM_FONT_SIZE_DEFAULT,
   terminalFontFamily: TERM_FONT_FAMILY_DEFAULT,
   terminalLineHeight: TERM_LINE_HEIGHT_DEFAULT,
@@ -90,11 +83,9 @@ export const DEFAULT_SETTINGS: AppSettingsValues = {
   terminalCursorBlink: true,
   terminalScrollback: TERM_SCROLLBACK_DEFAULT,
   terminalWebglRenderer: true,
-
   defaultShellId: DEFAULT_SHELL_ID,
   defaultShellProfile: undefined,
   customShells: [],
-
   sshDefaultUsername: SSH_DEFAULT_USERNAME,
   sshDefaultPort: SSH_DEFAULT_PORT,
   sshDefaultKeepAlive: SSH_DEFAULT_KEEPALIVE,
@@ -103,13 +94,11 @@ export const DEFAULT_SETTINGS: AppSettingsValues = {
   sshDefaultForwardAgent: false,
   sshDefaultAutoReconnect: false,
   sshDefaultReconnectIntervalSec: SSH_DEFAULT_RECONNECT_SEC,
-
   sftpConflictPolicy: DEFAULT_CONFLICT_POLICY,
   sftpShowHiddenFiles: true,
   sftpShowLocalInSplit: false,
   sftpConfirmBeforeTransfer: true,
   sftpDoubleClickFileAction: "edit",
-
   editorFontSize: EDITOR_FONT_SIZE_DEFAULT,
   editorWordWrap: false,
   editorLineNumbers: true,
@@ -117,7 +106,7 @@ export const DEFAULT_SETTINGS: AppSettingsValues = {
   editorTabSize: EDITOR_TAB_SIZE_DEFAULT,
 };
 
-function parseShellProfile(
+export function parseShellProfile(
   value: unknown,
   fallbackKind?: string
 ): ShellProfile | undefined {
@@ -247,7 +236,6 @@ function parseDefaultUsername(value: unknown): string {
   return trimmed;
 }
 
-/** Sanitizes arbitrary persisted or partial settings into a valid AppSettingsValues object. */
 export function sanitizeSettings(raw: unknown): AppSettingsValues {
   if (!raw || typeof raw !== "object") {
     return { ...DEFAULT_SETTINGS, customShells: [], keybindings: {} };
@@ -271,7 +259,6 @@ export function sanitizeSettings(raw: unknown): AppSettingsValues {
     newInstanceBehavior: parseNewInstanceBehavior(parsed.newInstanceBehavior),
     launchMode: parseLaunchMode(parsed.launchMode),
     centerOnLaunch: parseBool(parsed.centerOnLaunch, false),
-
     themeMode: parseThemeMode(parsed.themeMode),
     alwaysOnTop: parseBool(parsed.alwaysOnTop, false),
     useActiveTabTitle: parseBool(parsed.useActiveTabTitle, true),
@@ -279,7 +266,6 @@ export function sanitizeSettings(raw: unknown): AppSettingsValues {
     newTabPosition: parseNewTabPosition(parsed.newTabPosition),
     tabWidthMode: parseTabWidthMode(parsed.tabWidthMode),
     showTabsInFullscreen: parseBool(parsed.showTabsInFullscreen, false),
-
     terminalCopyOnSelect: parseBool(parsed.terminalCopyOnSelect, false),
     terminalRightClickPaste: parseBool(parsed.terminalRightClickPaste, false),
     terminalTrimPasteWhitespace: parseBool(parsed.terminalTrimPasteWhitespace, true),
@@ -288,9 +274,7 @@ export function sanitizeSettings(raw: unknown): AppSettingsValues {
     warnCloseMultiTabs: parseBool(parsed.warnCloseMultiTabs, true),
     warnPasteLarge: parseBool(parsed.warnPasteLarge, true),
     warnPasteMultiline: parseWarnPasteMultiline(parsed.warnPasteMultiline),
-
     keybindings: sanitizeKeybindings(parsed.keybindings),
-
     terminalFontSize: clampTermFontSize(parsed.terminalFontSize),
     terminalFontFamily: fontFamily,
     terminalLineHeight: clampTermLineHeight(parsed.terminalLineHeight),
@@ -298,14 +282,12 @@ export function sanitizeSettings(raw: unknown): AppSettingsValues {
     terminalCursorBlink: parseBool(parsed.terminalCursorBlink, true),
     terminalScrollback: clampTermScrollback(parsed.terminalScrollback),
     terminalWebglRenderer: parseBool(parsed.terminalWebglRenderer, true),
-
     defaultShellId:
       typeof parsed.defaultShellId === "string" && parsed.defaultShellId.trim()
         ? parsed.defaultShellId.trim()
         : DEFAULT_SHELL_ID,
     defaultShellProfile: parseShellProfile(parsed.defaultShellProfile),
     customShells: parseCustomShells(parsed.customShells),
-
     sshDefaultUsername: parseDefaultUsername(parsed.sshDefaultUsername),
     sshDefaultPort: clampSshPort(parsed.sshDefaultPort),
     sshDefaultKeepAlive: clampSshKeepAlive(parsed.sshDefaultKeepAlive),
@@ -316,13 +298,11 @@ export function sanitizeSettings(raw: unknown): AppSettingsValues {
     sshDefaultReconnectIntervalSec: clampSshReconnectInterval(
       parsed.sshDefaultReconnectIntervalSec
     ),
-
     sftpConflictPolicy: parseConflictPolicy(parsed.sftpConflictPolicy),
     sftpShowHiddenFiles: parseBool(parsed.sftpShowHiddenFiles, true),
     sftpShowLocalInSplit: parseBool(parsed.sftpShowLocalInSplit, false),
     sftpConfirmBeforeTransfer: parseBool(parsed.sftpConfirmBeforeTransfer, true),
     sftpDoubleClickFileAction: parseSftpDoubleClick(parsed.sftpDoubleClickFileAction),
-
     editorFontSize: clampEditorFontSize(parsed.editorFontSize),
     editorWordWrap: parseBool(parsed.editorWordWrap, false),
     editorLineNumbers: parseBool(parsed.editorLineNumbers, true),
@@ -333,31 +313,27 @@ export function sanitizeSettings(raw: unknown): AppSettingsValues {
 
 export function loadSettings(): AppSettingsValues {
   try {
-    const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
+    const raw = localStorage.getItem(STORAGE_KEY_SETTINGS);
     if (raw) {
       const sanitized = sanitizeSettings(JSON.parse(raw));
       try {
-        if (localStorage.getItem(FULLSCREEN_TABS_MIGRATION_KEY) !== "1") {
-          localStorage.setItem(FULLSCREEN_TABS_MIGRATION_KEY, "1");
+        if (localStorage.getItem(STORAGE_KEY_FULLSCREEN_TABS_MIGRATION_KEY_COMPAT) !== "1") {
+          localStorage.setItem(STORAGE_KEY_FULLSCREEN_TABS_MIGRATION_KEY_COMPAT, "1");
           sanitized.showTabsInFullscreen = false;
           saveSettings(sanitized);
         }
-      } catch {
-        // Ignore read-only storage mocks
-      }
+      } catch {}
       return sanitized;
     }
     try {
-      localStorage.setItem(FULLSCREEN_TABS_MIGRATION_KEY, "1");
-    } catch {
-      // Ignore read-only storage mocks
-    }
-  } catch {
-    // Fallback to defaults
-  }
+      localStorage.setItem(STORAGE_KEY_FULLSCREEN_TABS_MIGRATION_KEY_COMPAT, "1");
+    } catch {}
+  } catch {}
   return { ...DEFAULT_SETTINGS, customShells: [], keybindings: {} };
 }
 
+const STORAGE_KEY_FULLSCREEN_TABS_MIGRATION_KEY_COMPAT = STORAGE_KEY_FULLSCREEN_TABS_MIGRATION;
+
 export function saveSettings(next: AppSettingsValues): void {
-  localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(next));
+  localStorage.setItem(STORAGE_KEY_SETTINGS, JSON.stringify(next));
 }

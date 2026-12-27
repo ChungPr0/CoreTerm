@@ -10,7 +10,7 @@ import {
   type ColWidths,
   type SortDir,
   type SortKey,
-} from "../hooks/fileListUtils";
+} from "../utils/fileListUtils";
 
 export function useTableColumns(
   tableWrapRef: React.RefObject<HTMLDivElement>,

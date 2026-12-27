@@ -5,16 +5,16 @@ import {
   Minimize2,
   Minus,
   Move,
+  Server,
   Shield,
   Terminal as TerminalIcon,
   X,
 } from "lucide-react";
-import type { ContextMenuEntry } from "@/shared/ui";
+import { ShellIcon, type ContextMenuEntry } from "@/shared/ui";
 import { getShortcutChord } from "@/shared/utils/shortcuts";
-import { useSettingsStore } from "@/modules/settings/useSettingsStore";
+import { useSettingsStore } from "@/modules/settings";
 import type { WindowSysAction } from "../api/windowApi";
 import type { ShellProfile, TerminalTabItem } from "../types";
-import { ShellIcon } from "../components/ShellIcon";
 
 export interface LocalTabLaunchOpts {
   profile?: ShellProfile;
@@ -28,6 +28,107 @@ export interface BuildLaunchItemsOpts {
   defaultShellProfile: ShellProfile | null;
   contextShell?: ShellProfile;
   onNewLocalTab: (opts?: LocalTabLaunchOpts) => void;
+}
+
+export function buildOpenSshMenuEntry(
+  t: (key: string, params?: Record<string, string | number>) => string,
+  id: string,
+  onSelect: () => void
+): ContextMenuEntry {
+  return {
+    id,
+    label: t("ctx.ssh_open_tab"),
+    icon: <Server className="h-3.5 w-3.5 text-ct-success-fg" />,
+    onSelect,
+  };
+}
+
+export function buildOpenSftpMenuEntry(
+  t: (key: string, params?: Record<string, string | number>) => string,
+  id: string,
+  onSelect: () => void
+): ContextMenuEntry {
+  return {
+    id,
+    label: t("ctx.sftp_open_tab"),
+    icon: <FolderSync className="h-3.5 w-3.5 text-ct-accent-fg" />,
+    onSelect,
+  };
+}
+
+export function buildOpenExplorerMenuEntry(
+  t: (key: string, params?: Record<string, string | number>) => string,
+  id: string,
+  onSelect: () => void
+): ContextMenuEntry {
+  return {
+    id,
+    label: t("ctx.explorer_open_tab"),
+    icon: <FolderOpen className="h-3.5 w-3.5 text-ct-accent-fg" />,
+    onSelect,
+  };
+}
+
+function buildSplitPanelToggleItem(opts: {
+  t: (key: string, params?: Record<string, string | number>) => string;
+  id: string;
+  labelKey: "ctx.sftp_panel" | "ctx.explorer_panel";
+  kind: "sftp" | "explorer";
+  tab: TerminalTabItem;
+  onToggle: (tabId: string) => void;
+}): ContextMenuEntry {
+  const isOpen = Boolean(opts.tab.sftpOpen);
+  const Icon = opts.kind === "sftp" ? FolderSync : FolderOpen;
+  return {
+    id: opts.id,
+    label: opts.t(opts.labelKey),
+    icon: (
+      <Icon
+        className={`h-3.5 w-3.5 ${isOpen ? "text-ct-success-fg" : "text-ct-accent-fg"}`}
+      />
+    ),
+    badge: {
+      text: isOpen ? opts.t("ctx.state_on") : opts.t("ctx.state_off"),
+      active: isOpen,
+    },
+    shortcut: getShortcutChord(
+      "toggleSftpPanel",
+      useSettingsStore.getState().settings.keybindings
+    ),
+    onSelect: () => opts.onToggle(opts.tab.tabId),
+  };
+}
+
+export function buildSftpPanelItem(
+  t: (key: string, params?: Record<string, string | number>) => string,
+  id: string,
+  tab: TerminalTabItem,
+  onToggleSftp: (tabId: string) => void
+): ContextMenuEntry {
+  return buildSplitPanelToggleItem({
+    t,
+    id,
+    labelKey: "ctx.sftp_panel",
+    kind: "sftp",
+    tab,
+    onToggle: onToggleSftp,
+  });
+}
+
+export function buildExplorerPanelItem(
+  t: (key: string, params?: Record<string, string | number>) => string,
+  id: string,
+  tab: TerminalTabItem,
+  onToggleExplorer: (tabId: string) => void
+): ContextMenuEntry {
+  return buildSplitPanelToggleItem({
+    t,
+    id,
+    labelKey: "ctx.explorer_panel",
+    kind: "explorer",
+    tab,
+    onToggle: onToggleExplorer,
+  });
 }
 
 export function buildLaunchItems({
@@ -109,52 +210,6 @@ export function buildLaunchItems({
     },
     adminSubmenu,
   ];
-}
-
-export function buildSftpPanelItem(
-  t: (key: string, params?: Record<string, string | number>) => string,
-  id: string,
-  tab: TerminalTabItem,
-  onToggleSftp: (tabId: string) => void
-): ContextMenuEntry {
-  return {
-    id,
-    label: t("ctx.sftp_panel"),
-    icon: (
-      <FolderSync
-        className={`h-3.5 w-3.5 ${tab.sftpOpen ? "text-ct-success-fg" : "text-ct-accent-fg"}`}
-      />
-    ),
-    badge: {
-      text: tab.sftpOpen ? t("ctx.state_on") : t("ctx.state_off"),
-      active: Boolean(tab.sftpOpen),
-    },
-    shortcut: getShortcutChord("toggleSftpPanel", useSettingsStore.getState().settings.keybindings),
-    onSelect: () => onToggleSftp(tab.tabId),
-  };
-}
-
-export function buildExplorerPanelItem(
-  t: (key: string, params?: Record<string, string | number>) => string,
-  id: string,
-  tab: TerminalTabItem,
-  onToggleExplorer: (tabId: string) => void
-): ContextMenuEntry {
-  return {
-    id,
-    label: t("ctx.explorer_panel"),
-    icon: (
-      <FolderOpen
-        className={`h-3.5 w-3.5 ${tab.sftpOpen ? "text-ct-success-fg" : "text-ct-accent-fg"}`}
-      />
-    ),
-    badge: {
-      text: tab.sftpOpen ? t("ctx.state_on") : t("ctx.state_off"),
-      active: Boolean(tab.sftpOpen),
-    },
-    shortcut: getShortcutChord("toggleSftpPanel", useSettingsStore.getState().settings.keybindings),
-    onSelect: () => onToggleExplorer(tab.tabId),
-  };
 }
 
 export function buildTabBarWindowMenu(

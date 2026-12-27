@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { extractRawErrorMessage } from "@/shared/utils/formatError";
 import type { UpdateMode } from "@/modules/settings/types";
 import { updaterApi } from "../api/updaterApi";
 import type {
@@ -113,7 +114,7 @@ export const useUpdaterStore = create<UpdaterStoreState>((set, get) => ({
       }
       return res;
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = extractRawErrorMessage(err);
       set((state) => ({
         phase: state.latest?.available
           ? state.latest.is_downloaded
@@ -154,7 +155,7 @@ export const useUpdaterStore = create<UpdaterStoreState>((set, get) => ({
       }));
       return true;
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = extractRawErrorMessage(err);
       set({
         phase: "available",
         progress: null,

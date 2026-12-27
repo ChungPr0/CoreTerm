@@ -7,7 +7,7 @@ describe("Editor Right-Click Selection Preservation (TC-ED-066)", () => {
   it("prevents default on right-click when text is selected", () => {
     const stateWithSelection = EditorState.create({
       doc: "Hello World CoreTerm",
-      selection: EditorSelection.single(0, 5), // Selected "Hello"
+      selection: EditorSelection.single(0, 5),
     });
 
     const sel = stateWithSelection.selection.main;
@@ -42,7 +42,6 @@ describe("Editor Right-Click Selection Preservation (TC-ED-066)", () => {
     const t = (key: string) => key;
     const dummy = vi.fn();
 
-    // 1. With selection
     const itemsWithSel = buildEditorContextItems({
       t,
       hasSelection: true,
@@ -66,7 +65,6 @@ describe("Editor Right-Click Selection Preservation (TC-ED-066)", () => {
     expect(cutWithSel && "disabled" in cutWithSel ? cutWithSel.disabled : undefined).toBe(false);
     expect(copyWithSel && "disabled" in copyWithSel ? copyWithSel.disabled : undefined).toBe(false);
 
-    // 2. Without selection
     const itemsNoSel = buildEditorContextItems({
       t,
       hasSelection: false,
@@ -90,7 +88,6 @@ describe("Editor Right-Click Selection Preservation (TC-ED-066)", () => {
     expect(cutNoSel && "disabled" in cutNoSel ? cutNoSel.disabled : undefined).toBe(true);
     expect(copyNoSel && "disabled" in copyNoSel ? copyNoSel.disabled : undefined).toBe(true);
 
-    // 3. In readonly mode
     const itemsReadonly = buildEditorContextItems({
       t,
       hasSelection: true,

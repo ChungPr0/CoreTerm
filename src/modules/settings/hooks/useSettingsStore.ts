@@ -1,12 +1,12 @@
 import { create } from "zustand";
 import type { SettingsCategoryId, ShellProfile } from "@/shared/types/ipc";
+import type { AppSettingsValues } from "../types";
 import {
   DEFAULT_SETTINGS,
   loadSettings,
   sanitizeSettings,
   saveSettings,
-} from "./settingsStorage";
-import type { AppSettingsValues } from "./types";
+} from "../utils/settingsStorage";
 
 const CATEGORY_KEYS: Record<SettingsCategoryId, Array<keyof AppSettingsValues>> = {
   general: ["closeLastTabBehavior", "updateMode"],

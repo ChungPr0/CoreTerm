@@ -65,9 +65,7 @@ export function useShellActions({
         });
         addCustomShell(profile, shellProfiles.length === 0 || !defaultShellProfile);
         switchTabShell(tabId, profile);
-      } catch {
-        // User closed picker
-      }
+      } catch {}
     },
     [
       addCustomShell,

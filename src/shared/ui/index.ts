@@ -10,6 +10,7 @@ export { Button, type ButtonProps, type ButtonVariant, type ButtonSize } from ".
 export { CaptionButton, type CaptionButtonProps } from "./CaptionButton";
 export { Checkbox, type CheckboxProps, type CheckboxTone } from "./Checkbox";
 export { ConfirmDeleteModal } from "./ConfirmDeleteModal";
+export { ConnectingBar } from "./ConnectingBar";
 export { ContextMenu, type ContextMenuEntry } from "./ContextMenu";
 export {
   ContextMenuProvider,

@@ -1,8 +1,8 @@
 import React from "react";
 import { FileText, FolderOpen, FolderSync, Server } from "lucide-react";
-import { LOCAL_HOST_ID } from "@/shared/defaults";
 import { sanitizeTooltipText } from "@/shared/ui";
 import type { SessionState, TerminalTabItem } from "@/shared/types/ipc";
+import { isLocalTerminalTab } from "../utils/tabHelpers";
 
 export type TranslateFn = (
   key: string,
@@ -64,26 +64,18 @@ export function formatTabTooltipTitle(
   statusLabel: string,
   t: TranslateFn
 ): string {
-  const isEditor = tab.tabKind === "editor";
-  const isSettings = tab.tabKind === "settings";
-  const isMcp = tab.tabKind === "mcp";
-  const isExplorer = tab.tabKind === "explorer";
-  const isRemoteEditor = isEditor && tab.editorFile?.kind === "remote";
-  const isLocal =
-    !isEditor && !isSettings && !isMcp && !isExplorer && tab.hostId === LOCAL_HOST_ID;
-
-  if (isSettings) return t("settings.title");
-  if (isMcp) return t("mcp.console_title");
-  if (isExplorer) {
+  if (tab.tabKind === "settings") return t("settings.title");
+  if (tab.tabKind === "mcp") return t("mcp.console_title");
+  if (tab.tabKind === "explorer") {
     const pathLabel =
       tab.hostSubtitle && tab.hostSubtitle !== "Local" ? tab.hostSubtitle : "";
     return pathLabel ? `${t("explorer.title")} — ${pathLabel}` : t("explorer.title");
   }
-  if (isEditor) {
+  if (tab.tabKind === "editor") {
     const base = `${tab.editorFile?.hostLabel ?? ""} — ${tab.editorFile?.path ?? tab.title}`;
-    return isRemoteEditor ? `${base} — ${statusLabel}` : base;
+    return tab.editorFile?.kind === "remote" ? `${base} — ${statusLabel}` : base;
   }
-  if (isLocal) {
+  if (isLocalTerminalTab(tab)) {
     return tab.isAdmin ? `${tab.title} (${t("app.admin_badge")})` : tab.title;
   }
   if (tab.tabKind === "sftp") {

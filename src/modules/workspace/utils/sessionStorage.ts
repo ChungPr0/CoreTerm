@@ -5,8 +5,9 @@ import {
   STORAGE_KEY_SESSION_SNAPSHOT,
 } from "@/shared/defaults";
 import type { EditorTabMeta, ShellProfile, TerminalTabItem } from "@/shared/types/ipc";
-import { buildExplorerTab, buildNewEditorTab } from "../hooks/tabsStoreHelpers";
+import { parseShellProfile } from "@/modules/settings";
 import { createLocalTab } from "./tabHelpers";
+import { buildExplorerTab, buildNewEditorTab } from "./tabsStoreHelpers";
 
 const SESSION_STORAGE_KEY = STORAGE_KEY_SESSION_SNAPSHOT;
 const MAX_RESTORE_TABS = SESSION_MAX_RESTORE_TABS;
@@ -56,26 +57,6 @@ export interface SavedSessionSnapshot {
   version: 1;
   activeIndex: number;
   tabs: SavedTabEntry[];
-}
-
-function sanitizeShellProfile(raw: unknown): ShellProfile | undefined {
-  if (!raw || typeof raw !== "object") return undefined;
-  const obj = raw as Record<string, unknown>;
-  const id = typeof obj.id === "string" ? obj.id.trim() : "";
-  const kind = typeof obj.kind === "string" ? obj.kind.trim() : "";
-  const name = typeof obj.name === "string" ? obj.name.trim() : "";
-  const executable = typeof obj.executable === "string" ? obj.executable.trim() : "";
-  if (
-    !id ||
-    !kind ||
-    !name ||
-    !executable ||
-    !Array.isArray(obj.args) ||
-    !obj.args.every((a) => typeof a === "string")
-  ) {
-    return undefined;
-  }
-  return { id, kind, name, executable, args: obj.args };
 }
 
 function toSavedEntry(tab: TerminalTabItem): SavedTabEntry | null {
@@ -173,9 +154,7 @@ export function saveSessionSnapshot(
   try {
     const snapshot = serializeSessionSnapshot(tabs, activeTabId);
     localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(snapshot));
-  } catch {
-    // Ignore storage quota or SSR/non-browser environments
-  }
+  } catch {}
 }
 
 export function loadSessionSnapshot(): SavedSessionSnapshot | null {
@@ -194,7 +173,7 @@ export function loadSessionSnapshot(): SavedSessionSnapshot | null {
       const obj = item as Record<string, unknown>;
       if (obj.kind === "local_term") {
         const title = typeof obj.title === "string" && obj.title.trim() ? obj.title : "Terminal";
-        const shellProfile = sanitizeShellProfile(obj.shellProfile);
+        const shellProfile = parseShellProfile(obj.shellProfile);
         const initialCwd =
           typeof obj.initialCwd === "string" && obj.initialCwd.trim()
             ? obj.initialCwd

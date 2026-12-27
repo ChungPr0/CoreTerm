@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { HostProfileSummaryDto } from "@/modules/hosts";
-import { useSettingsStore } from "@/modules/settings/useSettingsStore";
+import { useSettingsStore } from "@/modules/settings";
 import type { ShellProfile, TerminalTabItem } from "@/shared/types/ipc";
 import {
   buildLaunchItems,

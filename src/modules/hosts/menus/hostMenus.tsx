@@ -3,19 +3,22 @@ import {
   Copy,
   CopyPlus,
   Edit2,
-  FolderOpen,
   FolderPlus,
-  FolderSync,
   KeyRound,
   Play,
   Plus,
   Settings as SettingsIcon,
   Trash2,
 } from "lucide-react";
+import { DEFAULT_HOST_GROUP } from "@/shared/defaults";
 import type { ContextMenuEntry, MenuState } from "@/shared/ui";
 import { copyText } from "@/shared/utils/clipboard";
 import { getShortcutChord } from "@/shared/utils/shortcuts";
-import { useSettingsStore } from "@/modules/settings/useSettingsStore";
+import { useSettingsStore } from "@/modules/settings";
+import {
+  buildOpenExplorerMenuEntry,
+  buildOpenSftpMenuEntry,
+} from "@/modules/workspace/menus/launchMenus";
 import type { HostProfileSummaryDto } from "../types";
 
 export interface BuildHostMenuItemsOpts {
@@ -51,15 +54,10 @@ export function buildHostMenuItems({
         onDismissSidebar();
       },
     },
-    {
-      id: "host-open-sftp",
-      label: t("ctx.sftp_open_tab"),
-      icon: <FolderSync className="h-3.5 w-3.5 text-ct-accent-fg" />,
-      onSelect: () => {
-        onOpenSftp(host);
-        onDismissSidebar();
-      },
-    },
+    buildOpenSftpMenuEntry(t, "host-open-sftp", () => {
+      onOpenSftp(host);
+      onDismissSidebar();
+    }),
     {
       id: "host-edit",
       label: t("common.edit"),
@@ -112,7 +110,7 @@ export function buildSidebarMenuItems({
       id: "sidebar-new-connection",
       label: t("ctx.new_connection"),
       icon: <Plus className="h-3.5 w-3.5 text-ct-success-fg" />,
-      onSelect: () => onNewHost("Default"),
+      onSelect: () => onNewHost(DEFAULT_HOST_GROUP),
     },
     {
       id: "sidebar-new-group",
@@ -121,14 +119,7 @@ export function buildSidebarMenuItems({
       onSelect: onOpenGroupModal,
     },
     ...(onOpenExplorer
-      ? [
-          {
-            id: "sidebar-explorer",
-            label: t("ctx.explorer_open_tab"),
-            icon: <FolderOpen className="h-3.5 w-3.5 text-ct-accent-fg" />,
-            onSelect: onOpenExplorer,
-          } as ContextMenuEntry,
-        ]
+      ? [buildOpenExplorerMenuEntry(t, "sidebar-explorer", onOpenExplorer)]
       : []),
     {
       id: "sidebar-key-vault",

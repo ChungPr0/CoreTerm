@@ -1,9 +1,9 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { RefreshCw, Terminal as TerminalIcon } from "lucide-react";
 import { DEFAULT_SHELL_ID } from "@/shared/defaults";
 import { useI18n } from "@/shared/i18n";
 import type { ShellProfile } from "@/shared/types/ipc";
-import { Button, ShellIcon } from "@/shared/ui";
+import { Button, ConfirmDeleteModal, ShellIcon } from "@/shared/ui";
 import {
   formatShellArgs,
   mergeShells,
@@ -24,7 +24,7 @@ interface ShellsSettingsSectionProps {
   shellProfiles: ShellProfile[];
   query: string;
   onPatch: (patch: Partial<AppSettingsValues>) => void;
-  onRequestDeleteShell: (shell: ShellProfile) => void;
+  onModalOpenChange?: (open: boolean) => void;
   onResetSection?: () => void;
 }
 
@@ -33,13 +33,19 @@ export const ShellsSettingsSection: React.FC<ShellsSettingsSectionProps> = ({
   shellProfiles,
   query,
   onPatch,
-  onRequestDeleteShell,
+  onModalOpenChange,
   onResetSection,
 }) => {
   const { t } = useI18n();
   const detectedFromStore = useShellsStore((s) => s.shells);
   const detectShells = useShellsStore((s) => s.detectShells);
   const [isScanning, setIsScanning] = useState(false);
+  const [deletingShell, setDeletingShell] = useState<ShellProfile | null>(null);
+
+  useEffect(() => {
+    onModalOpenChange?.(deletingShell !== null);
+    return () => onModalOpenChange?.(false);
+  }, [deletingShell, onModalOpenChange]);
 
   const systemShells = useMemo(() => {
     if (detectedFromStore.length > 0) return detectedFromStore;
@@ -63,6 +69,25 @@ export const ShellsSettingsSection: React.FC<ShellsSettingsSectionProps> = ({
       defaultShellId: profile?.id ?? id,
       defaultShellProfile: profile,
     });
+  };
+
+  const handleConfirmDeleteShell = () => {
+    if (!deletingShell) return;
+    const nextCustom = (settings.customShells ?? []).filter(
+      (c) => c.id !== deletingShell.id
+    );
+    const nextAvail = mergeShells(systemShells, nextCustom);
+    const wasDefault = settings.defaultShellId === deletingShell.id;
+    const resolved = resolveDefaultShell(
+      nextAvail,
+      wasDefault ? DEFAULT_SHELL_ID : settings.defaultShellId
+    );
+    onPatch({
+      customShells: nextCustom,
+      defaultShellId: resolved?.id ?? DEFAULT_SHELL_ID,
+      defaultShellProfile: resolved ?? undefined,
+    });
+    setDeletingShell(null);
   };
 
   const handleRescan = async () => {
@@ -178,7 +203,6 @@ export const ShellsSettingsSection: React.FC<ShellsSettingsSectionProps> = ({
 
       {showCustomShells && (
         <CustomShellsSection
-          fullHeight
           customShells={settings.customShells ?? []}
           effectiveDefaultShellId={effectiveDefaultShell?.id}
           onSelectDefault={(shell) => handleSelectDefaultShell(shell.id)}
@@ -202,13 +226,28 @@ export const ShellsSettingsSection: React.FC<ShellsSettingsSectionProps> = ({
               });
             }
           }}
-          onRequestDelete={onRequestDeleteShell}
+          onRequestDelete={setDeletingShell}
         />
       )}
 
       <SettingsSectionFooter
         visible={!query.trim()}
         onResetSection={onResetSection}
+      />
+
+      <ConfirmDeleteModal
+        isOpen={deletingShell !== null}
+        title={t("settings.shell_delete_title")}
+        itemName={deletingShell?.name ?? ""}
+        itemDetail={
+          deletingShell
+            ? formatShellArgs(deletingShell.args)
+              ? `${deletingShell.executable} ${formatShellArgs(deletingShell.args)}`
+              : deletingShell.executable
+            : undefined
+        }
+        onCancel={() => setDeletingShell(null)}
+        onConfirm={handleConfirmDeleteShell}
       />
     </section>
   );

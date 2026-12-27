@@ -34,7 +34,6 @@
     height: 0 !important;
   }
 
-  /* Hide native number input spin buttons */
   input[type="number"]::-webkit-inner-spin-button,
   input[type="number"]::-webkit-outer-spin-button {
     -webkit-appearance: none;
@@ -68,7 +67,6 @@ body,
   }
 }
 
-/* Ensure xterm viewport fills its parent cleanly and uses high-contrast text cursor in Light mode */
 .xterm {
   height: 100%;
   width: 100%;
@@ -106,12 +104,10 @@ body,
   scrollbar-gutter: stable;
 }
 
-/* Hide scrollbar completely when terminal has no scrollback lines yet */
 .xterm-no-scrollback .xterm .xterm-viewport {
   overflow-y: hidden !important;
 }
 
-/* Theme-aware slim scrollbar across terminal & panels */
 .xterm .xterm-viewport::-webkit-scrollbar,
 ::-webkit-scrollbar {
   width: 5px;

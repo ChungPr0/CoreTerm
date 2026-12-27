@@ -34,6 +34,18 @@ export function sftpToTabState(state: SftpConnectionState): SessionState {
   }
 }
 
+export function isTerminalTab(tab: TerminalTabItem): boolean {
+  return !tab.tabKind || tab.tabKind === "terminal";
+}
+
+export function isLocalTerminalTab(tab: TerminalTabItem): boolean {
+  return isTerminalTab(tab) && tab.hostId === LOCAL_HOST_ID;
+}
+
+export function isRemoteHostTab(tab: TerminalTabItem): boolean {
+  return (isTerminalTab(tab) || tab.tabKind === "sftp") && tab.hostId !== LOCAL_HOST_ID;
+}
+
 export function isTabOffline(tab: TerminalTabItem): boolean {
   return (
     tab.state === "DISCONNECTED" ||

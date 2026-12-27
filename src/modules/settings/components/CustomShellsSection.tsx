@@ -18,8 +18,6 @@ interface CustomShellsSectionProps {
   onChange: (next: ShellProfile[]) => void;
   onFirstAdd?: (profile: ShellProfile) => void;
   onRequestDelete?: (shell: ShellProfile) => void;
-  onEditorDirtyChange?: (dirty: boolean) => void;
-  fullHeight?: boolean;
 }
 
 export const CustomShellsSection: React.FC<CustomShellsSectionProps> = ({
@@ -29,8 +27,6 @@ export const CustomShellsSection: React.FC<CustomShellsSectionProps> = ({
   onChange,
   onFirstAdd,
   onRequestDelete,
-  onEditorDirtyChange,
-  fullHeight = false,
 }) => {
   const { t } = useI18n();
   const alert = useAlert();
@@ -56,30 +52,6 @@ export const CustomShellsSection: React.FC<CustomShellsSectionProps> = ({
       resetEditor();
     }
   }, [customShells, editingId]);
-
-  useEffect(() => {
-    if (!onEditorDirtyChange) return;
-    if (isAdding) {
-      onEditorDirtyChange(
-        Boolean(name.trim() || executable.trim() || argsText.trim())
-      );
-      return;
-    }
-    if (editingId !== null) {
-      const original = customShells.find((s) => s.id === editingId);
-      if (!original) {
-        onEditorDirtyChange(false);
-        return;
-      }
-      onEditorDirtyChange(
-        name !== original.name ||
-          executable !== original.executable ||
-          argsText !== formatShellArgs(original.args)
-      );
-      return;
-    }
-    onEditorDirtyChange(false);
-  }, [argsText, customShells, editingId, executable, isAdding, name, onEditorDirtyChange]);
 
   const openAdd = () => {
     setEditingId(null);
@@ -108,9 +80,7 @@ export const CustomShellsSection: React.FC<CustomShellsSectionProps> = ({
       if (!name.trim()) {
         setName(shellNameFromPath(picked, t("settings.custom_shell_fallback")));
       }
-    } catch {
-      // Ignore user cancellation / dialog close
-    }
+    } catch {}
   };
 
   const saveShell = async () => {
@@ -196,11 +166,7 @@ export const CustomShellsSection: React.FC<CustomShellsSectionProps> = ({
       )}
 
       {customShells.length > 0 && (
-        <div
-          className={`divide-y divide-ct-border-subtle ${
-            fullHeight ? "" : "max-h-36 overflow-y-auto"
-          }`}
-        >
+        <div className="divide-y divide-ct-border-subtle">
           {customShells.map((shell) => {
             const isDefault = shell.id === effectiveDefaultShellId;
             const argsPreview = formatShellArgs(shell.args);

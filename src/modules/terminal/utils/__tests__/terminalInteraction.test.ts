@@ -146,7 +146,6 @@ describe("terminalInteraction", () => {
     });
 
     it("normalizes IDN homograph domains to Punycode across detector and OSC 8 handler", () => {
-      // Cyrillic 'а' (U+0430) in "аpple.com"
       const homograph = "https://\u0430pple.com";
       expect(normalizeSafeHttpUrl(homograph)).toBe("https://xn--pple-43d.com");
       expect(normalizeSafeHttpUrl(`${homograph}/login`)).toBe("https://xn--pple-43d.com/login");
@@ -218,11 +217,9 @@ describe("terminalInteraction", () => {
         end: { x: 18, y: 2 },
       });
 
-      // Plain click must NOT open browser
       link.activate({ ctrlKey: false, metaKey: false, altKey: false } as MouseEvent, link.text);
       expect(onOpenUrl).not.toHaveBeenCalled();
 
-      // Ctrl+Click opens URL
       link.activate({ ctrlKey: true, metaKey: false, altKey: false } as MouseEvent, link.text);
       expect(onOpenUrl).toHaveBeenCalledWith(
         "https://localhost:5173/auth/callback?code=abc123"
@@ -233,7 +230,6 @@ describe("terminalInteraction", () => {
       link.leave?.({} as MouseEvent, link.text);
       expect(onHoverChange).toHaveBeenCalledWith(null);
 
-      // Deleted URL in buffer must not activate from stale cached link
       lines[0].text = "open ";
       lines[1].text = "";
       onOpenUrl.mockClear();

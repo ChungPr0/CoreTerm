@@ -1,10 +1,8 @@
 import React, { Suspense, lazy, useState } from "react";
 import { AlertTriangle, X } from "lucide-react";
 import type { ShellProfile } from "@/shared/types/ipc";
-import type { DeletePromptState, HostFullConfigDto } from "@/modules/hosts";
-import type { HostProfileSummaryDto, PortProbeResultDto } from "@/modules/hosts";
-import type { SftpAuthPromptEventDto, SftpHostKeyPromptEventDto } from "@/modules/sftp";
-import type { SessionAuthPromptEventDto, SessionHostKeyPromptEventDto } from "@/modules/terminal";
+import type { DeletePromptState, HostFullConfigDto, useHostProfiles } from "@/modules/hosts";
+import type { useWorkspaceSessions } from "@/modules/terminal";
 import { useI18n } from "@/shared/i18n";
 import { ActionModal, useAlert } from "@/shared/ui";
 import { formatLocalizedError } from "@/shared/utils/formatError";
@@ -52,71 +50,30 @@ const ConfirmDeleteModal = lazy(() =>
 const GroupModal = lazy(() => loadGroupModal().then((m) => ({ default: m.GroupModal })));
 
 interface AppModalsProps {
-  allProfiles: HostProfileSummaryDto[];
-  dbGroups: string[];
-  existingGroups: string[];
-  isHostModalOpen: boolean;
-  editingHost: HostFullConfigDto | null;
-  hostInitialGroup?: string;
-  isGroupModalOpen: boolean;
-  isCreatingGroup: boolean;
-  onCloseHostModal: () => void;
-  onCloseGroupModal: () => void;
-  onCreateGroup: (name: string) => Promise<void>;
+  hosts: ReturnType<typeof useHostProfiles>;
+  sessions: ReturnType<typeof useWorkspaceSessions>;
   onHostSaved: (saved: HostFullConfigDto) => Promise<void>;
   onKeysChanged: () => void;
-
   isVaultOpen: boolean;
   keysVersion: number;
   onOpenVault: () => void;
   onCloseVault: () => void;
-
   isAppElevated: boolean;
   shellProfiles: ShellProfile[];
-
   isPaletteOpen: boolean;
   onClosePalette: () => void;
-  onSelectHost: (host: HostProfileSummaryDto) => void;
-  onSelectShell: (profile: ShellProfile, asAdmin?: boolean) => void;
-  onOpenSftpTab: (host: HostProfileSummaryDto) => void;
-  onOpenExplorer?: () => void;
   onOpenMcp?: () => void;
   onOpenSettings: () => void;
-
-  authPrompt: SessionAuthPromptEventDto | SftpAuthPromptEventDto | null;
-  authPromptSource: "pty" | "sftp";
-  hostKeyPrompt: SessionHostKeyPromptEventDto | SftpHostKeyPromptEventDto | null;
-  hostKeySource: "pty" | "sftp";
-  onCloseAuthPrompt: () => void;
-  onCloseHostKeyPrompt: () => void;
-  onAbortAuthTab?: (tabId: string, source: "pty" | "sftp") => void;
-  onReconnectTab: (tabId: string) => void;
-  onCancelAutoReconnect?: (tabId: string) => void;
-
-  portConflicts: PortProbeResultDto[];
-  onSkipPortConflicts: () => void;
-  onAbortPortConflicts: () => void;
-
   deletePrompt: DeletePromptState | null;
   onClearDeletePrompt: () => void;
-
   closeTabsPrompt: CloseTabsPromptState | null;
   onCancelCloseTabsPrompt: () => void;
   onConfirmCloseTabsPrompt: () => void;
 }
 
 export const AppModals: React.FC<AppModalsProps> = ({
-  allProfiles,
-  dbGroups,
-  existingGroups,
-  isHostModalOpen,
-  editingHost,
-  hostInitialGroup,
-  isGroupModalOpen,
-  isCreatingGroup,
-  onCloseHostModal,
-  onCloseGroupModal,
-  onCreateGroup,
+  hosts,
+  sessions,
   onHostSaved,
   onKeysChanged,
   isVaultOpen,
@@ -127,24 +84,8 @@ export const AppModals: React.FC<AppModalsProps> = ({
   shellProfiles,
   isPaletteOpen,
   onClosePalette,
-  onSelectHost,
-  onSelectShell,
-  onOpenSftpTab,
-  onOpenExplorer,
   onOpenMcp,
   onOpenSettings,
-  authPrompt,
-  authPromptSource,
-  hostKeyPrompt,
-  hostKeySource,
-  onCloseAuthPrompt,
-  onCloseHostKeyPrompt,
-  onAbortAuthTab,
-  onReconnectTab,
-  onCancelAutoReconnect,
-  portConflicts,
-  onSkipPortConflicts,
-  onAbortPortConflicts,
   deletePrompt,
   onClearDeletePrompt,
   closeTabsPrompt,
@@ -157,128 +98,133 @@ export const AppModals: React.FC<AppModalsProps> = ({
 
   return (
     <Suspense fallback={null}>
-        {isHostModalOpen && (
-          <HostModal
-            isOpen={isHostModalOpen}
-            editingHost={editingHost}
-            initialGroupName={hostInitialGroup}
-            existingGroups={existingGroups}
-            keysVersion={keysVersion}
-            onOpenKeyVault={onOpenVault}
-            onClose={onCloseHostModal}
-            onSaved={onHostSaved}
-          />
-        )}
+      {hosts.isHostModalOpen && (
+        <HostModal
+          isOpen={hosts.isHostModalOpen}
+          editingHost={hosts.editingHost}
+          initialGroupName={hosts.hostInitialGroup}
+          existingGroups={hosts.existingGroups}
+          keysVersion={keysVersion}
+          onOpenKeyVault={onOpenVault}
+          onClose={() => hosts.setIsHostModalOpen(false)}
+          onSaved={onHostSaved}
+        />
+      )}
 
-        {isVaultOpen && (
-          <KeyVaultModal
-            isOpen={isVaultOpen}
-            onClose={onCloseVault}
-            onKeysChanged={onKeysChanged}
-          />
-        )}
+      {isVaultOpen && (
+        <KeyVaultModal
+          isOpen={isVaultOpen}
+          onClose={onCloseVault}
+          onKeysChanged={onKeysChanged}
+        />
+      )}
 
-        {(authPrompt || hostKeyPrompt) && (
-          <AuthPromptModal
-            authPrompt={authPrompt}
-            authPromptSource={authPromptSource}
-            hostKeyPrompt={hostKeyPrompt}
-            hostKeyPromptSource={hostKeySource}
-            onCloseAuth={onCloseAuthPrompt}
-            onCloseHostKey={onCloseHostKeyPrompt}
-            onAbortTab={onAbortAuthTab}
-            onReconnectTab={onReconnectTab}
-            onCancelAutoReconnect={onCancelAutoReconnect}
-          />
-        )}
+      {(sessions.authPrompt || sessions.hostKeyPrompt) && (
+        <AuthPromptModal
+          authPrompt={sessions.authPrompt}
+          authPromptSource={sessions.authPromptSource}
+          hostKeyPrompt={sessions.hostKeyPrompt}
+          hostKeyPromptSource={sessions.hostKeySource}
+          onCloseAuth={sessions.dismissAuthPrompt}
+          onCloseHostKey={sessions.dismissHostKeyPrompt}
+          onAbortTab={sessions.abortAuthTab}
+          onReconnectTab={sessions.reconnectTab}
+          onCancelAutoReconnect={(tabId) => sessions.toggleAutoReconnect(tabId, false)}
+        />
+      )}
 
-        {portConflicts.length > 0 && (
-          <PortConflictModal
-            conflicts={portConflicts}
-            onSkipAndConnect={onSkipPortConflicts}
-            onAbort={onAbortPortConflicts}
-          />
-        )}
+      {sessions.portConflicts.length > 0 && (
+        <PortConflictModal
+          conflicts={sessions.portConflicts}
+          onSkipAndConnect={sessions.skipPortConflictsAndConnect}
+          onAbort={sessions.abortPortConflicts}
+        />
+      )}
 
-        {isPaletteOpen && (
-          <CommandPalette
-            isOpen={isPaletteOpen}
-            isAppElevated={isAppElevated}
-            profiles={allProfiles}
-            shellProfiles={shellProfiles}
-            onClose={onClosePalette}
-            onSelectHost={onSelectHost}
-            onSelectShell={onSelectShell}
-            onOpenSftp={onOpenSftpTab}
-            onOpenExplorer={onOpenExplorer}
-            onOpenMcp={onOpenMcp}
-            onOpenSettings={onOpenSettings}
-          />
-        )}
-
-        {deletePrompt && (
-          <ConfirmDeleteModal
-            isOpen={!!deletePrompt}
-            title={deletePrompt.title}
-            itemName={deletePrompt.itemName}
-            itemDetail={deletePrompt.itemDetail}
-            note={deletePrompt.note}
-            noteTone={deletePrompt.noteTone}
-            confirmLabel={deletePrompt.confirmLabel}
-            isDeleting={isDeleting}
-            onCancel={() => {
-              if (!isDeleting) onClearDeletePrompt();
-            }}
-            onConfirm={async () => {
-              if (isDeleting) return;
-              setIsDeleting(true);
-              try {
-                await deletePrompt.onConfirm();
-                onClearDeletePrompt();
-              } catch (err) {
-                alert.error(formatLocalizedError(err, t));
-              } finally {
-                setIsDeleting(false);
-              }
-            }}
-          />
-        )}
-
-        {isGroupModalOpen && (
-          <GroupModal
-            isOpen={isGroupModalOpen}
-            existingGroups={dbGroups}
-            isSubmitting={isCreatingGroup}
-            onClose={onCloseGroupModal}
-            onCreateGroup={onCreateGroup}
-          />
-        )}
-
-        <ActionModal
-          isOpen={closeTabsPrompt !== null}
-          onClose={onCancelCloseTabsPrompt}
-          title={
-            closeTabsPrompt?.mode === "window"
-              ? t("window.close_multi_tabs_title")
-              : t("window.close_other_tabs_title")
+      {isPaletteOpen && (
+        <CommandPalette
+          isOpen={isPaletteOpen}
+          isAppElevated={isAppElevated}
+          profiles={hosts.allProfiles}
+          shellProfiles={shellProfiles}
+          onClose={onClosePalette}
+          onSelectHost={sessions.connectHost}
+          onSelectShell={(profile, asAdmin) =>
+            sessions.newLocalTab({
+              profile,
+              asAdmin: typeof asAdmin === "boolean" ? asAdmin : isAppElevated,
+            })
           }
-          icon={<AlertTriangle className="h-4 w-4" />}
-          iconTone="warning"
-          size="sm"
-          confirmLabel={t("window.close_all_btn")}
-          confirmVariant="danger"
-          confirmIcon={<X className="h-3.5 w-3.5" />}
-          confirmAutoFocus
-          onConfirm={onConfirmCloseTabsPrompt}
-        >
-          <p className="text-xs text-ct-fg-secondary leading-relaxed">
-            {closeTabsPrompt?.mode === "window"
-              ? t("window.close_multi_tabs_desc", { count: closeTabsPrompt.count })
-              : t("window.close_other_tabs_desc", {
-                  count: closeTabsPrompt?.count ?? 0,
-                })}
-          </p>
-        </ActionModal>
+          onOpenSftp={sessions.openSftpTab}
+          onOpenExplorer={() => sessions.openExplorerTab()}
+          onOpenMcp={onOpenMcp}
+          onOpenSettings={onOpenSettings}
+        />
+      )}
+
+      {deletePrompt && (
+        <ConfirmDeleteModal
+          isOpen={!!deletePrompt}
+          title={deletePrompt.title}
+          itemName={deletePrompt.itemName}
+          itemDetail={deletePrompt.itemDetail}
+          note={deletePrompt.note}
+          noteTone={deletePrompt.noteTone}
+          confirmLabel={deletePrompt.confirmLabel}
+          isDeleting={isDeleting}
+          onCancel={() => {
+            if (!isDeleting) onClearDeletePrompt();
+          }}
+          onConfirm={async () => {
+            if (isDeleting) return;
+            setIsDeleting(true);
+            try {
+              await deletePrompt.onConfirm();
+              onClearDeletePrompt();
+            } catch (err) {
+              alert.error(formatLocalizedError(err, t));
+            } finally {
+              setIsDeleting(false);
+            }
+          }}
+        />
+      )}
+
+      {hosts.isGroupModalOpen && (
+        <GroupModal
+          isOpen={hosts.isGroupModalOpen}
+          existingGroups={hosts.dbGroups}
+          isSubmitting={hosts.isCreatingGroup}
+          onClose={() => hosts.setIsGroupModalOpen(false)}
+          onCreateGroup={hosts.createGroup}
+        />
+      )}
+
+      <ActionModal
+        isOpen={closeTabsPrompt !== null}
+        onClose={onCancelCloseTabsPrompt}
+        title={
+          closeTabsPrompt?.mode === "window"
+            ? t("window.close_multi_tabs_title")
+            : t("window.close_other_tabs_title")
+        }
+        icon={<AlertTriangle className="h-4 w-4" />}
+        iconTone="warning"
+        size="sm"
+        confirmLabel={t("window.close_all_btn")}
+        confirmVariant="danger"
+        confirmIcon={<X className="h-3.5 w-3.5" />}
+        confirmAutoFocus
+        onConfirm={onConfirmCloseTabsPrompt}
+      >
+        <p className="text-xs text-ct-fg-secondary leading-relaxed">
+          {closeTabsPrompt?.mode === "window"
+            ? t("window.close_multi_tabs_desc", { count: closeTabsPrompt.count })
+            : t("window.close_other_tabs_desc", {
+                count: closeTabsPrompt?.count ?? 0,
+              })}
+        </p>
+      </ActionModal>
     </Suspense>
   );
 };

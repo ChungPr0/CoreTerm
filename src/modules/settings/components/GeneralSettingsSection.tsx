@@ -3,8 +3,8 @@ import { ArrowUpCircle, RefreshCw, Sliders } from "lucide-react";
 import { type LocalePreference, useI18n } from "@/shared/i18n";
 import { Button, Select, Switch, useAlert } from "@/shared/ui";
 import { formatLocalizedError } from "@/shared/utils/formatError";
-import { sessionApi } from "@/modules/terminal/api/sessionApi";
 import { useUpdaterStore } from "@/modules/updater";
+import { windowApi } from "@/modules/workspace/api/windowApi";
 import type {
   AppSettingsValues,
   CloseLastTabBehavior,
@@ -49,7 +49,7 @@ export const GeneralSettingsSection: React.FC<GeneralSettingsSectionProps> = ({
 
   useEffect(() => {
     let active = true;
-    sessionApi
+    windowApi
       .contextMenuGetStatus()
       .then((status) => {
         if (active) setContextMenuEnabled(status);
@@ -66,7 +66,7 @@ export const GeneralSettingsSection: React.FC<GeneralSettingsSectionProps> = ({
     setContextMenuEnabled(next);
     setContextMenuBusy(true);
     try {
-      const actual = await sessionApi.contextMenuSetEnabled(next);
+      const actual = await windowApi.contextMenuSetEnabled(next);
       setContextMenuEnabled(actual);
     } catch (err) {
       setContextMenuEnabled(prev);

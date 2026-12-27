@@ -4,6 +4,7 @@ import { keysApi } from "../api/keysApi";
 import { useI18n } from "@/shared/i18n";
 import { useAlert } from "@/shared/ui";
 import { formatLocalizedError } from "@/shared/utils/formatError";
+import { copyText } from "@/shared/utils/clipboard";
 import { scrollAndFocusInput } from "@/shared/utils/editableTarget";
 
 import {
@@ -141,7 +142,7 @@ export function useKeyVault({ isOpen, onKeysChanged }: UseKeyVaultArgs) {
 
   const handleCopyPub = async (key: SshKeyDto) => {
     if (!key.public_key_content) return;
-    await navigator.clipboard.writeText(key.public_key_content).catch(() => {});
+    await copyText(key.public_key_content);
     setCopiedId(key.id);
     if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
     copyTimerRef.current = window.setTimeout(() => setCopiedId(null), 1500);

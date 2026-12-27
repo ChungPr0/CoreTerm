@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { TerminalTabItem } from "@/shared/types/ipc";
 import { createLocalTab } from "../../utils/tabHelpers";
-import { planWindowClose } from "../tabsStoreHelpers";
+import { planWindowClose } from "../../utils/tabsStoreHelpers";
 import { useTabsStore } from "../useTabsStore";
 
 function makeTab(overrides: Partial<TerminalTabItem> = {}): TerminalTabItem {
@@ -642,7 +642,7 @@ describe("useTabsStore", () => {
   });
 
   it("inserts newly created tabs immediately after active tab when newTabPosition is 'after_current'", async () => {
-    const { useSettingsStore } = await import("@/modules/settings/useSettingsStore");
+    const { useSettingsStore } = await import("@/modules/settings");
     const prevPos = useSettingsStore.getState().settings.newTabPosition;
     try {
       useSettingsStore.setState((s) => ({

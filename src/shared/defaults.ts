@@ -136,8 +136,6 @@ export const DEFAULT_THEME_MODE = "system" as const;
 
 export const UI_Z_INDEX = {
   overlay: "z-20",
-  sidebarBackdrop: "z-40",
-  sidebar: "z-50",
   modal: "z-[75]",
   popover: "z-[85]",
   fullscreenTabBar: "z-[88]",
@@ -152,28 +150,24 @@ export const SFTP_DISCONNECT_RE =
 export const SFTP_AUTH_BLOCKED_RE =
   /authentication cancelled|authentication failed|rejected the private key|passphrase|private_key_path|failed to load ssh private key|unsupported auth_method|host key verification|known_hosts|unknown key/i;
 
-/** Clamps launch column count within supported bounds, falling back to default. */
 export function clampLaunchCols(raw: unknown): number {
   const num = Number(raw);
   if (!Number.isFinite(num) || num <= 0) return LAUNCH_COLS_DEFAULT;
   return Math.min(Math.max(Math.round(num), LAUNCH_COLS_MIN), LAUNCH_COLS_MAX);
 }
 
-/** Clamps launch row count within supported bounds, falling back to default. */
 export function clampLaunchRows(raw: unknown): number {
   const num = Number(raw);
   if (!Number.isFinite(num) || num <= 0) return LAUNCH_ROWS_DEFAULT;
   return Math.min(Math.max(Math.round(num), LAUNCH_ROWS_MIN), LAUNCH_ROWS_MAX);
 }
 
-/** Clamps terminal font size within supported bounds, falling back to default. */
 export function clampTermFontSize(raw: unknown): number {
   const num = Number(raw);
   if (!Number.isFinite(num) || num <= 0) return TERM_FONT_SIZE_DEFAULT;
   return Math.min(Math.max(Math.round(num), TERM_FONT_SIZE_MIN), TERM_FONT_SIZE_MAX);
 }
 
-/** Clamps terminal line height within supported bounds, falling back to default. */
 export function clampTermLineHeight(raw: unknown): number {
   const num = Number(raw);
   if (!Number.isFinite(num) || num <= 0) return TERM_LINE_HEIGHT_DEFAULT;
@@ -181,21 +175,18 @@ export function clampTermLineHeight(raw: unknown): number {
   return Math.round(clamped * 100) / 100;
 }
 
-/** Clamps terminal scrollback line count within supported bounds, falling back to default. */
 export function clampTermScrollback(raw: unknown): number {
   const num = Number(raw);
   if (!Number.isFinite(num) || num <= 0) return TERM_SCROLLBACK_DEFAULT;
   return Math.min(Math.max(Math.round(num), TERM_SCROLLBACK_MIN), TERM_SCROLLBACK_MAX);
 }
 
-/** Clamps SSH default port within 1..65535, falling back to 22. */
 export function clampSshPort(raw: unknown): number {
   const num = Number(raw);
   if (!Number.isFinite(num) || num <= 0) return SSH_DEFAULT_PORT;
   return Math.min(Math.max(Math.round(num), 1), 65535);
 }
 
-/** Clamps SSH default KeepAlive interval (seconds) within 0..3600. */
 export function clampSshKeepAlive(raw: unknown): number {
   if (raw === null || raw === undefined || raw === "" || typeof raw === "boolean") {
     return SSH_DEFAULT_KEEPALIVE;
@@ -205,14 +196,12 @@ export function clampSshKeepAlive(raw: unknown): number {
   return Math.min(Math.max(Math.round(num), SSH_KEEPALIVE_MIN), SSH_KEEPALIVE_MAX);
 }
 
-/** Clamps SSH default auto-reconnect interval (seconds) within 1..60. */
 export function clampSshReconnectInterval(raw: unknown): number {
   const num = Number(raw);
   if (!Number.isFinite(num) || num <= 0) return SSH_DEFAULT_RECONNECT_SEC;
   return Math.min(Math.max(Math.round(num), SSH_RECONNECT_MIN), SSH_RECONNECT_MAX);
 }
 
-/** Clamps editor default font size within supported bounds, falling back to default. */
 export function clampEditorFontSize(raw: unknown): number {
   const num = Number(raw);
   if (!Number.isFinite(num) || num <= 0) return EDITOR_FONT_SIZE_DEFAULT;

@@ -104,7 +104,6 @@ function normalizeBaseKeyFromToken(rawToken: string): string | null {
   return null;
 }
 
-/** Normalizes a string chord like "ctrl + shift + t" into canonical "Ctrl+Shift+T", or null if invalid. */
 export function normalizeShortcutChord(raw: string): string | null {
   if (typeof raw !== "string") return null;
   const trimmed = raw.trim();
@@ -142,7 +141,6 @@ export function normalizeShortcutChord(raw: string): string | null {
   return out.join("+");
 }
 
-/** Checks whether a normalized chord is safe to bind as an application/terminal shortcut. */
 export function isValidShortcutChord(chord: string): boolean {
   const normalized = normalizeShortcutChord(chord);
   if (!normalized || normalized !== chord) return false;
@@ -154,7 +152,6 @@ export function isValidShortcutChord(chord: string): boolean {
   return hasCtrlOrAlt || isFnKey;
 }
 
-/** Converts a DOM KeyboardEvent into a canonical shortcut chord string, or null if modifier-only / unsupported. */
 export function eventToShortcutChord(e: KeyboardEvent): string | null {
   if (e.ctrlKey && e.metaKey) return null;
   if (MODIFIER_KEYS.has(e.key)) return null;
@@ -198,7 +195,6 @@ export function eventToShortcutChord(e: KeyboardEvent): string | null {
   return out.join("+");
 }
 
-/** Resolves the effective shortcut chord for a given action ID. */
 export function getShortcutChord(
   actionId: ShortcutActionId,
   overrides?: KeybindingOverrides
@@ -210,7 +206,6 @@ export function getShortcutChord(
   return DEFAULT_KEYBINDINGS[actionId];
 }
 
-/** Finds another action that already uses `chord`, excluding `ignoreActionId`. */
 export function findConflictingShortcut(
   chord: string,
   overrides: KeybindingOverrides | undefined,
@@ -228,7 +223,6 @@ export function findConflictingShortcut(
   return null;
 }
 
-/** Sanitizes persisted keybinding overrides, dropping invalid, duplicate, or default-matching entries. */
 export function sanitizeKeybindings(raw: unknown): KeybindingOverrides {
   if (!raw || typeof raw !== "object") return {};
   const obj = raw as Record<string, unknown>;

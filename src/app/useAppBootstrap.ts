@@ -1,23 +1,20 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   EVENT_OPEN_DIRECTORY,
   EVENT_OPEN_FILE,
   EVENT_OPEN_NEW_TAB,
-  EVENT_TRAY_SHOW_WINDOW,
-  EVENT_WINDOW_CLOSE_REQUESTED,
 } from "@/shared/api/ipcEvents";
 import { invoke, listenEvent } from "@/shared/api/tauriClient";
+import { STORAGE_KEY_SETTINGS } from "@/shared/defaults";
 import { resolveTheme } from "@/shared/theme";
-import { useSettingsStore } from "@/modules/settings";
-import { loadSettings } from "@/modules/settings/settingsStorage";
+import { loadSettings, useSettingsStore } from "@/modules/settings";
 import {
   calcWinSize,
-  mergeShells,
   sessionApi,
   useShellsStore,
   type LaunchWinSize,
 } from "@/modules/terminal";
-import { useTabsStore, windowApi } from "@/modules/workspace";
+import { isTerminalTab, useTabsStore, windowApi } from "@/modules/workspace";
 import {
   loadSessionSnapshot,
   saveSessionSnapshot,
@@ -30,8 +27,6 @@ interface UseAppBootstrapOpts {
   onOpenDirectory?: () => void;
   onOpenFile?: () => void;
   onOpenNewTab?: () => void;
-  onRequestCloseWindow?: () => void;
-  onTrayShowWindow?: (payload?: { open_mcp_settings?: boolean }) => void;
 }
 
 export function useAppBootstrap({
@@ -41,18 +36,8 @@ export function useAppBootstrap({
   onOpenDirectory,
   onOpenFile,
   onOpenNewTab,
-  onRequestCloseWindow,
-  onTrayShowWindow,
 }: UseAppBootstrapOpts) {
   const settings = useSettingsStore((s) => s.settings);
-  const addCustomShell = useSettingsStore((s) => s.addCustomShell);
-  const detectedShells = useShellsStore((s) => s.shells);
-  const isShellsLoaded = useShellsStore((s) => s.isLoaded);
-  const shellProfiles = useMemo(
-    () => mergeShells(detectedShells, settings.customShells),
-    [detectedShells, settings.customShells]
-  );
-  const [isAppElevated, setIsAppElevated] = useState(false);
   const [hasNativeBorder, setHasNativeBorder] = useState(false);
   const [isSecondaryWindow, setIsSecondaryWindow] = useState(false);
 
@@ -66,10 +51,6 @@ export function useAppBootstrap({
   onOpenFileRef.current = onOpenFile;
   const onOpenNewTabRef = useRef(onOpenNewTab);
   onOpenNewTabRef.current = onOpenNewTab;
-  const onRequestCloseWindowRef = useRef(onRequestCloseWindow);
-  onRequestCloseWindowRef.current = onRequestCloseWindow;
-  const onTrayShowWindowRef = useRef(onTrayShowWindow);
-  onTrayShowWindowRef.current = onTrayShowWindow;
   const onFocusTerminalRef = useRef(onFocusTerminal);
   onFocusTerminalRef.current = onFocusTerminal;
   const presentedRef = useRef(false);
@@ -113,18 +94,10 @@ export function useAppBootstrap({
         }
         const { tabs, activeTabId } = useTabsStore.getState();
         const activeTab = tabs.find((item) => item.tabId === activeTabId);
-        if (
-          activeTab?.tabKind !== "editor" &&
-          activeTab?.tabKind !== "sftp" &&
-          activeTab?.tabKind !== "explorer" &&
-          activeTab?.tabKind !== "settings" &&
-          activeTab?.tabKind !== "mcp"
-        ) {
+        if (!activeTab || isTerminalTab(activeTab)) {
           onFocusTerminal();
         }
-      } catch {
-        // Ignore in non-Tauri preview
-      }
+      } catch {}
       return true;
     },
     [onFocusTerminal]
@@ -160,7 +133,6 @@ export function useAppBootstrap({
     const statusPromise = windowApi
       .appGetStatus()
       .then((status) => {
-        setIsAppElevated(status.is_elevated);
         setHasNativeBorder(status.has_native_border);
         const secondary = Boolean(status.is_secondary_window);
         isSecondaryWindowRef.current = secondary;
@@ -179,8 +151,8 @@ export function useAppBootstrap({
       }));
 
     const bootstrapPromise = Promise.all([
-      sessionApi.appGetLaunchDir().catch(() => null),
-      sessionApi.appGetLaunchFiles().catch(() => [] as string[]),
+      windowApi.appGetLaunchDir().catch(() => null),
+      windowApi.appGetLaunchFiles().catch(() => [] as string[]),
       statusPromise,
     ]).then(async ([dir, files, { elevated, isSecondaryWindow: secondary, startedInBackground }]) => {
       if (cancelled) return;
@@ -250,7 +222,7 @@ export function useAppBootstrap({
     sessionApi.trackBootstrap(bootstrapPromise);
 
     const onStorageSync = (e: StorageEvent) => {
-      if (e.key === "coreterm_settings" && e.newValue) {
+      if (e.key === STORAGE_KEY_SETTINGS && e.newValue) {
         useSettingsStore.setState({ settings: loadSettings() });
       }
     };
@@ -267,8 +239,6 @@ export function useAppBootstrap({
     let unlistenOpenDir: (() => void) | undefined;
     let unlistenOpenFile: (() => void) | undefined;
     let unlistenOpenNewTab: (() => void) | undefined;
-    let unlistenCloseReq: (() => void) | undefined;
-    let unlistenTrayShow: (() => void) | undefined;
     listenEvent<string>(EVENT_OPEN_DIRECTORY, (dir) => {
       if (dir) {
         if (!isSecondaryWindowRef.current) snapshotTrackingReadyRef.current = true;
@@ -278,11 +248,8 @@ export function useAppBootstrap({
       }
     })
       .then((fn) => {
-        if (!active) {
-          fn();
-        } else {
-          unlistenOpenDir = fn;
-        }
+        if (!active) fn();
+        else unlistenOpenDir = fn;
       })
       .catch(() => {});
 
@@ -294,11 +261,8 @@ export function useAppBootstrap({
       }
     })
       .then((fn) => {
-        if (!active) {
-          fn();
-        } else {
-          unlistenOpenFile = fn;
-        }
+        if (!active) fn();
+        else unlistenOpenFile = fn;
       })
       .catch(() => {});
 
@@ -306,39 +270,8 @@ export function useAppBootstrap({
       onOpenNewTabRef.current?.();
     })
       .then((fn) => {
-        if (!active) {
-          fn();
-        } else {
-          unlistenOpenNewTab = fn;
-        }
-      })
-      .catch(() => {});
-
-    listenEvent(EVENT_WINDOW_CLOSE_REQUESTED, () => {
-      if (onRequestCloseWindowRef.current) {
-        onRequestCloseWindowRef.current();
-      } else {
-        windowApi.windowClose().catch(() => {});
-      }
-    })
-      .then((fn) => {
-        if (!active) {
-          fn();
-        } else {
-          unlistenCloseReq = fn;
-        }
-      })
-      .catch(() => {});
-
-    listenEvent<{ open_mcp_settings?: boolean }>(EVENT_TRAY_SHOW_WINDOW, (payload) => {
-      onTrayShowWindowRef.current?.(payload);
-    })
-      .then((fn) => {
-        if (!active) {
-          fn();
-        } else {
-          unlistenTrayShow = fn;
-        }
+        if (!active) fn();
+        else unlistenOpenNewTab = fn;
       })
       .catch(() => {});
 
@@ -347,11 +280,9 @@ export function useAppBootstrap({
       cancelled = true;
       window.removeEventListener("storage", onStorageSync);
       unsubscribeSnapshot();
-      if (unlistenOpenDir) unlistenOpenDir();
-      if (unlistenOpenFile) unlistenOpenFile();
-      if (unlistenOpenNewTab) unlistenOpenNewTab();
-      if (unlistenCloseReq) unlistenCloseReq();
-      if (unlistenTrayShow) unlistenTrayShow();
+      unlistenOpenDir?.();
+      unlistenOpenFile?.();
+      unlistenOpenNewTab?.();
       if (fallbackTimerRef.current !== null) {
         window.clearTimeout(fallbackTimerRef.current);
         fallbackTimerRef.current = null;
@@ -362,13 +293,8 @@ export function useAppBootstrap({
   }, []);
 
   return {
-    settings,
-    shellProfiles,
-    isShellsLoaded,
-    isAppElevated,
     hasNativeBorder,
     isSecondaryWindow,
-    addCustomShell,
     presentWindow,
     resetPresented,
     setSnapshotTrackingReady,

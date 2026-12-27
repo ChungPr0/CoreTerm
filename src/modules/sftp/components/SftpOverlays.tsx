@@ -1,9 +1,8 @@
 import React from "react";
-import { Download, ShieldAlert, Upload } from "lucide-react";
-import { NameModal } from "@/modules/files";
+import { Download, Upload } from "lucide-react";
+import { NameModal, SudoConfirmModal } from "@/modules/files";
 import { UI_Z_INDEX } from "@/shared/defaults";
 import { useI18n } from "@/shared/i18n";
-import { ActionModal, sanitizeTooltipText } from "@/shared/ui";
 import type { SftpDragPreview } from "../hooks/useSftpFileDrag";
 import type {
   FileItem,
@@ -81,34 +80,15 @@ export const SftpOverlays: React.FC<SftpOverlaysProps> = ({
         onResolve={onResolveTransferSudo}
       />
 
-      <ActionModal
+      <SudoConfirmModal
         isOpen={actionSudoPrompt !== null}
         onClose={onCancelActionSudo}
         busy={actionSudoBusy}
-        title={actionSudoPrompt?.title ?? t("sftp.sudo_prompt_title")}
-        icon={<ShieldAlert className="h-4 w-4" />}
-        iconTone="warning"
-        size="sm"
-        confirmLabel={t("sftp.retry_as_sudo")}
-        confirmVariant="primary"
-        confirmIcon={<ShieldAlert className="h-3.5 w-3.5" />}
-        confirmAutoFocus
+        title={actionSudoPrompt?.title}
+        description={actionSudoPrompt?.description ?? ""}
+        targetPath={actionSudoPrompt?.targetPath}
         onConfirm={onConfirmActionSudo}
-      >
-        {actionSudoPrompt && (
-          <div className="space-y-2 text-xs leading-relaxed">
-            <p className="text-ct-fg-secondary">{actionSudoPrompt.description}</p>
-            {actionSudoPrompt.targetPath && (
-              <div
-                className="truncate rounded-ct-sm border border-ct-border bg-ct-subtle px-2.5 py-1.5 font-mono text-[11px] text-ct-warning-fg"
-                data-tooltip={actionSudoPrompt.targetPath}
-              >
-                {sanitizeTooltipText(actionSudoPrompt.targetPath)}
-              </div>
-            )}
-          </div>
-        )}
-      </ActionModal>
+      />
 
       <NameModal
         prompt={nameModal}

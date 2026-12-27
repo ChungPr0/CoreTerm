@@ -128,26 +128,22 @@ describe("formatters & path utils", () => {
   });
 
   it("handles boundary edge cases in posix and local path navigation", () => {
-    // Empty & whitespace inputs
     expect(normPosix("   ")).toBe("");
     expect(posixParent("")).toBe("/");
     expect(posixParent("   ")).toBe("/");
     expect(localParent("")).toBe("/");
     expect(localParent("   ")).toBe("/");
 
-    // Deep posix parents
     expect(posixParent("/a/b/c/d")).toBe("/a/b/c");
     expect(posixParent("/a")).toBe("/");
     expect(posixParent("/")).toBe("/");
 
-    // Mixed Windows drive local parent resolution
     expect(localParent("D:")).toBe("D:\\");
     expect(localParent("D:/")).toBe("D:\\");
     expect(localParent("D:\\")).toBe("D:\\");
     expect(localParent("D:\\Project\\app")).toBe("D:\\Project");
     expect(localParent("D:\\Project")).toBe("D:\\");
 
-    // Empty joinRemote
     expect(joinRemote("", "file.txt")).toBe("file.txt");
     expect(joinRemote("/var/www", "sub/file.txt")).toBe("/var/www/sub/file.txt");
   });

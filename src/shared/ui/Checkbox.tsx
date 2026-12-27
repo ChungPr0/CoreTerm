@@ -1,7 +1,7 @@
 import React, { forwardRef } from "react";
 import { Check } from "lucide-react";
 
-export type CheckboxTone = "sky" | "accent" | "rose" | "danger" | "emerald" | "success";
+export type CheckboxTone = "accent" | "danger" | "success";
 
 export interface CheckboxProps
   extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "size" | "onChange"> {
@@ -40,9 +40,9 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
     const iconSize = isSm ? "w-2.5 h-2.5 stroke-[3]" : "w-3 h-3 stroke-[3]";
 
     const toneClasses =
-      tone === "rose" || tone === "danger"
+      tone === "danger"
         ? "bg-ct-danger border-ct-danger text-ct-danger-on"
-        : tone === "emerald" || tone === "success"
+        : tone === "success"
           ? "bg-ct-success border-ct-success text-ct-success-on"
           : "bg-ct-accent border-ct-accent text-ct-accent-on";
 

@@ -4,6 +4,7 @@ import {
   SFTP_COL_NAME_MIN_RATIO,
   SFTP_HISTORY_MAX_ENTRIES,
 } from "@/shared/defaults";
+import { normPosix } from "@/shared/utils/path";
 import type { FileItem, LocalFsEntryDto, RemoteFsEntryLike } from "../types";
 
 export type SortKey = "name" | "size" | "mtime";
@@ -144,8 +145,10 @@ export function computeDefaultCols(wrapWidth: number, showPerms: boolean): ColWi
 }
 
 export function normalizePath(p: string): string {
-  const norm = p.replace(/\\/g, "/");
-  return norm === "/" ? "/" : norm.replace(/\/+$/, "");
+  const posix = normPosix(p);
+  return /^\/[a-zA-Z]:/.test(posix)
+    ? posix.slice(1).replace(/\/+$/, "") || posix.slice(1, 3)
+    : posix;
 }
 
 export function resolveItemInCwd(cwd: string, destPath: string): string | null {

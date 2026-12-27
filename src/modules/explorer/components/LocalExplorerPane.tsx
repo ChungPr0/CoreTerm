@@ -6,13 +6,14 @@ import {
   NameModal,
   toLocalItem,
   useDirectoryBrowser,
+  useLocalDrives,
+  useLocalFsActions,
   usePaneMouseNav,
   type FileItem,
   type FilePaneContextMeta,
-  type LocalDriveDto,
   type NameModalPrompt,
 } from "@/modules/files";
-import { useSettingsStore } from "@/modules/settings/useSettingsStore";
+import { useSettingsStore } from "@/modules/settings";
 import { useTabsStore } from "@/modules/workspace";
 import { LOCAL_HOST_ID, TOAST_COPY_MS } from "@/shared/defaults";
 import { useI18n } from "@/shared/i18n";
@@ -65,11 +66,9 @@ export const LocalExplorerPane: React.FC<LocalExplorerPaneProps> = ({
   const sftpShowHiddenFiles = useSettingsStore((s) => s.settings.sftpShowHiddenFiles);
   const patchSettings = useSettingsStore((s) => s.patchSettings);
 
-  const [drives, setDrives] = useState<LocalDriveDto[]>([]);
   const [nameModal, setNameModal] = useState<NameModalPrompt | null>(null);
 
   const filterInputRef = useRef<HTMLInputElement>(null);
-  const mountedRef = useRef(true);
   const showLocalRef = useRef(true);
   const activePaneRef = useRef<"local" | "remote">("local");
   const modalOpenRef = useRef(false);
@@ -90,36 +89,46 @@ export const LocalExplorerPane: React.FC<LocalExplorerPaneProps> = ({
     onError: notifyError,
   });
 
+  const {
+    drives,
+    loadInitialLocalFs,
+    refreshDrives,
+    refreshLocalFs: refreshExplorer,
+  } = useLocalDrives(local);
+
+  const openFileInEditor = useCallback(
+    (path: string, name: string) => {
+      useTabsStore.getState().openEditorTab(
+        {
+          kind: "local",
+          path,
+          name,
+          hostLabel: t("files.local_pane"),
+        },
+        LOCAL_HOST_ID
+      );
+    },
+    [t]
+  );
+
+  const {
+    requestLocalDelete,
+    setLocalHidden,
+    submitLocalNameAction,
+  } = useLocalFsActions({
+    local,
+    notifyError,
+    t,
+    onConfirmDelete,
+    onOpenCreatedFile: openFileInEditor,
+  });
+
   useEffect(() => {
     onModalChange?.(tab.tabId, nameModal !== null);
   }, [nameModal, onModalChange, tab.tabId]);
 
   useEffect(() => {
-    mountedRef.current = true;
-    void Promise.all([
-      localFsApi.localListDrives().catch(() => [] as LocalDriveDto[]),
-      localFsApi.localHomeDir().catch(() => ""),
-    ]).then(async ([loadedDrives, homeDir]) => {
-      if (!mountedRef.current) return;
-      setDrives(loadedDrives);
-      if (homeDir) local.setHomeDir(homeDir);
-      const fallback = homeDir || loadedDrives[0]?.path || "";
-      const initial = tab.initialCwd?.trim() || fallback;
-      if (!initial) return;
-      const probe =
-        initial !== fallback
-          ? await localFsApi
-              .localListDir(initial)
-              .then(() => initial)
-              .catch(() => fallback)
-          : initial;
-      if (mountedRef.current && probe) {
-        await local.loadDir(probe, () => !mountedRef.current);
-      }
-    });
-    return () => {
-      mountedRef.current = false;
-    };
+    void loadInitialLocalFs(tab.initialCwd);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -174,49 +183,9 @@ export const LocalExplorerPane: React.FC<LocalExplorerPaneProps> = ({
     onNavigate: (_kind, delta) => local.goHistory(delta),
   });
 
-  const refreshDrives = useCallback(async () => {
-    const next = await localFsApi.localListDrives().catch(() => [] as LocalDriveDto[]);
-    if (mountedRef.current) setDrives(next);
-    return next;
-  }, []);
-
-  const refreshExplorer = useCallback(async () => {
-    const nextDrives = await refreshDrives();
-    if (!mountedRef.current) return;
-    const curCwd = local.cwdRef.current;
-    if (curCwd && nextDrives.length > 0) {
-      const curDrive = nextDrives.find(
-        (d) =>
-          curCwd.toLowerCase().startsWith(d.path.toLowerCase()) ||
-          `${curCwd.toLowerCase().replace(/[\\/]+$/, "")}\\` === d.path.toLowerCase()
-      );
-      if (!curDrive) {
-        const fallback = local.homeRef.current || nextDrives[0].path;
-        if (fallback) await local.loadDir(fallback, () => !mountedRef.current);
-        return;
-      }
-    }
-    local.refresh();
-  }, [local, refreshDrives]);
-
   const toggleHiddenFiles = useCallback(() => {
     patchSettings({ sftpShowHiddenFiles: !sftpShowHiddenFiles });
   }, [patchSettings, sftpShowHiddenFiles]);
-
-  const openFileInEditor = useCallback(
-    (path: string, name: string) => {
-      useTabsStore.getState().openEditorTab(
-        {
-          kind: "local",
-          path,
-          name,
-          hostLabel: t("files.local_pane"),
-        },
-        LOCAL_HOST_ID
-      );
-    },
-    [t]
-  );
 
   const handleOpenFile = useCallback(
     (item: FileItem) => {
@@ -230,57 +199,13 @@ export const LocalExplorerPane: React.FC<LocalExplorerPaneProps> = ({
     [alert, t]
   );
 
-  const requestDelete = useCallback(
-    (paths: string[]) => {
-      if (paths.length === 0) return;
-      onConfirmDelete({
-        title: t("files.delete_confirm_title"),
-        message: t("files.delete_confirm_message", { count: paths.length }),
-        onConfirm: async () => {
-          await localFsApi.localDelete(paths);
-          local.refresh();
-        },
-      });
-    },
-    [local, onConfirmDelete, t]
-  );
-
-  const handleSetHidden = useCallback(
-    async (targetItems: FileItem[], hidden: boolean) => {
-      if (targetItems.length === 0) return;
-      try {
-        const updatedPaths = await localFsApi.localSetHidden(
-          targetItems.map((it) => it.path),
-          hidden
-        );
-        local.refresh(!hidden || sftpShowHiddenFiles ? updatedPaths : undefined);
-      } catch (err) {
-        notifyError(err);
-      }
-    },
-    [local, notifyError, sftpShowHiddenFiles]
-  );
-
   const handleNameSubmit = useCallback(
     async (name: string) => {
       if (!nameModal) return;
-      if (nameModal.kind === "newfile") {
-        const createdPath = await localFsApi.localCreateFile(local.cwd, name);
-        local.refresh([name]);
-        setNameModal(null);
-        openFileInEditor(createdPath, name);
-        return;
-      }
-      if (nameModal.kind === "mkdir") {
-        await localFsApi.localCreateDir(local.cwd, name);
-        local.refresh([name]);
-      } else {
-        await localFsApi.localRename(nameModal.item.path, name);
-        local.refresh([name]);
-      }
+      await submitLocalNameAction(nameModal, name);
       setNameModal(null);
     },
-    [local, nameModal, openFileInEditor]
+    [nameModal, submitLocalNameAction]
   );
 
   const handleCloseSurface = mode === "split" ? onCloseSplit : onCloseTab;
@@ -357,7 +282,7 @@ export const LocalExplorerPane: React.FC<LocalExplorerPaneProps> = ({
         onNewFolder={() => setNameModal({ kind: "mkdir" })}
         onToggleHiddenFiles={toggleHiddenFiles}
         onRenameItem={(it) => setNameModal({ kind: "rename", item: it })}
-        onDeletePaths={requestDelete}
+        onDeletePaths={requestLocalDelete}
         onContextMenuItem={(item, e, meta: FilePaneContextMeta) => {
           onShowMenu(
             e.clientX,
@@ -376,7 +301,8 @@ export const LocalExplorerPane: React.FC<LocalExplorerPaneProps> = ({
               onNewFile: () => setNameModal({ kind: "newfile" }),
               onNewFolder: () => setNameModal({ kind: "mkdir" }),
               onRename: (it) => setNameModal({ kind: "rename", item: it }),
-              onSetHidden: (targets, hidden) => void handleSetHidden(targets, hidden),
+              onSetHidden: (targets, hidden) =>
+                void setLocalHidden(targets, hidden, sftpShowHiddenFiles),
               onToggleHiddenFiles: toggleHiddenFiles,
               onCopyPath: handleCopyPath,
               onSelectAll: meta.onSelectAll,
@@ -385,7 +311,7 @@ export const LocalExplorerPane: React.FC<LocalExplorerPaneProps> = ({
               onOpenExplorerTab: onOpenExplorerTab
                 ? () => onOpenExplorerTab(local.cwd)
                 : undefined,
-              onDelete: requestDelete,
+              onDelete: requestLocalDelete,
               onRefresh: () => void refreshExplorer(),
               onOpenSettings,
               onClose: handleCloseSurface,

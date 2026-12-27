@@ -17,7 +17,7 @@ import type { ShellProfile, TerminalTabItem } from "@/shared/types/ipc";
 import { copyText } from "@/shared/utils/clipboard";
 import { getShortcutChord } from "@/shared/utils/shortcuts";
 import type { HostProfileSummaryDto } from "@/modules/hosts";
-import { useSettingsStore } from "@/modules/settings/useSettingsStore";
+import { useSettingsStore } from "@/modules/settings";
 import {
   buildExplorerPanelItem,
   buildLaunchItems,

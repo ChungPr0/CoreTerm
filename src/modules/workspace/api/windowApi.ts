@@ -15,6 +15,22 @@ export const windowApi = {
     return invoke<AppStatusDto>("app_get_status", {});
   },
 
+  appGetLaunchDir(): Promise<string | null> {
+    return invoke<string | null>("app_get_launch_dir");
+  },
+
+  appGetLaunchFiles(): Promise<string[]> {
+    return invoke<string[]>("app_get_launch_files");
+  },
+
+  contextMenuGetStatus(): Promise<boolean> {
+    return invoke<boolean>("context_menu_get_status");
+  },
+
+  contextMenuSetEnabled(enabled: boolean): Promise<boolean> {
+    return invoke<boolean>("context_menu_set_enabled", { enabled });
+  },
+
   startupGetStatus(): Promise<boolean> {
     return invoke<boolean>("startup_get_status", {});
   },
@@ -26,28 +42,6 @@ export const windowApi = {
   startupSyncPrefs(newInstanceBehavior: NewInstanceBehavior): Promise<void> {
     return invoke<void>("startup_sync_prefs", {
       new_instance_behavior: newInstanceBehavior,
-    });
-  },
-
-  clipboardReadText(): Promise<string> {
-    return invoke<string>("clipboard_read_text", {});
-  },
-
-  clipboardWriteText(text: string): Promise<void> {
-    return invoke<void>("clipboard_write_text", { text });
-  },
-
-  windowSetLaunchSize(
-    cols: number,
-    rows: number,
-    width?: number,
-    height?: number
-  ): Promise<void> {
-    return invoke<void>("window_set_launch_size", {
-      cols,
-      rows,
-      width: width ?? null,
-      height: height ?? null,
     });
   },
 
@@ -107,14 +101,6 @@ export const windowApi = {
 
   windowSetPosition(x: number, y: number): Promise<void> {
     return invoke<void>("window_set_position", { x, y });
-  },
-
-  windowGetSize(): Promise<[number, number]> {
-    return invoke<[number, number]>("window_get_size", {});
-  },
-
-  windowSetSize(width: number, height: number): Promise<void> {
-    return invoke<void>("window_set_size", { width, height });
   },
 
   windowSysCommand(action: WindowSysAction): Promise<void> {

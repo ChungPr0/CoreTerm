@@ -4,11 +4,16 @@ import { AlertTriangle, Clipboard, ExternalLink } from "lucide-react";
 import type { ShellProfile, TerminalTabItem } from "@/shared/types/ipc";
 import { useI18n } from "@/shared/i18n";
 import { useAutoReconnect } from "@/shared/hooks/useAutoReconnect";
-import { ActionModal, ReconnectBanner, useAlert } from "@/shared/ui";
+import { ActionModal, ConnectingBar, FindBar, ReconnectBanner, useAlert } from "@/shared/ui";
 import { formatLocalizedError } from "@/shared/utils/formatError";
 import { fmtSize } from "@/shared/utils/formatters";
 import { useSettingsStore } from "@/modules/settings";
-import { useTabsStore } from "@/modules/workspace/hooks/useTabsStore";
+import {
+  isTabConnecting,
+  isTabOffline,
+  LOCAL_HOST_ID,
+  useTabsStore,
+} from "@/modules/workspace";
 import type { SessionConnectAckDto } from "../types";
 import {
   useTerminalSession,
@@ -17,7 +22,6 @@ import {
 } from "../hooks/useTerminalSession";
 import { useTerminalFind } from "../hooks/useTerminalFind";
 import { ShellErrorOverlay } from "./ShellErrorOverlay";
-import { TerminalFindBar } from "./TerminalFindBar";
 
 export type { LaunchWinSize, TerminalContextActions };
 
@@ -38,7 +42,6 @@ interface TerminalViewportProps {
   onRescan?: (tabId: string) => Promise<void> | void;
   onOpenSettings?: () => void;
   onOpenSsh?: () => void;
-  onToggleAutoReconnect?: (tabId: string, enabled: boolean) => void;
   onSessionAck?: (tabId: string, ack: SessionConnectAckDto) => void;
   onElevationCancelled?: (tabId: string) => void;
   onModalChange?: (tabId: string, open: boolean) => void;
@@ -117,7 +120,7 @@ export const TerminalViewport: React.FC<TerminalViewportProps> = ({
 
   useAutoReconnect({
     enabled:
-      tab.hostId !== "local" &&
+      tab.hostId !== LOCAL_HOST_ID &&
       tab.canAutoReconnect !== false &&
       Boolean(tab.autoReconnect),
     connected: tab.state === "ONLINE",
@@ -129,20 +132,15 @@ export const TerminalViewport: React.FC<TerminalViewportProps> = ({
     },
   });
 
-  const isConnecting =
-    tab.state === "CONNECTING" || tab.state === "HANDSHAKING";
-  const isDisconnected =
-    tab.state === "DISCONNECTED" ||
-    tab.state === "ERROR" ||
-    tab.state === "AUTH_FAILED" ||
-    tab.state === "PORT_CONFLICT";
-  const isLocalErr = tab.hostId === "local" && tab.state === "ERROR";
+  const isConnecting = isTabConnecting(tab);
+  const isDisconnected = isTabOffline(tab);
+  const isLocalErr = tab.hostId === LOCAL_HOST_ID && tab.state === "ERROR";
   const isAutoReconnect = Boolean(
-    tab.hostId !== "local" &&
-    tab.canAutoReconnect !== false &&
-    tab.autoReconnect &&
-    tab.state !== "AUTH_FAILED" &&
-    tab.state !== "PORT_CONFLICT"
+    tab.hostId !== LOCAL_HOST_ID &&
+      tab.canAutoReconnect !== false &&
+      tab.autoReconnect &&
+      tab.state !== "AUTH_FAILED" &&
+      tab.state !== "PORT_CONFLICT"
   );
 
   const showConnectingBanner =
@@ -173,7 +171,7 @@ export const TerminalViewport: React.FC<TerminalViewportProps> = ({
       style={{ display: isActive ? "flex" : "none" }}
       className="flex-1 flex flex-col h-full w-full bg-ct-app overflow-hidden relative"
     >
-      <TerminalFindBar
+      <FindBar
         isOpen={find.isOpen}
         inputRef={find.inputRef}
         query={find.query}
@@ -187,13 +185,10 @@ export const TerminalViewport: React.FC<TerminalViewportProps> = ({
         onFindPrev={find.findPrev}
         onFindNext={find.findNext}
         onClose={find.closeFind}
+        allowReplace={false}
       />
 
-      {isConnecting && (
-        <div className="absolute top-0 left-0 right-0 z-30 h-[2px] overflow-hidden bg-ct-accent-soft pointer-events-none">
-          <div className="h-full w-1/3 bg-gradient-to-r from-transparent via-ct-accent to-transparent animate-shimmer" />
-        </div>
-      )}
+      {isConnecting && <ConnectingBar />}
 
       {showReconnectBanner && (
         <ReconnectBanner

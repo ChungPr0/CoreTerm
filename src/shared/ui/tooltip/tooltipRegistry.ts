@@ -1,4 +1,5 @@
 import React, { createContext } from "react";
+import { getTopmostVisibleModalPanel } from "../ModalShell";
 import type { TooltipPlacement, TooltipVariant } from "./tooltipPosition";
 
 export interface TooltipSlotEntry {
@@ -67,20 +68,6 @@ export function isElementDisabled(el: HTMLElement): boolean {
   if ((el as HTMLButtonElement).disabled === true) return true;
   if (el.getAttribute("aria-disabled") === "true") return true;
   return false;
-}
-
-function getTopmostVisibleModalPanel(doc: Document): HTMLElement | null {
-  const panels = doc.querySelectorAll<HTMLElement>('[data-modal-panel="true"]');
-  let topPanel: HTMLElement | null = null;
-  for (let i = 0; i < panels.length; i++) {
-    const panel = panels[i];
-    if (panel.closest("[inert]")) continue;
-    if (panel.getClientRects().length === 0) continue;
-    const style = window.getComputedStyle(panel);
-    if (style.display === "none" || style.visibility === "hidden") continue;
-    topPanel = panel;
-  }
-  return topPanel;
 }
 
 /**

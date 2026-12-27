@@ -5,13 +5,9 @@ import { useLockedAsyncButton } from "./useLockedAsyncButton";
 export type IconButtonTone =
   | "default"
   | "neutral"
-  | "sky"
   | "accent"
-  | "rose"
   | "danger"
-  | "emerald"
   | "success"
-  | "amber"
   | "warning";
 
 export type IconButtonSize = "xs" | "sm" | "md" | "lg";
@@ -29,22 +25,7 @@ export interface IconButtonProps
 type CanonicalTone = "neutral" | "accent" | "danger" | "success" | "warning";
 
 function normalizeTone(tone: IconButtonTone): CanonicalTone {
-  switch (tone) {
-    case "sky":
-    case "accent":
-      return "accent";
-    case "rose":
-    case "danger":
-      return "danger";
-    case "emerald":
-    case "success":
-      return "success";
-    case "amber":
-    case "warning":
-      return "warning";
-    default:
-      return "neutral";
-  }
+  return tone === "default" ? "neutral" : tone;
 }
 
 const SIZE_CLASSES: Record<IconButtonSize, { box: string; spinner: string }> = {

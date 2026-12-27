@@ -1,16 +1,15 @@
-export {
-  mcpApi,
-  type McpActivityEntryDto,
-  type McpActivityStatus,
-  type McpApprovalDecision,
-  type McpApprovalRequestDto,
-  type McpClientInfoDto,
-  type McpStatusDto,
-  type McpTabQueryEventDto,
-  type McpTunnelDto,
-} from "./api/mcpApi";
-export { McpApprovalModal, McpApprovalPopupApp } from "./components/McpApprovalModal";
-export { McpServicesConsole } from "./components/McpServicesConsole";
-export { McpSettingsSection } from "./components/McpSettingsSection";
+export { mcpApi } from "./api/mcpApi";
 export { useMcpStore, useMcpEvents } from "./hooks/useMcpStore";
 export { useMcpTabBridge } from "./hooks/useMcpTabBridge";
+export { McpApprovalModal, McpApprovalPopupApp } from "./components/McpApprovalModal";
+export { McpSettingsSection } from "./components/McpSettingsSection";
+export type {
+  McpActivityEntryDto,
+  McpActivityStatus,
+  McpApprovalDecision,
+  McpApprovalRequestDto,
+  McpClientInfoDto,
+  McpStatusDto,
+  McpTabQueryEventDto,
+  McpTunnelDto,
+} from "./types";

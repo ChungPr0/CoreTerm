@@ -15,13 +15,12 @@ import {
   X,
 } from "lucide-react";
 import type { HostProfileSummaryDto } from "@/modules/hosts";
-import { useSettingsStore } from "@/modules/settings/useSettingsStore";
+import { useSettingsStore } from "@/modules/settings";
 import type { ThemeMode } from "@/shared/theme";
 import type { ShellProfile } from "@/shared/types/ipc";
-import { useI18n } from "@/shared/i18n";
-import { Button, IconButton, ModalShell } from "@/shared/ui";
+import { useI18n, type TranslationParams } from "@/shared/i18n";
+import { Button, IconButton, ModalShell, ShellIcon } from "@/shared/ui";
 import { getShortcutChord } from "@/shared/utils/shortcuts";
-import { ShellIcon } from "./ShellIcon";
 
 interface CommandPaletteProps {
   isOpen: boolean;
@@ -45,6 +44,149 @@ type PaletteItem =
   | { kind: "settings"; key: string }
   | { kind: "theme"; key: string; mode: ThemeMode; label: string };
 
+function buildCommandPaletteItems(opts: {
+  query: string;
+  profiles: HostProfileSummaryDto[];
+  shellProfiles: ShellProfile[];
+  canSelectShell: boolean;
+  canOpenExplorer: boolean;
+  canOpenMcp: boolean;
+  canOpenSettings: boolean;
+  t: (key: string, params?: TranslationParams) => string;
+}): PaletteItem[] {
+  const q = opts.query.trim().toLowerCase();
+  const matchesAny = (...keywords: string[]) =>
+    !q || keywords.some((kw) => kw.toLowerCase().includes(q));
+
+  const matchedShells: PaletteItem[] = opts.canSelectShell
+    ? opts.shellProfiles
+        .filter((s) => matchesAny(s.name, s.kind, s.id, "local"))
+        .map((shell) => ({ kind: "shell", key: `shell:${shell.id}`, shell }))
+    : [];
+
+  const matchedHosts: PaletteItem[] = opts.profiles
+    .filter((p) =>
+      matchesAny(p.alias, p.host, p.group_name || "", ...p.tags)
+    )
+    .map((host) => ({ kind: "host", key: `host:${host.id}`, host }));
+
+  const matchedExplorer: PaletteItem[] =
+    opts.canOpenExplorer &&
+    matchesAny(opts.t("explorer.nav_label"), "files", "explorer", "folder", "quản lý tệp", "thư mục")
+      ? [{ kind: "explorer", key: "app:explorer" }]
+      : [];
+
+  const matchedMcp: PaletteItem[] =
+    opts.canOpenMcp &&
+    matchesAny(opts.t("mcp.console_title"), "mcp", "agent", "tools", "tunnels")
+      ? [{ kind: "mcp", key: "app:mcp" }]
+      : [];
+
+  const matchedSettings: PaletteItem[] =
+    opts.canOpenSettings &&
+    matchesAny(opts.t("settings.title"), "settings", "cài đặt", "preferences", "config")
+      ? [{ kind: "settings", key: "app:settings" }]
+      : [];
+
+  const themeCandidates: Array<{ mode: ThemeMode; label: string; keywords: string }> = [
+    {
+      mode: "system",
+      label: opts.t("palette.theme_cmd", { name: opts.t("settings.theme_system") }),
+      keywords: "theme appearance system auto giao diện hệ thống tự động màu",
+    },
+    {
+      mode: "light",
+      label: opts.t("palette.theme_cmd", { name: opts.t("settings.theme_light") }),
+      keywords: "theme appearance light bright giao diện sáng trắng màu",
+    },
+    {
+      mode: "dark",
+      label: opts.t("palette.theme_cmd", { name: opts.t("settings.theme_dark") }),
+      keywords: "theme appearance dark night giao diện tối đêm màu",
+    },
+  ];
+  const matchedThemes: PaletteItem[] = themeCandidates
+    .filter((c) => !q || c.label.toLowerCase().includes(q) || c.keywords.includes(q))
+    .map((c) => ({ kind: "theme", key: `theme:${c.mode}`, mode: c.mode, label: c.label }));
+
+  return [
+    ...matchedShells,
+    ...matchedHosts,
+    ...matchedExplorer,
+    ...matchedMcp,
+    ...matchedSettings,
+    ...matchedThemes,
+  ];
+}
+
+interface PaletteItemRowProps {
+  isSelected: boolean;
+  tooltip?: string;
+  iconBoxClassName: string;
+  icon: React.ReactNode;
+  title: string;
+  badges?: React.ReactNode;
+  subtitle: string;
+  subtitleMono?: boolean;
+  actionLabel: string;
+  extraAction?: React.ReactNode;
+  onMouseEnter: () => void;
+  onClick: (e: React.MouseEvent) => void;
+}
+
+const PaletteItemRow: React.FC<PaletteItemRowProps> = ({
+  isSelected,
+  tooltip,
+  iconBoxClassName,
+  icon,
+  title,
+  badges,
+  subtitle,
+  subtitleMono = false,
+  actionLabel,
+  extraAction,
+  onMouseEnter,
+  onClick,
+}) => (
+  <div
+    data-tooltip={tooltip}
+    onMouseEnter={onMouseEnter}
+    onClick={onClick}
+    className={`px-3 py-2 rounded-ct-md flex items-center justify-between cursor-pointer transition-colors ${
+      isSelected
+        ? "bg-ct-accent-soft border border-ct-accent-border text-ct-fg"
+        : "bg-transparent border border-transparent text-ct-fg-secondary hover:bg-ct-hover"
+    }`}
+  >
+    <div className="flex items-center gap-2.5 min-w-0">
+      <span
+        className={`inline-flex items-center justify-center w-5 h-5 rounded-ct-xs shrink-0 ${iconBoxClassName}`}
+      >
+        {icon}
+      </span>
+      <div className="min-w-0">
+        <div className="flex items-center gap-1.5">
+          <span className="font-semibold truncate text-ct-fg">{title}</span>
+          {badges}
+        </div>
+        <div
+          className={`text-[11px] text-ct-fg-muted truncate ${subtitleMono ? "font-mono" : ""}`}
+        >
+          {subtitle}
+        </div>
+      </div>
+    </div>
+
+    <div className="flex items-center gap-2 text-[10px] shrink-0">
+      {extraAction}
+      <div className="flex items-center gap-1 text-ct-accent-fg">
+        <span>{actionLabel}</span>
+        <CornerDownLeft className="w-3 h-3" />
+      </div>
+    </div>
+  </div>
+);
+
 export const CommandPalette: React.FC<CommandPaletteProps> = ({
   isOpen,
   isAppElevated = false,
@@ -66,114 +208,20 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const [query, setQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
 
-  const items = useMemo<PaletteItem[]>(() => {
-    const q = query.trim().toLowerCase();
-    const matchedShells: PaletteItem[] = (
-      onSelectShell
-        ? shellProfiles.filter((s) => {
-            if (!q) return true;
-            return (
-              s.name.toLowerCase().includes(q) ||
-              s.kind.toLowerCase().includes(q) ||
-              s.id.toLowerCase().includes(q) ||
-              "local".includes(q)
-            );
-          })
-        : []
-    ).map((shell) => ({ kind: "shell", key: `shell:${shell.id}`, shell }));
-
-    const matchedHosts: PaletteItem[] = profiles
-      .filter((p) => {
-        if (!q) return true;
-        return (
-          p.alias.toLowerCase().includes(q) ||
-          p.host.toLowerCase().includes(q) ||
-          (p.group_name || "").toLowerCase().includes(q) ||
-          p.tags.some((tag) => tag.toLowerCase().includes(q))
-        );
-      })
-      .map((host) => ({ kind: "host", key: `host:${host.id}`, host }));
-
-    const explorerTitle = t("explorer.nav_label").toLowerCase();
-    const matchExplorer =
-      Boolean(onOpenExplorer) &&
-      (!q ||
-        explorerTitle.includes(q) ||
-        "files".includes(q) ||
-        "explorer".includes(q) ||
-        "folder".includes(q) ||
-        "quản lý tệp".includes(q) ||
-        "thư mục".includes(q));
-    const matchedExplorer: PaletteItem[] = matchExplorer
-      ? [{ kind: "explorer", key: "app:explorer" }]
-      : [];
-
-    const mcpTitle = t("mcp.console_title").toLowerCase();
-    const matchMcp =
-      Boolean(onOpenMcp) &&
-      (!q ||
-        mcpTitle.includes(q) ||
-        "mcp".includes(q) ||
-        "agent".includes(q) ||
-        "tools".includes(q) ||
-        "tunnels".includes(q));
-    const matchedMcp: PaletteItem[] = matchMcp
-      ? [{ kind: "mcp", key: "app:mcp" }]
-      : [];
-
-    const settingsTitle = t("settings.title").toLowerCase();
-    const matchSettings =
-      Boolean(onOpenSettings) &&
-      (!q ||
-        settingsTitle.includes(q) ||
-        "settings".includes(q) ||
-        "cài đặt".includes(q) ||
-        "preferences".includes(q) ||
-        "config".includes(q));
-    const matchedSettings: PaletteItem[] = matchSettings
-      ? [{ kind: "settings", key: "app:settings" }]
-      : [];
-
-    const themeCandidates: Array<{ mode: ThemeMode; label: string; keywords: string }> = [
-      {
-        mode: "system",
-        label: t("palette.theme_cmd", { name: t("settings.theme_system") }),
-        keywords: "theme appearance system auto giao diện hệ thống tự động màu",
-      },
-      {
-        mode: "light",
-        label: t("palette.theme_cmd", { name: t("settings.theme_light") }),
-        keywords: "theme appearance light bright giao diện sáng trắng màu",
-      },
-      {
-        mode: "dark",
-        label: t("palette.theme_cmd", { name: t("settings.theme_dark") }),
-        keywords: "theme appearance dark night giao diện tối đêm màu",
-      },
-    ];
-    const matchedThemes: PaletteItem[] = themeCandidates
-      .filter(
-        (c) =>
-          !q ||
-          c.label.toLowerCase().includes(q) ||
-          c.keywords.includes(q)
-      )
-      .map((c) => ({
-        kind: "theme",
-        key: `theme:${c.mode}`,
-        mode: c.mode,
-        label: c.label,
-      }));
-
-    return [
-      ...matchedShells,
-      ...matchedHosts,
-      ...matchedExplorer,
-      ...matchedMcp,
-      ...matchedSettings,
-      ...matchedThemes,
-    ];
-  }, [profiles, shellProfiles, onSelectShell, onOpenExplorer, onOpenMcp, onOpenSettings, query, t]);
+  const items = useMemo(
+    () =>
+      buildCommandPaletteItems({
+        query,
+        profiles,
+        shellProfiles,
+        canSelectShell: Boolean(onSelectShell),
+        canOpenExplorer: Boolean(onOpenExplorer),
+        canOpenMcp: Boolean(onOpenMcp),
+        canOpenSettings: Boolean(onOpenSettings),
+        t,
+      }),
+    [profiles, shellProfiles, onSelectShell, onOpenExplorer, onOpenMcp, onOpenSettings, query, t]
+  );
 
   useEffect(() => {
     if (isOpen) {
@@ -187,19 +235,12 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   }, [query]);
 
   const activateItem = (item: PaletteItem, forceAdmin = false) => {
-    if (item.kind === "shell") {
-      onSelectShell?.(item.shell, isAppElevated || forceAdmin);
-    } else if (item.kind === "explorer") {
-      onOpenExplorer?.();
-    } else if (item.kind === "mcp") {
-      onOpenMcp?.();
-    } else if (item.kind === "settings") {
-      onOpenSettings?.();
-    } else if (item.kind === "theme") {
-      patchSettings({ themeMode: item.mode });
-    } else {
-      onSelectHost(item.host);
-    }
+    if (item.kind === "shell") onSelectShell?.(item.shell, isAppElevated || forceAdmin);
+    else if (item.kind === "explorer") onOpenExplorer?.();
+    else if (item.kind === "mcp") onOpenMcp?.();
+    else if (item.kind === "settings") onOpenSettings?.();
+    else if (item.kind === "theme") patchSettings({ themeMode: item.mode });
+    else onSelectHost(item.host);
     onClose();
   };
 
@@ -209,9 +250,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       if (items.length > 0) setSelectedIndex((prev) => (prev + 1) % items.length);
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      if (items.length > 0) {
-        setSelectedIndex((prev) => (prev - 1 + items.length) % items.length);
-      }
+      if (items.length > 0) setSelectedIndex((prev) => (prev - 1 + items.length) % items.length);
     } else if (e.key === "Enter") {
       e.preventDefault();
       const target = items[selectedIndex];
@@ -223,6 +262,174 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     ? t("app.running_admin_hint")
     : t("palette.ctrl_admin_hint");
   const hasShellResults = items.some((item) => item.kind === "shell");
+  const accentIconBox = "bg-ct-accent-soft text-ct-accent-fg";
+
+  const renderRow = (item: PaletteItem, idx: number) => {
+    const common = {
+      isSelected: idx === selectedIndex,
+      onMouseEnter: () => setSelectedIndex(idx),
+    };
+
+    if (item.kind === "shell") {
+      const { shell } = item;
+      return (
+        <PaletteItemRow
+          key={item.key}
+          {...common}
+          tooltip={shellAdminHint}
+          iconBoxClassName="bg-ct-subtle"
+          icon={<ShellIcon profile={shell} isAdmin={isAppElevated} />}
+          title={shell.name}
+          badges={
+            <span className="px-1.5 py-0.5 rounded-ct-xs bg-ct-subtle text-[10px] text-ct-fg-muted">
+              {t("palette.local_shell")}
+            </span>
+          }
+          subtitle={`${shell.executable}${shell.args.length > 0 ? ` ${shell.args.join(" ")}` : ""}`}
+          subtitleMono
+          actionLabel={t("palette.open")}
+          onClick={(e) => activateItem(item, e.ctrlKey)}
+        />
+      );
+    }
+
+    if (item.kind === "explorer") {
+      return (
+        <PaletteItemRow
+          key={item.key}
+          {...common}
+          iconBoxClassName={accentIconBox}
+          icon={<FolderOpen className="w-3 h-3" />}
+          title={t("explorer.nav_label")}
+          badges={
+            <span className="px-1.5 py-0.5 rounded-ct-xs bg-ct-subtle text-[10px] text-ct-fg-muted">
+              {t("palette.local_shell")}
+            </span>
+          }
+          subtitle={t("palette.explorer_desc")}
+          actionLabel={t("palette.open")}
+          onClick={() => activateItem(item)}
+        />
+      );
+    }
+
+    if (item.kind === "mcp") {
+      return (
+        <PaletteItemRow
+          key={item.key}
+          {...common}
+          iconBoxClassName={accentIconBox}
+          icon={<Plug className="w-3 h-3" />}
+          title={t("mcp.console_title")}
+          subtitle={t("palette.mcp_desc")}
+          actionLabel={t("palette.open")}
+          onClick={() => activateItem(item)}
+        />
+      );
+    }
+
+    if (item.kind === "settings") {
+      return (
+        <PaletteItemRow
+          key={item.key}
+          {...common}
+          iconBoxClassName={accentIconBox}
+          icon={<Settings className="w-3 h-3" />}
+          title={t("settings.title")}
+          badges={
+            <span className="px-1.5 py-0.5 rounded-ct-xs bg-ct-subtle text-[10px] text-ct-fg-muted font-mono">
+              {settingsShortcut}
+            </span>
+          }
+          subtitle={t("palette.settings_desc")}
+          actionLabel={t("palette.open")}
+          onClick={() => activateItem(item)}
+        />
+      );
+    }
+
+    if (item.kind === "theme") {
+      const ThemeIcon = item.mode === "light" ? Sun : item.mode === "dark" ? Moon : Monitor;
+      return (
+        <PaletteItemRow
+          key={item.key}
+          {...common}
+          iconBoxClassName={accentIconBox}
+          icon={<ThemeIcon className="w-3 h-3" />}
+          title={item.label}
+          badges={
+            currentThemeMode === item.mode ? (
+              <span className="px-1.5 py-0.5 rounded-ct-xs bg-ct-success-soft border border-ct-success-border text-[10px] text-ct-success-fg">
+                {t("palette.active_badge")}
+              </span>
+            ) : undefined
+          }
+          subtitle={t("palette.theme_desc")}
+          actionLabel={t("palette.apply")}
+          onClick={() => activateItem(item)}
+        />
+      );
+    }
+
+    const { host } = item;
+    return (
+      <PaletteItemRow
+        key={item.key}
+        {...common}
+        iconBoxClassName={
+          host.auth_method === "SSH_KEY"
+            ? "bg-ct-success-soft text-ct-success-fg"
+            : "bg-ct-warning-soft text-ct-warning-fg"
+        }
+        icon={
+          host.auth_method === "SSH_KEY" ? (
+            <KeyRound className="w-3 h-3" />
+          ) : (
+            <Lock className="w-3 h-3" />
+          )
+        }
+        title={host.alias}
+        badges={
+          <>
+            <span className="px-1.5 py-0.5 rounded-ct-xs bg-ct-subtle text-[10px] text-ct-fg-muted">
+              {host.group_name}
+            </span>
+            {host.tags.map((tag) => (
+              <span
+                key={tag}
+                className="px-1.5 py-0.5 rounded-ct-xs bg-ct-accent-soft text-ct-accent-fg text-[10px]"
+              >
+                #{tag}
+              </span>
+            ))}
+          </>
+        }
+        subtitle={`${host.username}@${host.host}:${host.port}`}
+        subtitleMono
+        actionLabel={t("palette.connect")}
+        extraAction={
+          onOpenSftp ? (
+            <Button
+              size="xs"
+              variant="outline"
+              tabIndex={-1}
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpenSftp(host);
+                onClose();
+              }}
+              title={t("sftp.open_sftp_tab")}
+              leftIcon={<FolderSync className="w-3 h-3 text-ct-accent-fg" />}
+              className="h-5 px-1.5 text-[10px] border-ct-accent-border bg-ct-accent-soft text-ct-accent-fg hover:bg-ct-accent-soft-hover"
+            >
+              {t("sftp.title")}
+            </Button>
+          ) : undefined
+        }
+        onClick={() => activateItem(item)}
+      />
+    );
+  };
 
   return (
     <ModalShell
@@ -258,270 +465,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               <span>{t("palette.empty")}</span>
             </div>
           ) : (
-            items.map((item, idx) => {
-              const isSelected = idx === selectedIndex;
-              const rowClass = `px-3 py-2 rounded-ct-md flex items-center justify-between cursor-pointer transition-colors ${
-                isSelected
-                  ? "bg-ct-accent-soft border border-ct-accent-border text-ct-fg"
-                  : "bg-transparent border border-transparent text-ct-fg-secondary hover:bg-ct-hover"
-              }`;
-
-              if (item.kind === "shell") {
-                const { shell } = item;
-                return (
-                  <div
-                    key={item.key}
-                    data-tooltip={shellAdminHint}
-                    onMouseEnter={() => setSelectedIndex(idx)}
-                    onClick={(e) => activateItem(item, e.ctrlKey)}
-                    className={rowClass}
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="inline-flex items-center justify-center w-5 h-5 rounded-ct-xs bg-ct-subtle shrink-0">
-                        <ShellIcon profile={shell} isAdmin={isAppElevated} />
-                      </span>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-semibold truncate text-ct-fg">
-                            {shell.name}
-                          </span>
-                          <span className="px-1.5 py-0.5 rounded-ct-xs bg-ct-subtle text-[10px] text-ct-fg-muted">
-                            {t("palette.local_shell")}
-                          </span>
-                        </div>
-                        <div className="text-[11px] text-ct-fg-muted font-mono truncate">
-                          {shell.executable}
-                          {shell.args.length > 0 ? ` ${shell.args.join(" ")}` : ""}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-1 text-[10px] text-ct-accent-fg shrink-0">
-                      <span>{t("palette.open")}</span>
-                      <CornerDownLeft className="w-3 h-3" />
-                    </div>
-                  </div>
-                );
-              }
-
-              if (item.kind === "explorer") {
-                return (
-                  <div
-                    key={item.key}
-                    onMouseEnter={() => setSelectedIndex(idx)}
-                    onClick={() => activateItem(item)}
-                    className={rowClass}
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="inline-flex items-center justify-center w-5 h-5 rounded-ct-xs bg-ct-accent-soft text-ct-accent-fg shrink-0">
-                        <FolderOpen className="w-3 h-3" />
-                      </span>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-semibold truncate text-ct-fg">
-                            {t("explorer.nav_label")}
-                          </span>
-                          <span className="px-1.5 py-0.5 rounded-ct-xs bg-ct-subtle text-[10px] text-ct-fg-muted">
-                            {t("palette.local_shell")}
-                          </span>
-                        </div>
-                        <div className="text-[11px] text-ct-fg-muted truncate">
-                          {t("palette.explorer_desc")}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-1 text-[10px] text-ct-accent-fg shrink-0">
-                      <span>{t("palette.open")}</span>
-                      <CornerDownLeft className="w-3 h-3" />
-                    </div>
-                  </div>
-                );
-              }
-
-              if (item.kind === "mcp") {
-                return (
-                  <div
-                    key={item.key}
-                    onMouseEnter={() => setSelectedIndex(idx)}
-                    onClick={() => activateItem(item)}
-                    className={rowClass}
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="inline-flex items-center justify-center w-5 h-5 rounded-ct-xs bg-ct-accent-soft text-ct-accent-fg shrink-0">
-                        <Plug className="w-3 h-3" />
-                      </span>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-semibold truncate text-ct-fg">
-                            {t("mcp.console_title")}
-                          </span>
-                        </div>
-                        <div className="text-[11px] text-ct-fg-muted truncate">
-                          {t("palette.mcp_desc")}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-1 text-[10px] text-ct-accent-fg shrink-0">
-                      <span>{t("palette.open")}</span>
-                      <CornerDownLeft className="w-3 h-3" />
-                    </div>
-                  </div>
-                );
-              }
-
-              if (item.kind === "settings") {
-                return (
-                  <div
-                    key={item.key}
-                    onMouseEnter={() => setSelectedIndex(idx)}
-                    onClick={() => activateItem(item)}
-                    className={rowClass}
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="inline-flex items-center justify-center w-5 h-5 rounded-ct-xs bg-ct-accent-soft text-ct-accent-fg shrink-0">
-                        <Settings className="w-3 h-3" />
-                      </span>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-semibold truncate text-ct-fg">
-                            {t("settings.title")}
-                          </span>
-                          <span className="px-1.5 py-0.5 rounded-ct-xs bg-ct-subtle text-[10px] text-ct-fg-muted font-mono">
-                            {settingsShortcut}
-                          </span>
-                        </div>
-                        <div className="text-[11px] text-ct-fg-muted truncate">
-                          {t("palette.settings_desc")}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-1 text-[10px] text-ct-accent-fg shrink-0">
-                      <span>{t("palette.open")}</span>
-                      <CornerDownLeft className="w-3 h-3" />
-                    </div>
-                  </div>
-                );
-              }
-
-              if (item.kind === "theme") {
-                const isCurrent = currentThemeMode === item.mode;
-                const ThemeIcon =
-                  item.mode === "light"
-                    ? Sun
-                    : item.mode === "dark"
-                      ? Moon
-                      : Monitor;
-                return (
-                  <div
-                    key={item.key}
-                    onMouseEnter={() => setSelectedIndex(idx)}
-                    onClick={() => activateItem(item)}
-                    className={rowClass}
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="inline-flex items-center justify-center w-5 h-5 rounded-ct-xs bg-ct-accent-soft text-ct-accent-fg shrink-0">
-                        <ThemeIcon className="w-3 h-3" />
-                      </span>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-semibold truncate text-ct-fg">
-                            {item.label}
-                          </span>
-                          {isCurrent && (
-                            <span className="px-1.5 py-0.5 rounded-ct-xs bg-ct-success-soft border border-ct-success-border text-[10px] text-ct-success-fg">
-                              {t("palette.active_badge")}
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-[11px] text-ct-fg-muted truncate">
-                          {t("palette.theme_desc")}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-1 text-[10px] text-ct-accent-fg shrink-0">
-                      <span>{t("palette.apply")}</span>
-                      <CornerDownLeft className="w-3 h-3" />
-                    </div>
-                  </div>
-                );
-              }
-
-              const { host } = item;
-              return (
-                <div
-                  key={item.key}
-                  onMouseEnter={() => setSelectedIndex(idx)}
-                  onClick={() => activateItem(item)}
-                  className={rowClass}
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span
-                      className={`inline-flex items-center justify-center w-5 h-5 rounded-ct-xs shrink-0 ${
-                        host.auth_method === "SSH_KEY"
-                          ? "bg-ct-success-soft text-ct-success-fg"
-                          : "bg-ct-warning-soft text-ct-warning-fg"
-                      }`}
-                    >
-                      {host.auth_method === "SSH_KEY" ? (
-                        <KeyRound className="w-3 h-3" />
-                      ) : (
-                        <Lock className="w-3 h-3" />
-                      )}
-                    </span>
-
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-semibold truncate text-ct-fg">
-                          {host.alias}
-                        </span>
-                        <span className="px-1.5 py-0.5 rounded-ct-xs bg-ct-subtle text-[10px] text-ct-fg-muted">
-                          {host.group_name}
-                        </span>
-                        {host.tags.map((tag) => (
-                          <span
-                            key={tag}
-                            className="px-1.5 py-0.5 rounded-ct-xs bg-ct-accent-soft text-ct-accent-fg text-[10px]"
-                          >
-                            #{tag}
-                          </span>
-                        ))}
-                      </div>
-                      <div className="text-[11px] text-ct-fg-muted font-mono truncate">
-                        {host.username}@{host.host}:{host.port}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2 text-[10px] shrink-0">
-                    {onOpenSftp && (
-                      <Button
-                        size="xs"
-                        variant="outline"
-                        tabIndex={-1}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onOpenSftp(host);
-                          onClose();
-                        }}
-                        title={t("sftp.open_sftp_tab")}
-                        leftIcon={<FolderSync className="w-3 h-3 text-ct-accent-fg" />}
-                        className="h-5 px-1.5 text-[10px] border-ct-accent-border bg-ct-accent-soft text-ct-accent-fg hover:bg-ct-accent-soft-hover"
-                      >
-                        {t("sftp.title")}
-                      </Button>
-                    )}
-                    <div className="flex items-center gap-1 text-ct-accent-fg">
-                      <span>{t("palette.connect")}</span>
-                      <CornerDownLeft className="w-3 h-3" />
-                    </div>
-                  </div>
-                </div>
-              );
-            })
+            items.map(renderRow)
           )}
         </div>
 

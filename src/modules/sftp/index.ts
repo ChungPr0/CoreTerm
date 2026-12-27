@@ -15,16 +15,16 @@ export {
   type SftpPaneKind,
 } from "./hooks/useSftpFileDrag";
 export {
-  buildPaneMenu,
-  buildQueueMenu,
   buildSftpBannerMenu,
-  buildSplitDividerMenu,
-  buildToolbarMenu,
-  type BuildPaneMenuOpts,
-  type BuildQueueMenuOpts,
+  buildSftpPaneMenu,
+  buildSftpQueueMenu,
+  buildSftpSplitDividerMenu,
+  buildSftpToolbarMenu,
   type BuildSftpBannerMenuOpts,
-  type BuildSplitDividerMenuOpts,
-  type BuildToolbarMenuOpts,
+  type BuildSftpPaneMenuOpts,
+  type BuildSftpQueueMenuOpts,
+  type BuildSftpSplitDividerMenuOpts,
+  type BuildSftpToolbarMenuOpts,
 } from "./menus/sftpMenus";
 export type {
   SftpAuthPromptEventDto,

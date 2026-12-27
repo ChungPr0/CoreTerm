@@ -4,7 +4,7 @@ import type { HostProfileSummaryDto } from "../types";
 import { useI18n } from "@/shared/i18n";
 import { Button, IconButton, Input } from "@/shared/ui";
 import { getShortcutChord } from "@/shared/utils/shortcuts";
-import { useSettingsStore } from "@/modules/settings/useSettingsStore";
+import { useSettingsStore } from "@/modules/settings";
 import { getEditableInput } from "@/shared/utils/editableTarget";
 import { setElementInert, trapTabWithin } from "@/shared/utils/focusTrap";
 import { useHostDrag } from "../hooks/useHostDrag";

@@ -15,8 +15,8 @@ interface ModalShellProps {
   children: React.ReactNode;
 }
 
-function getVisibleModalPanels(): HTMLElement[] {
-  const nodes = document.querySelectorAll<HTMLElement>('[data-modal-panel="true"]');
+function getVisibleModalPanels(doc: Document = document): HTMLElement[] {
+  const nodes = doc.querySelectorAll<HTMLElement>('[data-modal-panel="true"]');
   const visible: HTMLElement[] = [];
   for (let i = 0; i < nodes.length; i++) {
     const el = nodes[i];
@@ -29,10 +29,13 @@ function getVisibleModalPanels(): HTMLElement[] {
   return visible;
 }
 
-function isTopmostModalPanel(panel: HTMLElement | null): boolean {
-  if (!panel) return false;
-  const panels = getVisibleModalPanels();
-  return panels.length > 0 && panels[panels.length - 1] === panel;
+export function getTopmostVisibleModalPanel(doc: Document = document): HTMLElement | null {
+  const panels = getVisibleModalPanels(doc);
+  return panels.length > 0 ? panels[panels.length - 1] : null;
+}
+
+export function isTopmostModalPanel(panel: HTMLElement | null): boolean {
+  return Boolean(panel) && getTopmostVisibleModalPanel(panel!.ownerDocument) === panel;
 }
 
 export function shouldDismissOnBackdropClick(

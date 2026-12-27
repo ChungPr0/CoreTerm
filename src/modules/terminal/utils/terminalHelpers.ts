@@ -26,14 +26,7 @@ import {
   type KeybindingOverrides,
 } from "@/shared/utils/shortcuts";
 
-export const XTERM_THEME = XTERM_PALETTES.dark;
-
 export { TERM_MIN_COLS, TERM_MIN_ROWS, TERM_SCROLLBAR_PX };
-const LAUNCH_PAD_PX = TERM_LAUNCH_PAD_PX;
-const DEFAULT_CELL_W = TERM_DEFAULT_CELL_W;
-const DEFAULT_CELL_H = TERM_DEFAULT_CELL_H;
-const DEFAULT_CHROME_W = TERM_DEFAULT_CHROME_W;
-const DEFAULT_CHROME_H = TERM_DEFAULT_CHROME_H;
 
 export interface TermMetrics {
   cellW: number;
@@ -55,10 +48,10 @@ interface XtermCoreLike {
 }
 
 let lastMetrics: TermMetrics = {
-  cellW: DEFAULT_CELL_W,
-  cellH: DEFAULT_CELL_H,
-  chromeW: DEFAULT_CHROME_W,
-  chromeH: DEFAULT_CHROME_H,
+  cellW: TERM_DEFAULT_CELL_W,
+  cellH: TERM_DEFAULT_CELL_H,
+  chromeW: TERM_DEFAULT_CHROME_W,
+  chromeH: TERM_DEFAULT_CHROME_H,
 };
 
 export interface TerminalAppearanceOpts {
@@ -128,8 +121,9 @@ export function calcWinSize(
   const c = clampLaunchCols(cols);
   const r = clampLaunchRows(rows);
   return {
-    width: Math.ceil(c * metrics.cellW) + TERM_SCROLLBAR_PX + LAUNCH_PAD_PX + metrics.chromeW,
-    height: Math.ceil(r * metrics.cellH) + LAUNCH_PAD_PX + metrics.chromeH,
+    width:
+      Math.ceil(c * metrics.cellW) + TERM_SCROLLBAR_PX + TERM_LAUNCH_PAD_PX + metrics.chromeW,
+    height: Math.ceil(r * metrics.cellH) + TERM_LAUNCH_PAD_PX + metrics.chromeH,
   };
 }
 
@@ -152,7 +146,6 @@ export function calcFitDims(
   return fitAddon.proposeDimensions() ?? null;
 }
 
-/** Resizes xterm to container while keeping consistent scrollbar reservation. */
 export function fitTerm(
   term: Terminal,
   container: HTMLElement,
@@ -180,7 +173,6 @@ export function createOutputChannel(
   return channel;
 }
 
-/** Waits for document fonts and attaches WebGL renderer, falling back to DOM on error. */
 export async function loadWebgl(
   term: Terminal,
   isCancelled: () => boolean,
@@ -219,7 +211,6 @@ export interface TerminalShortcutCallbacks {
 
 const SHIFT_KEYUP_CTRL_V_GUARD_MS = 1000;
 
-/** Handles terminal-scoped shortcuts and zoom controls without leaking to PTY or WebView2. */
 export function bindTerminalShortcuts(
   term: Terminal,
   isCancelled: () => boolean,
@@ -353,7 +344,6 @@ export function bindTerminalShortcuts(
   });
 }
 
-/** Waits up to 50ms for next animation frame so window resize layout settles. */
 export function waitNextFrame(): Promise<void> {
   return new Promise((resolve) => {
     let done = false;
@@ -370,7 +360,6 @@ export function waitNextFrame(): Promise<void> {
   });
 }
 
-/** Toggles container scrollback class without changing reserved column width. */
 export function bindScrollbackSync(
   term: Terminal,
   container: HTMLDivElement

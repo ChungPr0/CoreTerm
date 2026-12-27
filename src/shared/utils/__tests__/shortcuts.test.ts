@@ -21,7 +21,6 @@ describe("shortcuts utility", () => {
     expect(isValidShortcutChord("Alt+D")).toBe(true);
     expect(isValidShortcutChord("F11")).toBe(true);
 
-    // Unsafe or bare keys must be rejected
     expect(isValidShortcutChord("A")).toBe(false);
     expect(isValidShortcutChord("Shift+A")).toBe(false);
     expect(isValidShortcutChord("Tab")).toBe(false);
@@ -62,7 +61,6 @@ describe("shortcuts utility", () => {
       } as KeyboardEvent)
     ).toBe("Ctrl+Shift+1");
 
-    // Modifier-only or Ctrl+Meta chord returns null
     expect(
       eventToShortcutChord({
         key: "Control",

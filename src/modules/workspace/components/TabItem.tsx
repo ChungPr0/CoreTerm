@@ -9,14 +9,18 @@ import {
   Settings,
   X,
 } from "lucide-react";
-import { LOCAL_HOST_ID } from "@/shared/defaults";
 import type { TerminalTabItem } from "@/shared/types/ipc";
 import type { TabWidthMode } from "@/modules/settings";
 import { useI18n } from "@/shared/i18n";
-import { IconButton, useTooltipSlot } from "@/shared/ui";
+import { IconButton, ShellIcon, useTooltipSlot } from "@/shared/ui";
 import { DEFAULT_KEYBINDINGS } from "@/shared/utils/shortcuts";
-import { isTabConnecting, isTabOffline } from "../utils/tabHelpers";
-import { ShellIcon } from "./ShellIcon";
+import {
+  isLocalTerminalTab,
+  isRemoteHostTab,
+  isTabConnecting,
+  isTabOffline,
+  isTerminalTab,
+} from "../utils/tabHelpers";
 import {
   TabHostTooltipCard,
   formatTabTooltipTitle,
@@ -71,8 +75,9 @@ export const TabItem: React.FC<TabItemProps> = ({
   const isMcp = tab.tabKind === "mcp";
   const isExplorer = tab.tabKind === "explorer";
   const isRemoteEditor = isEditor && tab.editorFile?.kind === "remote";
-  const isLocal =
-    !isEditor && !isSettings && !isMcp && !isExplorer && tab.hostId === LOCAL_HOST_ID;
+  const isTerm = isTerminalTab(tab);
+  const isLocal = isLocalTerminalTab(tab);
+  const isRemoteHost = isRemoteHostTab(tab);
   const displayTitle = isSettings
     ? t("settings.title")
     : isMcp
@@ -103,12 +108,11 @@ export const TabItem: React.FC<TabItemProps> = ({
   const isOffline = isTabOffline(tab);
   const titleText = formatTabTooltipTitle(tab, status.label, t);
 
-  const isRemoteHostTab = !isEditor && !isSettings && !isMcp && !isExplorer && !isLocal;
   const cardKind: TabTooltipCardKind | null = isEditor
     ? "editor"
     : isExplorer
       ? "explorer"
-      : isRemoteHostTab
+      : isRemoteHost
         ? tab.tabKind === "sftp"
           ? "sftp"
           : "ssh"
@@ -246,7 +250,7 @@ export const TabItem: React.FC<TabItemProps> = ({
           ) : (
             <Server className="w-3.5 h-3.5 text-ct-success-fg" />
           )}
-          {((!isLocal && !isEditor && !isSettings && !isMcp && !isExplorer) || isRemoteEditor) && (
+          {(isRemoteHost || isRemoteEditor) && (
             <span
               data-tooltip={isRemoteEditor ? status.label : undefined}
               data-tooltip-placement="bottom"
@@ -306,7 +310,7 @@ export const TabItem: React.FC<TabItemProps> = ({
               />
             )}
 
-            {!isEditor && !isSettings && !isMcp && !isExplorer && tab.isAdmin && !isCompact && (
+            {(isTerm || tab.tabKind === "sftp") && tab.isAdmin && !isCompact && (
               <span className="px-1.5 py-0.5 rounded-ct-xs bg-ct-warning-soft border border-ct-warning-border text-[9px] font-semibold leading-none text-ct-warning-fg shrink-0">
                 {t("app.admin_badge")}
               </span>
@@ -318,7 +322,7 @@ export const TabItem: React.FC<TabItemProps> = ({
       {!isIconOnly && (
         <>
 
-          {!isEditor && !isSettings && !isMcp && !isExplorer && tab.tabKind !== "sftp" && onToggleSftp && (
+          {isTerm && onToggleSftp && (
             <IconButton
               size="xs"
               tone="accent"
@@ -341,7 +345,7 @@ export const TabItem: React.FC<TabItemProps> = ({
             />
           )}
 
-          {((!isLocal && !isEditor && !isSettings && !isMcp && !isExplorer) || isRemoteEditor) && (
+          {(isRemoteHost || isRemoteEditor) && (
             <IconButton
               size="xs"
               tone={isOffline ? "danger" : "neutral"}

@@ -1,28 +1,23 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { selectAll } from "@codemirror/commands";
-import { RefreshCw, ShieldAlert } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import {
   EDITOR_FONT_SIZE_MAX,
   EDITOR_FONT_SIZE_MIN,
   TOAST_COPY_MS,
 } from "@/shared/defaults";
 import { useI18n } from "@/shared/i18n";
-import { ActionModal, FindBar, ReconnectBanner, sanitizeTooltipText, useAlert } from "@/shared/ui";
-import { copyText, readText } from "@/shared/utils/clipboard";
+import { ConnectingBar, FindBar, ReconnectBanner, useAlert } from "@/shared/ui";
+import { copyText } from "@/shared/utils/clipboard";
 import { getEditableInput } from "@/shared/utils/editableTarget";
-import { useSettingsStore } from "@/modules/settings/useSettingsStore";
+import { SudoConfirmModal } from "@/modules/files";
+import { useSettingsStore } from "@/modules/settings";
 import {
   shouldPreventRightClickSelectionCollapse,
   useCodeMirrorView,
 } from "../hooks/useCodeMirrorView";
 import { useEditorFileSession } from "../hooks/useEditorFileSession";
+import { useEditorPaneActions } from "../hooks/useEditorPaneActions";
 import { useEditorSearch } from "../hooks/useEditorSearch";
-import {
-  buildEditorBannerMenu,
-  buildEditorContextItems,
-  buildEditorStatusBarMenu,
-  buildEditorToolbarMenu,
-} from "../menus/editorMenus";
 import type { EditorLineEnding, FileEditorPaneProps } from "../types";
 import { EditorDiscardModal } from "./EditorDiscardModal";
 import { EditorGotoLineModal } from "./EditorGotoLineModal";
@@ -250,15 +245,6 @@ export const FileEditorPane: React.FC<FileEditorPaneProps> = ({
     }
   }, [onForceClose, session]);
 
-  const shouldBypassEditorMenu = useCallback(
-    (target: EventTarget | null) =>
-      Boolean(
-        getEditableInput(target) ||
-          (target as HTMLElement | null)?.closest?.("[data-modal-root='true']")
-      ),
-    []
-  );
-
   const handleToggleReadonly = useCallback(() => {
     if (fileReadonly) {
       if (session.isRemote) {
@@ -269,296 +255,39 @@ export const FileEditorPane: React.FC<FileEditorPaneProps> = ({
     setUserReadonly((v) => !v);
   }, [fileReadonly, session]);
 
-  const buildSharedMenuOpts = useCallback(
-    () => ({
-      t,
-      editorReady: Boolean(cm.viewRef.current) && editorReady,
-      readonly: effectiveReadonly,
-      fileReadonly,
-      isDirty,
-      saving: session.saving,
-      loading: session.loading,
-      retrying: session.retrying,
-      connecting: session.connecting,
-      isRemoteConnecting: session.isRemoteConnecting,
-      wordWrap,
-      eol: session.eol,
-      isRemote: session.isRemote,
-      isDisconnected: session.isRemoteOffline,
-      onFind: () => search.openFindBar(false),
-      onReplace: () => search.openFindBar(true),
-      onGotoLine: openGotoBar,
-      onToggleWordWrap: () => setWordWrap((v) => !v),
-      onToggleReadonly: handleToggleReadonly,
-      onToggleEol: session.toggleEol,
-      onSave: () => void session.handleSave(),
-      onReload: requestReload,
-      onReconnect: session.isRemote ? () => session.manualReconnect("tab") : undefined,
-      onCopyPath: handleCopyPath,
-      onOpenSshTab,
-      onOpenSftpTab,
-      onOpenSettings,
-      onClose: requestCloseTab,
-    }),
-    [
-      cm.viewRef,
-      editorReady,
-      effectiveReadonly,
-      fileReadonly,
-      handleCopyPath,
-      handleToggleReadonly,
-      isDirty,
-      onOpenSettings,
-      onOpenSftpTab,
-      onOpenSshTab,
-      openGotoBar,
-      requestCloseTab,
-      requestReload,
-      search,
-      session,
-      t,
-      wordWrap,
-    ]
-  );
-
-  const handleContextMenu = useCallback(
-    (e: React.MouseEvent) => {
-      if (shouldBypassEditorMenu(e.target)) return;
-      e.preventDefault();
-      e.stopPropagation();
-
-      const view = cm.viewRef.current;
-      const sel = view?.state.selection.main;
-      const isInsideEditorHost =
-        Boolean(cm.editorHostRef.current) &&
-        e.target instanceof Node &&
-        cm.editorHostRef.current!.contains(e.target);
-
-      if (view && isInsideEditorHost && sel && sel.empty && (e.clientX !== 0 || e.clientY !== 0)) {
-        const pos = view.posAtCoords({ x: e.clientX, y: e.clientY });
-        if (pos !== null) {
-          view.dispatch({ selection: { anchor: pos } });
-        }
-      }
-
-      const activeSel = view?.state.selection.main;
-      const selectedText =
-        view && activeSel && !activeSel.empty
-          ? view.state.sliceDoc(activeSel.from, activeSel.to)
-          : "";
-
-      onShowMenu(
-        e.clientX,
-        e.clientY,
-        buildEditorContextItems({
-          ...buildSharedMenuOpts(),
-          hasSelection: selectedText.length > 0,
-          onCut: () => {
-            if (!view || !selectedText || effectiveReadonly) return;
-            void copyText(selectedText);
-            view.dispatch(view.state.replaceSelection(""));
-            view.focus();
-          },
-          onCopy: () => {
-            if (selectedText) void copyText(selectedText);
-            view?.focus();
-          },
-          onPaste: () => {
-            if (!view || effectiveReadonly) return;
-            void readText().then((txt) => {
-              if (!txt || !cm.viewRef.current) return;
-              cm.viewRef.current.dispatch(cm.viewRef.current.state.replaceSelection(txt));
-              cm.viewRef.current.focus();
-            });
-          },
-          onSelectAll: () => {
-            if (!view) return;
-            selectAll(view);
-            view.focus();
-          },
-        })
-      );
-    },
-    [
-      buildSharedMenuOpts,
-      cm.editorHostRef,
-      cm.viewRef,
-      effectiveReadonly,
-      onShowMenu,
-      shouldBypassEditorMenu,
-    ]
-  );
-
-  const handleToolbarContextMenu = useCallback(
-    (e: React.MouseEvent) => {
-      if (shouldBypassEditorMenu(e.target)) return;
-      e.preventDefault();
-      e.stopPropagation();
-      onShowMenu(e.clientX, e.clientY, buildEditorToolbarMenu(buildSharedMenuOpts()));
-    },
-    [buildSharedMenuOpts, onShowMenu, shouldBypassEditorMenu]
-  );
-
-  const handleBannerContextMenu = useCallback(
-    (e: React.MouseEvent) => {
-      e.preventDefault();
-      e.stopPropagation();
-      const selectedText = window.getSelection()?.toString() ?? "";
-      onShowMenu(
-        e.clientX,
-        e.clientY,
-        buildEditorBannerMenu({
-          t,
-          selectedText,
-          isConnecting: session.connecting || session.isRemoteConnecting,
-          reloadDisabled:
-            session.loading || session.retrying || session.saving || session.connecting,
-          onCopy: (text) => void copyText(text),
-          onReconnect: () => session.manualReconnect("banner"),
-          onReload: requestReload,
-          onOpenSettings,
-          onClose: requestCloseTab,
-        })
-      );
-    },
-    [onOpenSettings, onShowMenu, requestCloseTab, requestReload, session, t]
-  );
-
-  useEffect(() => {
-    if (!isActive) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (
-        hasBlockingModal ||
-        gotoOpen ||
-        session.confirmDiscard ||
-        session.pendingSudoAction ||
-        hasLoadErrorModal
-      ) {
-        return;
-      }
-      if (e.ctrlKey || e.metaKey) {
-        const key = e.key.toLowerCase();
-        if (key === "s") {
-          e.preventDefault();
-          e.stopPropagation();
-          void saveFnRef.current();
-          return;
-        }
-        if (key === "f") {
-          e.preventDefault();
-          e.stopPropagation();
-          openFindRef.current(false);
-          return;
-        }
-        if (key === "h") {
-          e.preventDefault();
-          e.stopPropagation();
-          openFindRef.current(true);
-          return;
-        }
-        if (key === "g") {
-          e.preventDefault();
-          e.stopPropagation();
-          openGotoRef.current();
-          return;
-        }
-        if (key === "=" || key === "+") {
-          e.preventDefault();
-          e.stopPropagation();
-          adjustFontSize(1);
-          return;
-        }
-        if (key === "-") {
-          e.preventDefault();
-          e.stopPropagation();
-          adjustFontSize(-1);
-          return;
-        }
-        if (key === "0") {
-          e.preventDefault();
-          e.stopPropagation();
-          setFontSize(editorFontSize);
-          return;
-        }
-      }
-      if (e.key === "Escape") {
-        if (search.findOpen) {
-          e.preventDefault();
-          e.stopPropagation();
-          closeFindRef.current();
-        }
-      }
-    };
-    window.addEventListener("keydown", onKeyDown, true);
-    return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [
-    adjustFontSize,
-    editorFontSize,
-    gotoOpen,
+  const actions = useEditorPaneActions({
+    isActive,
     hasBlockingModal,
     hasLoadErrorModal,
-    isActive,
-    search.findOpen,
-    session.confirmDiscard,
-    session.pendingSudoAction,
-  ]);
-
-  const zoomPercent = Math.round((fontSize / editorFontSize) * 100);
-  const handleStatusBarContextMenu = useCallback(
-    (e: React.MouseEvent) => {
-      if (shouldBypassEditorMenu(e.target)) return;
-      e.preventDefault();
-      e.stopPropagation();
-      onShowMenu(
-        e.clientX,
-        e.clientY,
-        buildEditorStatusBarMenu({
-          t,
-          editorReady: Boolean(cm.viewRef.current) && editorReady,
-          readonly: effectiveReadonly,
-          fileReadonly,
-          isRemote: session.isRemote,
-          wordWrap,
-          eol: session.eol,
-          zoomPercent,
-          canZoomIn: fontSize < EDITOR_FONT_SIZE_MAX,
-          canZoomOut: fontSize > EDITOR_FONT_SIZE_MIN,
-          onGotoLine: openGotoBar,
-          onToggleEol: session.toggleEol,
-          onZoomIn: () => adjustFontSize(1),
-          onZoomOut: () => adjustFontSize(-1),
-          onZoomReset: () => setFontSize(editorFontSize),
-          onToggleWordWrap: () => setWordWrap((v) => !v),
-          onToggleReadonly: handleToggleReadonly,
-          onCopyPath: handleCopyPath,
-          onOpenSettings,
-          onClose: requestCloseTab,
-        })
-      );
-    },
-    [
-      adjustFontSize,
-      cm.viewRef,
-      editorFontSize,
-      editorReady,
-      effectiveReadonly,
-      fileReadonly,
-      fontSize,
-      handleCopyPath,
-      handleToggleReadonly,
-      onOpenSettings,
-      onShowMenu,
-      openGotoBar,
-      requestCloseTab,
-      session.eol,
-      session.isRemote,
-      session.toggleEol,
-      shouldBypassEditorMenu,
-      t,
-      wordWrap,
-      zoomPercent,
-    ]
-  );
+    gotoOpen,
+    editorReady,
+    effectiveReadonly,
+    fileReadonly,
+    isDirty,
+    wordWrap,
+    fontSize,
+    editorFontSize,
+    viewRef: cm.viewRef,
+    editorHostRef: cm.editorHostRef,
+    saveFnRef,
+    openFindRef,
+    openGotoRef,
+    closeFindRef,
+    session,
+    search,
+    onSetWordWrap: setWordWrap,
+    onSetFontSize: setFontSize,
+    onAdjustFontSize: adjustFontSize,
+    onOpenGotoBar: openGotoBar,
+    onToggleReadonly: handleToggleReadonly,
+    onRequestReload: requestReload,
+    onCopyPath: handleCopyPath,
+    onRequestCloseTab: requestCloseTab,
+    onShowMenu,
+    onOpenSettings,
+    onOpenSshTab,
+    onOpenSftpTab,
+  });
 
   const showConnectingBanner =
     session.isRemoteConnecting &&
@@ -570,14 +299,10 @@ export const FileEditorPane: React.FC<FileEditorPaneProps> = ({
 
   return (
     <div
-      onContextMenu={handleContextMenu}
+      onContextMenu={actions.handleContextMenu}
       className="relative flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden bg-ct-editor text-ct-fg"
     >
-      {session.isRemoteConnecting && (
-        <div className="pointer-events-none absolute top-0 left-0 right-0 z-30 h-[2px] overflow-hidden bg-ct-accent-soft">
-          <div className="h-full w-1/3 bg-gradient-to-r from-transparent via-ct-accent to-transparent animate-shimmer" />
-        </div>
-      )}
+      {session.isRemoteConnecting && <ConnectingBar />}
 
       <EditorToolbar
         hostLabel={file.hostLabel}
@@ -604,11 +329,11 @@ export const FileEditorPane: React.FC<FileEditorPaneProps> = ({
         onToggleReadonly={handleToggleReadonly}
         onReload={requestReload}
         onSave={() => void session.handleSave()}
-        onContextMenu={handleToolbarContextMenu}
+        onContextMenu={actions.handleToolbarContextMenu}
       />
 
       <div
-        onContextMenu={handleContextMenu}
+        onContextMenu={actions.handleContextMenu}
         onMouseDownCapture={(e) => {
           if (getEditableInput(e.target)) return;
           const view = cm.viewRef.current;
@@ -686,7 +411,7 @@ export const FileEditorPane: React.FC<FileEditorPaneProps> = ({
             isConnecting={session.isRemoteConnecting}
             isAutoReconnect={session.isAutoReconnect}
             onReconnect={() => session.manualReconnect("banner")}
-            onContextMenu={handleBannerContextMenu}
+            onContextMenu={actions.handleBannerContextMenu}
           />
         )}
       </div>
@@ -697,10 +422,10 @@ export const FileEditorPane: React.FC<FileEditorPaneProps> = ({
         langId={cm.langId}
         editorReady={editorReady}
         effectiveReadonly={session.effectiveReadonly}
-        zoomPercent={zoomPercent}
+        zoomPercent={actions.zoomPercent}
         eol={session.eol}
         onSelectEol={session.setLineEnding}
-        onContextMenu={handleStatusBarContextMenu}
+        onContextMenu={actions.handleStatusBarContextMenu}
       />
 
       <EditorGotoLineModal
@@ -731,16 +456,12 @@ export const FileEditorPane: React.FC<FileEditorPaneProps> = ({
         }}
         onSaveAndClose={async () => {
           const ok = await session.handleSave(true);
-          if (ok) {
-            session.setConfirmDiscard(null);
-            onForceClose();
-          } else {
-            session.setConfirmDiscard(null);
-          }
+          session.setConfirmDiscard(null);
+          if (ok) onForceClose();
         }}
       />
 
-      <ActionModal
+      <SudoConfirmModal
         isOpen={isActive && session.pendingSudoAction !== null}
         onClose={() => {
           if (!session.elevatingSudo) session.setPendingSudoAction(null);
@@ -752,38 +473,24 @@ export const FileEditorPane: React.FC<FileEditorPaneProps> = ({
             ? t("editor.sudo_unlock_title")
             : t("editor.sudo_save_title")
         }
-        icon={<ShieldAlert className="h-4 w-4" />}
-        iconTone="warning"
-        size="sm"
+        description={
+          session.pendingSudoAction?.kind === "unlock"
+            ? t("editor.sudo_unlock_desc")
+            : t("editor.sudo_save_desc")
+        }
+        targetPath={file.path}
         confirmLabel={
           session.pendingSudoAction?.kind === "unlock"
             ? t("editor.sudo_unlock_confirm")
             : t("sftp.retry_as_sudo")
         }
-        confirmVariant="primary"
-        confirmIcon={<ShieldAlert className="h-3.5 w-3.5" />}
-        confirmAutoFocus
         onConfirm={async () => {
           const res = await session.confirmPendingSudoAction();
           if (res.ok && res.closeAfter) {
             onForceClose();
           }
         }}
-      >
-        <div className="space-y-2 text-xs leading-relaxed">
-          <p className="text-ct-fg-secondary">
-            {session.pendingSudoAction?.kind === "unlock"
-              ? t("editor.sudo_unlock_desc")
-              : t("editor.sudo_save_desc")}
-          </p>
-          <div
-            className="truncate rounded-ct-sm border border-ct-border bg-ct-subtle px-2.5 py-1.5 font-mono text-[11px] text-ct-warning-fg"
-            data-tooltip={file.path}
-          >
-            {sanitizeTooltipText(file.path)}
-          </div>
-        </div>
-      </ActionModal>
+      />
     </div>
   );
 };

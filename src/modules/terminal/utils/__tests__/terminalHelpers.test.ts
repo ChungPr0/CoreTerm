@@ -79,10 +79,10 @@ describe("terminalHelpers", () => {
 
   it("round-trips calcWinSize and calcFitDims to exact cols and rows across DPRs", () => {
     const cases: TermMetrics[] = [
-      { cellW: 9, cellH: 19, chromeW: 12, chromeH: 48 }, // DPR 1.0 WebGL
-      { cellW: 8.8, cellH: 19.2, chromeW: 12, chromeH: 48 }, // DPR 1.25 WebGL
-      { cellW: 9.333333333333334, cellH: 19.333333333333332, chromeW: 12, chromeH: 48 }, // DPR 1.5 WebGL
-      { cellW: 9.375, cellH: 19.2, chromeW: 14, chromeH: 50 }, // DOM fallback + non-native border
+      { cellW: 9, cellH: 19, chromeW: 12, chromeH: 48 },
+      { cellW: 8.8, cellH: 19.2, chromeW: 12, chromeH: 48 },
+      { cellW: 9.333333333333334, cellH: 19.333333333333332, chromeW: 12, chromeH: 48 },
+      { cellW: 9.375, cellH: 19.2, chromeW: 14, chromeH: 50 },
     ];
 
     for (const metrics of cases) {
@@ -219,14 +219,12 @@ describe("terminalHelpers", () => {
     expect(clearEv.stopPropagation).toHaveBeenCalledTimes(1);
     expect(termClear).toHaveBeenCalledTimes(1);
 
-    // Ctrl+Shift+A selects all terminal buffer content without leaking to PTY.
     const selectAllEv = makeKey({ key: "A", ctrlKey: true, shiftKey: true });
     expect(keyHandler!(selectAllEv.event)).toBe(false);
     expect(selectAllEv.preventDefault).toHaveBeenCalledTimes(1);
     expect(selectAllEv.stopPropagation).toHaveBeenCalledTimes(1);
     expect(termSelectAll).toHaveBeenCalledTimes(1);
 
-    // Repeat and blocked states still consume handled shortcuts without firing actions.
     const repeatClearEv = makeKey({ key: "L", ctrlKey: true, shiftKey: true, repeat: true });
     expect(keyHandler!(repeatClearEv.event)).toBe(false);
     expect(termClear).toHaveBeenCalledTimes(1);
@@ -245,13 +243,11 @@ describe("terminalHelpers", () => {
     expect(termSelectAll).toHaveBeenCalledTimes(1);
     blocked = false;
 
-    // Ctrl+F and Ctrl+Shift+F are blocked from PTY so Terminal Find handles them.
     const plainFind = makeKey({ key: "f", ctrlKey: true, shiftKey: false });
     expect(keyHandler!(plainFind.event)).toBe(false);
     const shiftFind = makeKey({ key: "F", ctrlKey: true, shiftKey: true });
     expect(keyHandler!(shiftFind.event)).toBe(false);
 
-    // All plain Ctrl+A..Z except Ctrl+F pass straight to PTY untouched.
     for (const letter of "abcdefghijklmnopqrstuvwxyz") {
       if (letter === "f") continue;
       const plain = makeKey({ key: letter, ctrlKey: true, shiftKey: false });
@@ -260,7 +256,6 @@ describe("terminalHelpers", () => {
       expect(plain.stopPropagation).not.toHaveBeenCalled();
     }
 
-    // Alt/Meta-modified events pass through untouched.
     const altEv = makeKey({ key: "A", ctrlKey: true, shiftKey: true, altKey: true });
     expect(keyHandler!(altEv.event)).toBe(true);
     const metaEv = makeKey({ key: "L", ctrlKey: true, shiftKey: true, metaKey: true });
@@ -327,7 +322,6 @@ describe("terminalHelpers", () => {
     expect(keyHandler!(makeKey({ key: "v", ctrlKey: true, shiftKey: false }))).toBe(false);
     expect(onPasteShortcut).toHaveBeenCalledTimes(3);
 
-    // Releasing Control resets the guard so a deliberate plain Ctrl+V still reaches the PTY.
     expect(keyHandler!(makeKey({ type: "keyup", key: "Control", ctrlKey: false, shiftKey: false }))).toBe(
       true
     );

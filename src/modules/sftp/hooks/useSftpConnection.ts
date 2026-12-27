@@ -1,11 +1,87 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { SFTP_AUTH_BLOCKED_RE } from "@/shared/defaults";
+import { LOCAL_HOST_ID, SFTP_AUTH_BLOCKED_RE, SFTP_DISCONNECT_RE } from "@/shared/defaults";
 import { useAutoReconnect } from "@/shared/hooks/useAutoReconnect";
 import { useTabsStore } from "@/modules/workspace/hooks/useTabsStore";
-import { localFsApi, type DirectoryBrowser } from "@/modules/files";
-import { extractRawErrorMessage } from "@/shared/utils/formatError";
+import {
+  toRemoteItem,
+  useDirectoryBrowser,
+  useLocalDrives,
+  type DirectoryBrowser,
+} from "@/modules/files";
+import {
+  extractRawErrorMessage,
+  isSftpPermissionDeniedError,
+  isSudoCancelledError,
+} from "@/shared/utils/formatError";
+import { normPosix, posixParent } from "@/shared/utils/path";
 import { sftpApi } from "../api/sftpApi";
+import type { SftpActionSudoPrompt } from "../components/SudoTransferModal";
 import type { LocalDriveDto, SftpConnectionState, SftpTransferJobDto } from "../types";
+
+interface UseSftpRemoteBrowserOptions {
+  tabId: string;
+  markDisconnectRef: React.MutableRefObject<() => void>;
+  onError: (err: unknown) => void;
+  onRequestSudoPrompt: (prompt: SftpActionSudoPrompt) => void;
+  t: (key: string, params?: Record<string, string | number>) => string;
+}
+
+export function useSftpRemoteBrowser({
+  tabId,
+  markDisconnectRef,
+  onError,
+  onRequestSudoPrompt,
+  t,
+}: UseSftpRemoteBrowserOptions): DirectoryBrowser {
+  const sudoReadDirsRef = useRef<Set<string>>(new Set());
+  const lastRemoteListTargetRef = useRef<string>("");
+
+  const remote = useDirectoryBrowser({
+    defaultHome: "",
+    parentPath: posixParent,
+    fetchDir: async (path) => {
+      const norm = normPosix(path) || "/";
+      lastRemoteListTargetRef.current = norm;
+      const useSudo = sudoReadDirsRef.current.has(norm);
+      const res = await sftpApi.sftpListDir(tabId, path, useSudo);
+      return { path: res.path, items: res.entries.map(toRemoteItem) };
+    },
+    onError: (err) => {
+      if (SFTP_DISCONNECT_RE.test(extractRawErrorMessage(err))) {
+        markDisconnectRef.current();
+      }
+      if (isSudoCancelledError(err)) return;
+      const attemptedPath = lastRemoteListTargetRef.current;
+      if (
+        attemptedPath &&
+        !sudoReadDirsRef.current.has(attemptedPath) &&
+        isSftpPermissionDeniedError(err)
+      ) {
+        onRequestSudoPrompt({
+          title: t("sftp.sudo_prompt_title"),
+          description: t("sftp.sudo_list_dir_desc"),
+          targetPath: attemptedPath,
+          onConfirm: async () => {
+            try {
+              const res = await sftpApi.sftpListDir(tabId, attemptedPath, true);
+              sudoReadDirsRef.current.add(normPosix(res.path) || "/");
+              sudoReadDirsRef.current.add(attemptedPath);
+              void remote.loadDir(res.path);
+            } catch (retryErr) {
+              if (!isSudoCancelledError(retryErr)) {
+                onError(retryErr);
+              }
+            }
+          },
+        });
+        return;
+      }
+      onError(err);
+    },
+  });
+
+  return remote;
+}
 
 interface UseSftpConnectionOptions {
   tabId: string;
@@ -46,8 +122,14 @@ export function useSftpConnection({
     enabled ? "CONNECTING" : "DISCONNECTED"
   );
   const [authBlocked, setAuthBlocked] = useState(false);
-  const [localDrives, setLocalDrives] = useState<LocalDriveDto[]>([]);
   const [remoteDrives, setRemoteDrives] = useState<LocalDriveDto[]>([]);
+
+  const {
+    drives: localDrives,
+    loadInitialLocalFs: loadLocalFs,
+    refreshDrives: refreshLocalDrives,
+    refreshLocalFs,
+  } = useLocalDrives(localBrowser);
 
   const mountedRef = useRef(true);
   const connStateRef = useRef(connState);
@@ -57,14 +139,12 @@ export function useSftpConnection({
   const lastErrRef = useRef<string | null>(null);
 
   const remoteRef = useRef(remoteBrowser);
-  const localRef = useRef(localBrowser);
   const onSftpStateRef = useRef(onSftpState);
   const onHydrateJobsRef = useRef(onHydrateJobs);
   const onErrorRef = useRef(onError);
 
   connStateRef.current = connState;
   remoteRef.current = remoteBrowser;
-  localRef.current = localBrowser;
   onSftpStateRef.current = onSftpState;
   onHydrateJobsRef.current = onHydrateJobs;
   onErrorRef.current = onError;
@@ -73,7 +153,7 @@ export function useSftpConnection({
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-      if (hostId !== "local") {
+      if (hostId !== LOCAL_HOST_ID) {
         void sftpApi.sftpDisconnect(tabId).catch(() => {});
       }
     };
@@ -85,7 +165,7 @@ export function useSftpConnection({
   }, [tabId]);
 
   const connectSftp = useCallback(async () => {
-    if (hostId === "local") return;
+    if (hostId === LOCAL_HOST_ID) return;
     const attempt = ++connectAttemptRef.current;
     connectingAttemptRef.current = attempt;
     const isStale = () => !mountedRef.current || connectAttemptRef.current !== attempt;
@@ -136,56 +216,6 @@ export function useSftpConnection({
     }
   }, [tabId, hostId]);
 
-  const loadLocalFs = useCallback(async () => {
-    const [drives, homeDir] = await Promise.all([
-      localFsApi.localListDrives().catch(() => [] as LocalDriveDto[]),
-      localFsApi.localHomeDir().catch(() => ""),
-    ]);
-    if (!mountedRef.current) return;
-
-    setLocalDrives(drives);
-    if (homeDir && !localRef.current.homeRef.current) {
-      localRef.current.setHomeDir(homeDir);
-    }
-    const targetLocal = localRef.current.cwdRef.current || homeDir || drives[0]?.path || "";
-    if (targetLocal && !localRef.current.cwdRef.current) {
-      await localRef.current.loadDir(targetLocal, () => !mountedRef.current);
-    }
-  }, []);
-
-  const refreshLocalDrives = useCallback(async () => {
-    try {
-      const drives = await localFsApi.localListDrives();
-      if (mountedRef.current) {
-        setLocalDrives(drives);
-      }
-      return drives;
-    } catch {
-      return [];
-    }
-  }, []);
-
-  const refreshLocalFs = useCallback(async () => {
-    const drives = await localFsApi.localListDrives().catch(() => [] as LocalDriveDto[]);
-    if (!mountedRef.current) return;
-    setLocalDrives(drives);
-
-    const curCwd = localRef.current.cwdRef.current;
-    if (curCwd) {
-      const curDrive = drives.find(
-        (d) =>
-          curCwd.toLowerCase().startsWith(d.path.toLowerCase()) ||
-          `${curCwd.toLowerCase().replace(/[\\/]+$/, "")}\\` === d.path.toLowerCase()
-      );
-      if (!curDrive && drives.length > 0) {
-        const fallback = localRef.current.homeRef.current || drives[0].path;
-        await localRef.current.loadDir(fallback, () => !mountedRef.current);
-        return;
-      }
-    }
-    localRef.current.refresh();
-  }, []);
-
   useEffect(() => {
     const timer = window.setTimeout(() => {
       if (mountedRef.current) void loadLocalFs();
@@ -197,7 +227,7 @@ export function useSftpConnection({
     if (!enabled) {
       setConnState("DISCONNECTED");
       onSftpStateRef.current?.(tabId, "DISCONNECTED");
-      if (hostId !== "local") {
+      if (hostId !== LOCAL_HOST_ID) {
         void sftpApi.sftpDisconnect(tabId).catch(() => {});
       }
       return;
@@ -233,7 +263,7 @@ export function useSftpConnection({
   useAutoReconnect({
     enabled:
       enabled &&
-      hostId !== "local" &&
+      hostId !== LOCAL_HOST_ID &&
       canAutoReconnect !== false &&
       Boolean(autoReconnect) &&
       !authBlocked,

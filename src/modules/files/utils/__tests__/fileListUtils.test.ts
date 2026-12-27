@@ -232,7 +232,7 @@ describe("fileListUtils", () => {
       expect(findTypeaheadIndex(entries, "s", 0)).toBe(2);
       expect(findTypeaheadIndex(entries, "s", 3)).toBe(3);
       expect(findTypeaheadIndex(entries, "s", 4)).toBe(4);
-      expect(findTypeaheadIndex(entries, "s", 5)).toBe(2); // wraps back to first "S"
+      expect(findTypeaheadIndex(entries, "s", 5)).toBe(2);
       expect(findTypeaheadIndex(entries, "su", 2)).toBe(3);
       expect(findTypeaheadIndex(entries, "SY", 0)).toBe(4);
       expect(findTypeaheadIndex(entries, "zzz", 0)).toBe(-1);

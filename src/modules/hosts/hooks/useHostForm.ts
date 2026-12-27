@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DraftPortForward, HostFullConfigDto, UpdateHostRequestDto } from "../types";
 import { hostsApi } from "../api/hostsApi";
 import { keysApi, type SshKeyDto } from "@/modules/keys";
-import { useSettingsStore } from "@/modules/settings/useSettingsStore";
+import { useSettingsStore } from "@/modules/settings";
 import { useI18n } from "@/shared/i18n";
 import { useAlert } from "@/shared/ui";
 import { formatLocalizedError } from "@/shared/utils/formatError";
@@ -12,7 +12,20 @@ import {
   validateAndBuildHostPayload,
   type HostFormFields,
   type SshFormDefaults,
-} from "./hostFormHelpers";
+} from "../utils/hostFormHelpers";
+
+const HOST_FIELD_ERROR_KEYS = [
+  "errors.host_alias_empty",
+  "errors.host_host_empty",
+  "errors.host_host_invalid_hyphen",
+  "errors.host_host_invalid_chars",
+  "errors.host_port_range",
+  "errors.host_username_empty",
+  "errors.host_username_invalid_hyphen",
+  "errors.host_username_invalid_chars",
+  "errors.key_binding_required",
+  "errors.host_password_empty",
+] as const;
 
 function readSshDefaults(): SshFormDefaults {
   const s = useSettingsStore.getState().settings;
@@ -270,20 +283,8 @@ export function useHostForm({
       onClose();
     } catch (err) {
       const errMsg = formatLocalizedError(err, t);
-      if (errMsg === t("errors.host_alias_empty")) scrollAndFocusInput(aliasInputRef.current);
-      else if (
-        errMsg === t("errors.host_host_empty") ||
-        errMsg === t("errors.host_host_invalid_hyphen") ||
-        errMsg === t("errors.host_host_invalid_chars")
-      ) scrollAndFocusInput(hostInputRef.current);
-      else if (errMsg === t("errors.host_port_range")) scrollAndFocusInput(portInputRef.current);
-      else if (
-        errMsg === t("errors.host_username_empty") ||
-        errMsg === t("errors.host_username_invalid_hyphen") ||
-        errMsg === t("errors.host_username_invalid_chars")
-      ) scrollAndFocusInput(usernameInputRef.current);
-      else if (errMsg === t("errors.key_binding_required")) scrollAndFocusInput(keyPathInputRef.current);
-      else if (errMsg === t("errors.host_password_empty")) scrollAndFocusInput(passwordInputRef.current);
+      const matchedKey = HOST_FIELD_ERROR_KEYS.find((k) => t(k) === errMsg);
+      if (matchedKey) focusFieldForError(matchedKey);
       alert.error(errMsg);
     } finally {
       setIsSaving(false);

@@ -15,14 +15,14 @@ import {
   IconButton,
   MenuItemButton,
   PopoverMenu,
+  ShellIcon,
   useTooltipSlot,
 } from "@/shared/ui";
 import { useI18n } from "@/shared/i18n";
 import { getShortcutChord } from "@/shared/utils/shortcuts";
 import type { HostProfileSummaryDto } from "@/modules/hosts";
-import { useSettingsStore } from "@/modules/settings/useSettingsStore";
+import { useSettingsStore } from "@/modules/settings";
 import type { SettingsCategoryId, ShellProfile } from "@/shared/types/ipc";
-import { ShellIcon } from "./ShellIcon";
 
 interface NewTabDropdownProps {
   isAppElevated: boolean;

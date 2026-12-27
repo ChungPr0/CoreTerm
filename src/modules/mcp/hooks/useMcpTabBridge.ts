@@ -3,8 +3,8 @@ import { LOCAL_HOST_ID } from "@/shared/defaults";
 import {
   hasTerminalSelection,
   readTerminalRenderedOutput,
-} from "@/modules/terminal/hooks/terminalBufferRegistry";
-import { useTabsStore } from "@/modules/workspace/hooks/useTabsStore";
+} from "@/modules/terminal/utils/terminalBufferRegistry";
+import { useTabsStore } from "@/modules/workspace";
 import { mcpApi, type McpTabQueryEventDto } from "../api/mcpApi";
 
 function handleTabQuery(query: McpTabQueryEventDto): unknown {
@@ -57,7 +57,6 @@ function handleTabQuery(query: McpTabQueryEventDto): unknown {
   };
 }
 
-/** Listens for on-demand MCP tab buffer queries from the Rust backend and replies via IPC. */
 export function useMcpTabBridge(): void {
   useEffect(() => {
     let disposed = false;

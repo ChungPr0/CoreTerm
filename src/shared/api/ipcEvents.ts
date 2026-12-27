@@ -16,3 +16,9 @@ export const EVENT_OPEN_NEW_TAB = "open-new-tab";
 export const EVENT_WINDOW_CLOSE_REQUESTED = "window:close_requested";
 export const EVENT_TRAY_SHOW_WINDOW = "tray:show_window";
 export const EVENT_UPDATER_PROGRESS = "updater:progress";
+
+export const EVENT_MCP_APPROVAL_REQUEST = "mcp:approval_request";
+export const EVENT_MCP_APPROVAL_RESOLVED = "mcp:approval_resolved";
+export const EVENT_MCP_ACTIVITY = "mcp:activity";
+export const EVENT_MCP_CLIENTS_UPDATED = "mcp:clients_updated";
+export const EVENT_MCP_TAB_QUERY = "mcp:tab_query";

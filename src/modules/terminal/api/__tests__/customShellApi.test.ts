@@ -71,11 +71,9 @@ describe("Custom shell sessionApi & error localization", () => {
       ],
     });
 
-    // Handles array return value defensively
     openDialogMock.mockResolvedValueOnce(["D:\\Tools\\pwsh.exe"]);
     expect(await sessionApi.pickShellExe()).toBe("D:\\Tools\\pwsh.exe");
 
-    // Handles user cancellation
     openDialogMock.mockResolvedValueOnce(null);
     expect(await sessionApi.pickShellExe()).toBeNull();
   });
@@ -120,14 +118,13 @@ describe("Custom shell sessionApi & error localization", () => {
       formatLocalizedError("Validation error: Shell profile name and executable cannot be empty", tVi)
     ).toBe(viLocale.errors.shell_profile_empty);
 
-    // Low-level OS/PTY errors must pass through in English
     expect(formatLocalizedError("PTY error: ConPTY: access denied", tVi)).toBe(
       "ConPTY: access denied"
     );
   });
 
   it("gates waitBootstrap until launch directory is applied and never rejects on bootstrap failure", async () => {
-    const { useTabsStore } = await import("@/modules/workspace/hooks/useTabsStore");
+    const { useTabsStore } = await import("@/modules/workspace");
     let resolveLaunch!: () => void;
     const launchPromise = new Promise<void>((res) => {
       resolveLaunch = res;

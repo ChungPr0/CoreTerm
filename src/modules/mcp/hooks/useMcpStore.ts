@@ -1,13 +1,13 @@
 import { useEffect } from "react";
 import { create } from "zustand";
-import {
-  mcpApi,
-  type McpActivityEntryDto,
-  type McpApprovalDecision,
-  type McpApprovalRequestDto,
-  type McpClientInfoDto,
-  type McpStatusDto,
-} from "../api/mcpApi";
+import { mcpApi } from "../api/mcpApi";
+import type {
+  McpActivityEntryDto,
+  McpApprovalDecision,
+  McpApprovalRequestDto,
+  McpClientInfoDto,
+  McpStatusDto,
+} from "../types";
 
 interface McpStoreState {
   status: McpStatusDto | null;
@@ -40,9 +40,7 @@ export const useMcpStore = create<McpStoreState>((set, get) => ({
     try {
       const status = await mcpApi.getStatus();
       set({ status });
-    } catch {
-      // Ignore outside Tauri runtime (e.g. unit tests)
-    }
+    } catch {}
   },
 
   refreshPendingApprovals: async () => {
@@ -58,9 +56,7 @@ export const useMcpStore = create<McpStoreState>((set, get) => ({
         merged.sort((a, b) => a.created_at_ms - b.created_at_ms);
         return { pendingApprovals: merged };
       });
-    } catch {
-      // Ignore outside Tauri runtime
-    }
+    } catch {}
   },
 
   setHttpConfig: async (enabled: boolean, port: number) => {
@@ -85,9 +81,7 @@ export const useMcpStore = create<McpStoreState>((set, get) => ({
     try {
       const activity = await mcpApi.listActivity();
       set({ activity });
-    } catch {
-      // Ignore outside Tauri runtime
-    }
+    } catch {}
   },
 
   setEnabled: async (enabled: boolean) => {
@@ -148,7 +142,6 @@ export const useMcpStore = create<McpStoreState>((set, get) => ({
     set((s) => (s.status ? { status: { ...s.status, connected_clients: clients } } : s)),
 }));
 
-/** Subscribes to live MCP backend events (approvals, activity, clients) and syncs initial status. */
 export function useMcpEvents(): void {
   useEffect(() => {
     let disposed = false;

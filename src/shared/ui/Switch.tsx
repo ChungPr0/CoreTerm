@@ -1,6 +1,6 @@
 import React from "react";
 
-export type SwitchTone = "sky" | "accent" | "rose" | "danger" | "emerald" | "success";
+export type SwitchTone = "accent" | "danger" | "success";
 
 export interface SwitchProps {
   checked: boolean;
@@ -40,9 +40,9 @@ export const Switch: React.FC<SwitchProps> = ({
       : "translate-x-0";
 
   const toneBg =
-    tone === "rose" || tone === "danger"
+    tone === "danger"
       ? "bg-ct-danger"
-      : tone === "emerald" || tone === "success"
+      : tone === "success"
         ? "bg-ct-success"
         : "bg-ct-accent";
 

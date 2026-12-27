@@ -1,19 +1,28 @@
+export { DEFAULT_HOST_GROUP, LOCAL_HOST_ID } from "@/shared/defaults";
 export { windowApi } from "./api/windowApi";
-export { TabBar } from "./components/TabBar";
-export { TabItem } from "./components/TabItem";
-export { NewTabDropdown } from "./components/NewTabDropdown";
-export { WindowCaptionControls } from "./components/WindowCaptionControls";
-export { CommandPalette } from "./components/CommandPalette";
-export { useTabDrag } from "./hooks/useTabDrag";
-export { useTabsStore, type TabDisposeCallback } from "./hooks/useTabsStore";
+export {
+  sftpToTabState,
+  isTerminalTab,
+  isLocalTerminalTab,
+  isRemoteHostTab,
+  isTabConnecting,
+  isTabOffline,
+  createLocalTab,
+  DEFAULT_LOCAL_SHELL,
+} from "./utils/tabHelpers";
 export {
   planWindowClose,
   type WindowCloseDecision,
-} from "./hooks/tabsStoreHelpers";
+} from "./utils/tabsStoreHelpers";
+export { useTabsStore, type TabDisposeCallback } from "./hooks/useTabsStore";
+export { useTabDrag } from "./hooks/useTabDrag";
 export {
   useTabMenus,
   buildExplorerPanelItem,
   buildLaunchItems,
+  buildOpenExplorerMenuEntry,
+  buildOpenSftpMenuEntry,
+  buildOpenSshMenuEntry,
   buildSftpPanelItem,
   buildTabBarContextItems,
   buildTabBarWindowMenu,
@@ -23,14 +32,11 @@ export {
   type LocalTabLaunchOpts,
 } from "./menus/tabMenus";
 export { useGlobalContextMenu } from "./menus/globalMenus";
-export { ShellIcon } from "./components/ShellIcon";
-export {
-  sftpToTabState,
-  isTabConnecting,
-  isTabOffline,
-  createLocalTab,
-  DEFAULT_LOCAL_SHELL,
-} from "./utils/tabHelpers";
+export { TabBar } from "./components/TabBar";
+export { TabItem } from "./components/TabItem";
+export { NewTabDropdown } from "./components/NewTabDropdown";
+export { WindowCaptionControls } from "./components/WindowCaptionControls";
+export { CommandPalette } from "./components/CommandPalette";
 export type {
   AppStatusDto,
   ConflictStrategy,

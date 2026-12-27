@@ -3,6 +3,24 @@ export { FileList, type FileItem, type FilePaneContextMeta } from "./components/
 export { FileListHeader } from "./components/FileListHeader";
 export { FileColGroup, FileTableHeader, useTableColumns } from "./components/FileTableHeader";
 export { NameModal, type NameModalPrompt, type NameModalProps } from "./components/NameModal";
+export { SudoConfirmModal, type SudoConfirmModalProps } from "./components/SudoConfirmModal";
+export { useDirectoryBrowser, type DirectoryBrowser } from "./hooks/useDirectoryBrowser";
+export { useFileSelection } from "./hooks/useFileSelection";
+export { isCwdOnMountedDrive, useLocalDrives } from "./hooks/useLocalDrives";
+export { useLocalFsActions } from "./hooks/useLocalFsActions";
+export { usePaneMouseNav } from "./hooks/usePaneMouseNav";
+export {
+  appendEmptyPaneCreateAndViewItems,
+  appendFileSurfaceFooterItems,
+  appendMultiSelectionFileItems,
+  appendSingleFileCommonItems,
+  buildColumnHeaderMenu,
+  buildReconnectBannerMenu,
+  menuStateBadge,
+  resolveTargetItems,
+  type BuildColumnHeaderMenuOpts,
+  type FileMenuTranslateFn,
+} from "./menus/fileMenus";
 export {
   COL_PAIRS,
   computeDefaultCols,
@@ -24,16 +42,7 @@ export {
   type DirHistory,
   type SortDir,
   type SortKey,
-} from "./hooks/fileListUtils";
-export { useDirectoryBrowser, type DirectoryBrowser } from "./hooks/useDirectoryBrowser";
-export { useFileSelection } from "./hooks/useFileSelection";
-export { usePaneMouseNav } from "./hooks/usePaneMouseNav";
-export {
-  appendFileSurfaceFooterItems,
-  buildColumnHeaderMenu,
-  resolveTargetItems,
-  type BuildColumnHeaderMenuOpts,
-} from "./menus/fileMenus";
+} from "./utils/fileListUtils";
 export type {
   FileContentDto,
   FileWriteResultDto,

@@ -1,14 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import { buildExplorerToolbarMenu, buildLocalExplorerMenu } from "@/modules/explorer";
 import { buildColumnHeaderMenu } from "@/modules/files";
-import { useSettingsStore } from "@/modules/settings/useSettingsStore";
+import { useSettingsStore } from "@/modules/settings";
 import type { SftpTransferJobDto } from "../../types";
 import {
-  buildPaneMenu,
-  buildQueueMenu,
   buildSftpBannerMenu,
-  buildSplitDividerMenu,
-  buildToolbarMenu,
+  buildSftpPaneMenu,
+  buildSftpQueueMenu,
+  buildSftpSplitDividerMenu,
+  buildSftpToolbarMenu,
 } from "../sftpMenus";
 
 const t = (key: string, params?: Record<string, string | number>) =>
@@ -38,7 +38,7 @@ describe("sftpMenus", () => {
     const onOpenSettings = vi.fn();
     const onClose = vi.fn();
 
-    const splitItems = buildToolbarMenu({
+    const splitItems = buildSftpToolbarMenu({
       t,
       mode: "split",
       connState: "CONNECTING",
@@ -79,7 +79,7 @@ describe("sftpMenus", () => {
       expect(closeSplit.shortcut).toBe("Ctrl+Shift+E");
     }
 
-    const fullItems = buildToolbarMenu({
+    const fullItems = buildSftpToolbarMenu({
       t,
       mode: "full",
       connState: "CONNECTED",
@@ -102,7 +102,7 @@ describe("sftpMenus", () => {
   });
 
   it("keeps file pane context menu free of reconnect entries", () => {
-    const items = buildPaneMenu({
+    const items = buildSftpPaneMenu({
       kind: "remote",
       cwd: "/home/user",
       item: null,
@@ -130,7 +130,7 @@ describe("sftpMenus", () => {
     const onOpenInTerminal = vi.fn();
     const onCopyPath = vi.fn();
 
-    const emptyItems = buildPaneMenu({
+    const emptyItems = buildSftpPaneMenu({
       kind: "remote",
       mode: "split",
       cwd: "/home/user",
@@ -169,7 +169,7 @@ describe("sftpMenus", () => {
       isSymlink: false,
       size: 0,
     };
-    const dirMenu = buildPaneMenu({
+    const dirMenu = buildSftpPaneMenu({
       kind: "remote",
       cwd: "/etc",
       item: dirItem,
@@ -191,7 +191,7 @@ describe("sftpMenus", () => {
     if (openTerm && openTerm.type !== "separator") openTerm.onSelect?.();
     expect(onOpenInTerminal).toHaveBeenCalledWith("/etc/nginx");
 
-    const multiMenu = buildPaneMenu({
+    const multiMenu = buildSftpPaneMenu({
       kind: "remote",
       cwd: "/etc",
       item: dirItem,
@@ -224,7 +224,7 @@ describe("sftpMenus", () => {
   it("never returns empty queue menu on empty footer and supports job row actions", () => {
     const onToggleExpand = vi.fn();
     const onCopyPath = vi.fn();
-    const footerItems = buildQueueMenu({
+    const footerItems = buildSftpQueueMenu({
       job: null,
       hasFinished: false,
       expanded: false,
@@ -255,7 +255,7 @@ describe("sftpMenus", () => {
     const clearItem = footerItems.find((i) => i.id === "queue-clear");
     expect(clearItem && clearItem.type !== "separator" && clearItem.disabled).toBe(true);
 
-    const jobItems = buildQueueMenu({
+    const jobItems = buildSftpQueueMenu({
       job: baseJob({ status: "RUNNING" }),
       hasFinished: true,
       t,
@@ -326,7 +326,7 @@ describe("sftpMenus", () => {
     const bannerRec = bannerItems.find((i) => i.id === "sftp-banner-reconnect");
     expect(bannerRec && bannerRec.type !== "separator" && bannerRec.disabled).toBe(true);
 
-    const dividerItems = buildSplitDividerMenu({
+    const dividerItems = buildSftpSplitDividerMenu({
       t,
       onResetSplit: vi.fn(),
       showLocal: true,
@@ -398,7 +398,7 @@ describe("sftpMenus", () => {
     const onSetHidden = vi.fn();
     const onToggleHiddenFiles = vi.fn();
 
-    const sftpToolbar = buildToolbarMenu({
+    const sftpToolbar = buildSftpToolbarMenu({
       t,
       mode: "split",
       connState: "CONNECTED",
@@ -453,7 +453,7 @@ describe("sftpMenus", () => {
     if (hideBtn && hideBtn.type !== "separator") hideBtn.onSelect?.();
     expect(onSetHidden).toHaveBeenCalledWith([visibleFile], true);
 
-    const multiPaneUnhide = buildPaneMenu({
+    const multiPaneUnhide = buildSftpPaneMenu({
       kind: "remote",
       cwd: "/home/me",
       item: { ...hiddenFile, name: ".ssh", path: "/home/me/.ssh" },
@@ -485,7 +485,7 @@ describe("sftpMenus", () => {
       false
     );
 
-    const dotsOnlyRemote = buildPaneMenu({
+    const dotsOnlyRemote = buildSftpPaneMenu({
       kind: "remote",
       cwd: "/home/me",
       item: { name: "...", path: "/home/me/...", isDir: false, isSymlink: false, size: 0, isHidden: true },
@@ -519,7 +519,7 @@ describe("sftpMenus", () => {
           },
         },
       }));
-      const splitToolbar = buildToolbarMenu({
+      const splitToolbar = buildSftpToolbarMenu({
         t,
         mode: "split",
         connState: "CONNECTED",

@@ -10,7 +10,7 @@ import type {
   TerminalTabItem,
 } from "@/shared/types/ipc";
 import { isAutoReconnectAllowed, type HostFullConfigDto, type HostProfileSummaryDto } from "@/modules/hosts";
-import { useSettingsStore } from "@/modules/settings/useSettingsStore";
+import { useSettingsStore } from "@/modules/settings";
 import { sftpApi } from "@/modules/sftp";
 import {
   DEFAULT_LOCAL_SHELL,

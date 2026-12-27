@@ -60,6 +60,39 @@ export const HostAuthSection: React.FC<HostAuthSectionProps> = ({
     }
   };
 
+  const renderAutoReconnectFooter = (className = "") =>
+    onAutoReconnectChange ? (
+      <div
+        className={`pt-2.5 border-t border-ct-border-subtle flex items-center justify-between gap-3 ${className}`}
+      >
+        <div className="flex items-center h-7 shrink-0 whitespace-nowrap">
+          <Switch
+            checked={autoReconnect}
+            onChange={onAutoReconnectChange}
+            label={t("session.auto_reconnect")}
+          />
+        </div>
+
+        {autoReconnect && onReconnectIntervalSecChange && (
+          <div className="flex items-center gap-2 h-7 shrink-0">
+            <span className="text-[11px] text-ct-fg-muted whitespace-nowrap shrink-0">
+              {t("session.reconnect_interval")}:
+            </span>
+            <Input
+              type="number"
+              min={1}
+              max={60}
+              value={reconnectIntervalSec}
+              onChange={(e) => onReconnectIntervalSecChange(Number(e.target.value))}
+              inputSize="sm"
+              containerClassName="w-20 shrink-0"
+              className="font-mono text-right"
+            />
+          </div>
+        )}
+      </div>
+    ) : null;
+
   return (
     <>
       <div>
@@ -122,35 +155,7 @@ export const HostAuthSection: React.FC<HostAuthSectionProps> = ({
             }
           />
 
-          {passwordMode === "SAVED" && onAutoReconnectChange && (
-            <div className="col-span-2 pt-2.5 border-t border-ct-border-subtle flex items-center justify-between gap-3">
-              <div className="flex items-center h-7 shrink-0 whitespace-nowrap">
-                <Switch
-                  checked={autoReconnect}
-                  onChange={onAutoReconnectChange}
-                  label={t("session.auto_reconnect")}
-                />
-              </div>
-
-              {autoReconnect && onReconnectIntervalSecChange && (
-                <div className="flex items-center gap-2 h-7 shrink-0">
-                  <span className="text-[11px] text-ct-fg-muted whitespace-nowrap shrink-0">
-                    {t("session.reconnect_interval")}:
-                  </span>
-                  <Input
-                    type="number"
-                    min={1}
-                    max={60}
-                    value={reconnectIntervalSec}
-                    onChange={(e) => onReconnectIntervalSecChange(Number(e.target.value))}
-                    inputSize="sm"
-                    containerClassName="w-20 shrink-0"
-                    className="font-mono text-right"
-                  />
-                </div>
-              )}
-            </div>
-          )}
+          {passwordMode === "SAVED" && renderAutoReconnectFooter("col-span-2")}
         </div>
       ) : (
         <div className="p-3 rounded-ct-lg bg-ct-panel border border-ct-border space-y-2.5">
@@ -202,35 +207,7 @@ export const HostAuthSection: React.FC<HostAuthSectionProps> = ({
             className="font-mono"
           />
 
-          {onAutoReconnectChange && (
-            <div className="pt-2.5 border-t border-ct-border-subtle flex items-center justify-between gap-3">
-              <div className="flex items-center h-7 shrink-0 whitespace-nowrap">
-                <Switch
-                  checked={autoReconnect}
-                  onChange={onAutoReconnectChange}
-                  label={t("session.auto_reconnect")}
-                />
-              </div>
-
-              {autoReconnect && onReconnectIntervalSecChange && (
-                <div className="flex items-center gap-2 h-7 shrink-0">
-                  <span className="text-[11px] text-ct-fg-muted whitespace-nowrap shrink-0">
-                    {t("session.reconnect_interval")}:
-                  </span>
-                  <Input
-                    type="number"
-                    min={1}
-                    max={60}
-                    value={reconnectIntervalSec}
-                    onChange={(e) => onReconnectIntervalSecChange(Number(e.target.value))}
-                    inputSize="sm"
-                    containerClassName="w-20 shrink-0"
-                    className="font-mono text-right"
-                  />
-                </div>
-              )}
-            </div>
-          )}
+          {renderAutoReconnectFooter()}
         </div>
       )}
     </>

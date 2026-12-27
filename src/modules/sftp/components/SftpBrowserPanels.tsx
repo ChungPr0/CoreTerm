@@ -10,7 +10,7 @@ import {
 import { useI18n } from "@/shared/i18n";
 import { Button, type ContextMenuEntry } from "@/shared/ui";
 import type { useSftpFileDrag } from "../hooks/useSftpFileDrag";
-import { buildPaneMenu, buildSplitDividerMenu } from "../menus/sftpMenus";
+import { buildSftpPaneMenu, buildSftpSplitDividerMenu } from "../menus/sftpMenus";
 import type { FileItem, LocalDriveDto, SftpConnectionState } from "../types";
 import type { NamePromptState } from "./SftpOverlays";
 
@@ -166,7 +166,7 @@ export const SftpBrowserPanels: React.FC<SftpBrowserPanelsProps> = ({
       onShowMenu(
         e.clientX,
         e.clientY,
-        buildPaneMenu({
+        buildSftpPaneMenu({
           kind,
           mode,
           cwd: browser.cwd,
@@ -270,7 +270,7 @@ export const SftpBrowserPanels: React.FC<SftpBrowserPanelsProps> = ({
               onShowMenu(
                 e.clientX,
                 e.clientY,
-                buildSplitDividerMenu({
+                buildSftpSplitDividerMenu({
                   t,
                   onResetSplit,
                   showLocal,

@@ -1,15 +1,12 @@
 import React, {
   useCallback,
   useEffect,
-  useLayoutEffect,
   useRef,
   useState,
 } from "react";
 import { BUTTON_MIN_SPIN_MS } from "@/shared/defaults";
 import { useI18n } from "@/shared/i18n";
-
-const useIsomorphicLayoutEffect =
-  typeof window !== "undefined" ? useLayoutEffect : useEffect;
+import { useIsomorphicLayoutEffect } from "./useIsomorphicLayoutEffect";
 
 export interface LockedDimensions {
   width: number;

@@ -1,44 +1,52 @@
-import React, { useCallback } from "react";
 import {
   Copy,
   CopyPlus,
   Edit3,
-  FolderOpen,
-  FolderSync,
   Plug,
   RotateCw,
   Search,
-  Server,
   Settings as SettingsIcon,
   Terminal,
   Trash2,
   X,
   XCircle,
 } from "lucide-react";
-import type { ContextMenuEntry, MenuState } from "@/shared/ui";
+import type { ContextMenuEntry } from "@/shared/ui";
 import { copyText } from "@/shared/utils/clipboard";
 import { getShortcutChord } from "@/shared/utils/shortcuts";
 import type { HostProfileSummaryDto } from "@/modules/hosts";
-import { useSettingsStore } from "@/modules/settings/useSettingsStore";
-import { windowApi, type WindowSysAction } from "../api/windowApi";
+import { useSettingsStore } from "@/modules/settings";
+import type { WindowSysAction } from "../api/windowApi";
 import { useTabsStore } from "../hooks/useTabsStore";
-import { startInteractiveWindowMove } from "../utils/interactiveWindowActions";
 import type { ShellProfile, TerminalTabItem } from "../types";
-import { isTabConnecting, isTabOffline } from "../utils/tabHelpers";
+import {
+  isLocalTerminalTab,
+  isRemoteHostTab,
+  isTabConnecting,
+  isTabOffline,
+} from "../utils/tabHelpers";
 import {
   buildExplorerPanelItem,
   buildLaunchItems,
+  buildOpenExplorerMenuEntry,
+  buildOpenSftpMenuEntry,
+  buildOpenSshMenuEntry,
   buildSftpPanelItem,
   buildTabBarWindowMenu,
   type BuildLaunchItemsOpts,
   type LocalTabLaunchOpts,
 } from "./launchMenus";
+import { useTabMenus } from "./useTabMenus";
 
 export {
   buildExplorerPanelItem,
   buildLaunchItems,
+  buildOpenExplorerMenuEntry,
+  buildOpenSftpMenuEntry,
+  buildOpenSshMenuEntry,
   buildSftpPanelItem,
   buildTabBarWindowMenu,
+  useTabMenus,
   type BuildLaunchItemsOpts,
   type LocalTabLaunchOpts,
 };
@@ -67,32 +75,6 @@ interface BuildTabContextItemsOpts {
   hasMcpActivity?: boolean;
   onCloseTab: (tabId: string) => void;
   onCloseOtherTabs: (tabId: string) => void;
-}
-
-function buildOpenSshEntry(
-  t: (key: string, params?: Record<string, string | number>) => string,
-  profile: HostProfileSummaryDto,
-  onConnectHost: (host: HostProfileSummaryDto) => void
-): ContextMenuEntry {
-  return {
-    id: "tab-ssh-open",
-    label: t("ctx.ssh_open_tab"),
-    icon: <Server className="h-3.5 w-3.5 text-ct-success-fg" />,
-    onSelect: () => onConnectHost(profile),
-  };
-}
-
-function buildOpenSftpEntry(
-  t: (key: string, params?: Record<string, string | number>) => string,
-  profile: HostProfileSummaryDto,
-  onOpenSftp: (host: HostProfileSummaryDto) => void
-): ContextMenuEntry {
-  return {
-    id: "tab-sftp-separate",
-    label: t("ctx.sftp_open_tab"),
-    icon: <FolderSync className="h-3.5 w-3.5 text-ct-success-fg" />,
-    onSelect: () => onOpenSftp(profile),
-  };
 }
 
 export function buildTabContextItems({
@@ -125,9 +107,8 @@ export function buildTabContextItems({
   const isMcp = tab.tabKind === "mcp";
   const isExplorer = tab.tabKind === "explorer";
   const isRemoteEditor = isEditor && tab.editorFile?.kind === "remote";
-  const isLocal = !isEditor && !isSettings && !isMcp && !isExplorer && tab.hostId === "local";
-  const isRemoteSession =
-    !isEditor && !isSettings && !isMcp && !isExplorer && tab.hostId !== "local";
+  const isLocal = isLocalTerminalTab(tab);
+  const isRemoteSession = isRemoteHostTab(tab);
   const connecting = isTabConnecting(tab);
   const kb = useSettingsStore.getState().settings.keybindings;
   const hostProfile =
@@ -232,8 +213,8 @@ export function buildTabContextItems({
       });
       if (hostProfile) {
         items.push(
-          buildOpenSshEntry(t, hostProfile, onConnectHost),
-          buildOpenSftpEntry(t, hostProfile, onOpenSftp)
+          buildOpenSshMenuEntry(t, "tab-ssh-open", () => onConnectHost(hostProfile)),
+          buildOpenSftpMenuEntry(t, "tab-sftp-separate", () => onOpenSftp(hostProfile))
         );
       }
     }
@@ -279,20 +260,23 @@ export function buildTabContextItems({
     if (isLocal) {
       items.push(buildExplorerPanelItem(t, "tab-explorer-split", tab, onToggleSftp));
       if (onOpenExplorer) {
-        items.push({
-          id: "tab-explorer-separate",
-          label: t("ctx.explorer_open_tab"),
-          icon: <FolderOpen className="h-3.5 w-3.5 text-ct-accent-fg" />,
-          onSelect: () => onOpenExplorer(tab.initialCwd),
-        });
+        items.push(
+          buildOpenExplorerMenuEntry(t, "tab-explorer-separate", () =>
+            onOpenExplorer(tab.initialCwd)
+          )
+        );
       }
     } else if (isRemoteSession && tab.tabKind !== "sftp") {
       items.push(buildSftpPanelItem(t, "tab-sftp-split", tab, onToggleSftp));
       if (hostProfile) {
-        items.push(buildOpenSftpEntry(t, hostProfile, onOpenSftp));
+        items.push(
+          buildOpenSftpMenuEntry(t, "tab-sftp-separate", () => onOpenSftp(hostProfile))
+        );
       }
     } else if (isRemoteSession && tab.tabKind === "sftp" && hostProfile) {
-      items.push(buildOpenSshEntry(t, hostProfile, onConnectHost));
+      items.push(
+        buildOpenSshMenuEntry(t, "tab-ssh-open", () => onConnectHost(hostProfile))
+      );
     }
   }
 
@@ -380,12 +364,7 @@ export function buildTabBarContextItems({
     items.push(...launchItems);
   }
   if (onOpenExplorer) {
-    items.push({
-      id: "tabbar-explorer",
-      label: t("ctx.explorer_open_tab"),
-      icon: <FolderOpen className="h-3.5 w-3.5 text-ct-accent-fg" />,
-      onSelect: onOpenExplorer,
-    });
+    items.push(buildOpenExplorerMenuEntry(t, "tabbar-explorer", onOpenExplorer));
   }
   const { tabs, activeTabId } = useTabsStore.getState();
   const activeTabKind = tabs.find((item) => item.tabId === activeTabId)?.tabKind;
@@ -412,180 +391,4 @@ export function buildTabBarContextItems({
   }
   items.push(...buildTabBarWindowMenu(t, isMaximized, onWindowAction, isFullscreen));
   return items;
-}
-
-interface UseTabMenusOpts {
-  t: (key: string, params?: Record<string, string | number>) => string;
-  tabs: TerminalTabItem[];
-  allProfiles: HostProfileSummaryDto[];
-  isAppElevated: boolean;
-  shellProfiles: ShellProfile[];
-  defaultShellProfile: ShellProfile | null;
-  setContextMenu: React.Dispatch<React.SetStateAction<MenuState | null>>;
-  onNewLocalTab: (opts?: LocalTabLaunchOpts) => void;
-  onRenameTab: (tabId: string) => void;
-  onFindInTab: (tabId: string) => void;
-  onReconnectTab: (tabId: string) => void;
-  onToggleSftp: (tabId: string) => void;
-  onOpenSftp: (host: HostProfileSummaryDto) => void;
-  onOpenExplorer?: (initialCwd?: string) => void;
-  onOpenDirectoryInTerminal?: (dir: string) => void;
-  onConnectHost: (host: HostProfileSummaryDto) => void;
-  onDuplicateTab: (tab: TerminalTabItem) => void;
-  onOpenMcp?: () => void;
-  onOpenSettings?: () => void;
-  onOpenMcpSettings?: () => void;
-  onClearMcpActivity?: () => void;
-  hasMcpActivity?: boolean;
-  onCloseTab: (tabId: string) => void;
-  onCloseOtherTabs: (tabId: string) => void;
-  onRequestCloseWindow?: () => void;
-  onWindowStateChange?: () => void;
-}
-
-export function useTabMenus(opts: UseTabMenusOpts) {
-  const {
-    t,
-    tabs,
-    allProfiles,
-    isAppElevated,
-    shellProfiles,
-    defaultShellProfile,
-    setContextMenu,
-    onNewLocalTab,
-    onRenameTab,
-    onFindInTab,
-    onReconnectTab,
-    onToggleSftp,
-    onOpenSftp,
-    onOpenExplorer,
-    onOpenDirectoryInTerminal,
-    onConnectHost,
-    onDuplicateTab,
-    onOpenMcp,
-    onOpenSettings,
-    onOpenMcpSettings,
-    onClearMcpActivity,
-    hasMcpActivity,
-    onCloseTab,
-    onCloseOtherTabs,
-    onRequestCloseWindow,
-    onWindowStateChange,
-  } = opts;
-
-  const openTabMenu = useCallback(
-    (e: React.MouseEvent, tab: TerminalTabItem) => {
-      setContextMenu({
-        x: e.clientX,
-        y: e.clientY,
-        items: buildTabContextItems({
-          t,
-          tab,
-          tabsCount: tabs.length,
-          allProfiles,
-          isAppElevated,
-          shellProfiles,
-          defaultShellProfile,
-          onNewLocalTab,
-          onRenameTab,
-          onFindInTab,
-          onReconnectTab,
-          onToggleSftp,
-          onOpenSftp,
-          onOpenExplorer,
-          onOpenDirectoryInTerminal,
-          onConnectHost,
-          onDuplicateTab,
-          onOpenSettings,
-          onOpenMcpSettings,
-          onClearMcpActivity,
-          hasMcpActivity,
-          onCloseTab,
-          onCloseOtherTabs,
-        }),
-      });
-    },
-    [
-      allProfiles,
-      defaultShellProfile,
-      hasMcpActivity,
-      isAppElevated,
-      onClearMcpActivity,
-      onCloseOtherTabs,
-      onCloseTab,
-      onConnectHost,
-      onDuplicateTab,
-      onFindInTab,
-      onNewLocalTab,
-      onOpenDirectoryInTerminal,
-      onOpenExplorer,
-      onOpenMcpSettings,
-      onOpenSettings,
-      onOpenSftp,
-      onReconnectTab,
-      onRenameTab,
-      onToggleSftp,
-      setContextMenu,
-      shellProfiles,
-      t,
-      tabs.length,
-    ]
-  );
-
-  const openTabBarMenu = useCallback(
-    (e: React.MouseEvent) => {
-      const x = e.clientX;
-      const y = e.clientY;
-      void Promise.all([
-        windowApi.windowIsMaximized().catch(() => false),
-        windowApi.windowIsFullscreen().catch(() => false),
-      ]).then(([isMaximized, isFullscreen]) => {
-        setContextMenu({
-          x,
-          y,
-          items: buildTabBarContextItems({
-            t,
-            isMaximized: !isFullscreen && isMaximized,
-            isFullscreen,
-            isAppElevated,
-            shellProfiles,
-            defaultShellProfile,
-            onNewLocalTab,
-            onOpenExplorer: onOpenExplorer ? () => onOpenExplorer() : undefined,
-            onOpenMcp,
-            onOpenSettings,
-            onWindowAction: (action) => {
-              if (action === "move") {
-                void startInteractiveWindowMove();
-                return;
-              }
-              if (action === "close" && onRequestCloseWindow) {
-                onRequestCloseWindow();
-                return;
-              }
-              void windowApi
-                .windowSysCommand(action)
-                .then(() => onWindowStateChange?.())
-                .catch(() => {});
-            },
-          }),
-        });
-      });
-    },
-    [
-      defaultShellProfile,
-      isAppElevated,
-      onNewLocalTab,
-      onOpenExplorer,
-      onOpenMcp,
-      onOpenSettings,
-      onRequestCloseWindow,
-      onWindowStateChange,
-      setContextMenu,
-      shellProfiles,
-      t,
-    ]
-  );
-
-  return { openTabMenu, openTabBarMenu };
 }

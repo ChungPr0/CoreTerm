@@ -2,9 +2,9 @@ import React, {
   useContext,
   useEffect,
   useId,
-  useLayoutEffect,
   useRef,
 } from "react";
+import { useIsomorphicLayoutEffect } from "./useIsomorphicLayoutEffect";
 import { TooltipLayer } from "./tooltip/TooltipLayer";
 import {
   computeTooltipPosition,
@@ -36,9 +36,6 @@ export {
   type TooltipSlotEntry,
   type TooltipVariant,
 };
-
-const useIsomorphicLayoutEffect =
-  typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 export const TooltipProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const registryRef = useRef<TooltipRegistry | null>(null);

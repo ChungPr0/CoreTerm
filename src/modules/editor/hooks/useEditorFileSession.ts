@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { EditorView } from "@codemirror/view";
-import { LOCAL_HOST_ID, SFTP_AUTH_BLOCKED_RE, SFTP_DISCONNECT_RE } from "@/shared/defaults";
-import { useAutoReconnect } from "@/shared/hooks/useAutoReconnect";
+import { SFTP_DISCONNECT_RE } from "@/shared/defaults";
 import { useI18n } from "@/shared/i18n";
 import type { EditorTabMeta, FileWriteResultDto, TerminalTabItem } from "@/shared/types/ipc";
 import { useAlert } from "@/shared/ui";
@@ -21,6 +20,7 @@ import {
   detectLineEnding,
   normalizeToLf,
 } from "../utils/editorLanguage";
+import { useEditorRemoteConnection } from "./useEditorRemoteConnection";
 
 interface UseEditorFileSessionOpts {
   tab: TerminalTabItem;
@@ -64,8 +64,6 @@ export function useEditorFileSession({
 
   const [loading, setLoading] = useState(false);
   const [retrying, setRetrying] = useState(false);
-  const [connecting, setConnecting] = useState(false);
-  const [authBlocked, setAuthBlocked] = useState(false);
   const [saving, setSaving] = useState(false);
   const [sudoMode, setSudoMode] = useState(Boolean(file.initialSudo));
   const [elevatingSudo, setElevatingSudo] = useState(false);
@@ -76,34 +74,14 @@ export function useEditorFileSession({
     null | { kind: "unlock" } | { kind: "save"; closeAfter: boolean }
   >(null);
   const [hasLoadedDoc, setHasLoadedDoc] = useState(false);
-  const [manualResetSeq, setManualResetSeq] = useState(0);
   const [eol, setEol] = useState<EditorLineEnding>("LF");
   const [savedEol, setSavedEol] = useState<EditorLineEnding>("LF");
   const [confirmDiscard, setConfirmDiscard] = useState<EditorDiscardAction>(null);
 
   const isRemote = file.kind === "remote";
-  const isRemoteConnecting = isRemote && (connecting || tab.state === "CONNECTING");
-  const isRemoteOffline =
-    isRemote &&
-    !connecting &&
-    (tab.state === "DISCONNECTED" || tab.state === "ERROR" || tab.state === "AUTH_FAILED");
-  const isRemoteRetryableOffline =
-    isRemote && !connecting && (tab.state === "DISCONNECTED" || tab.state === "ERROR");
-  const isAutoReconnect = Boolean(
-    isRemote &&
-    tab.hostId !== LOCAL_HOST_ID &&
-    tab.canAutoReconnect !== false &&
-    tab.autoReconnect &&
-    !authBlocked &&
-    tab.state !== "AUTH_FAILED"
-  );
   const effectiveReadonly = fileReadonly || userReadonly;
 
   const mountedRef = useRef(true);
-  const alertRef = useRef(alert);
-  alertRef.current = alert;
-  const tRef = useRef(t);
-  tRef.current = t;
   const savedDocRef = useRef<string>("");
   const savedEolRef = useRef<EditorLineEnding>("LF");
   const eolRef = useRef<EditorLineEnding>("LF");
@@ -113,16 +91,10 @@ export function useEditorFileSession({
   const userReadonlyRef = useRef(userReadonly);
   const hasLoadedRef = useRef(false);
   const loadErrorRef = useRef<string | null>(null);
-  const lastErrRef = useRef<string | null>(null);
-  const connectSeqRef = useRef(0);
-  const connectingSeqRef = useRef(0);
   const loadSeqRef = useRef(0);
-  const forceReloadNextRef = useRef(false);
-  const retryModeNextRef = useRef(false);
-  const connectRef = useRef<(reloadAfter: boolean, isRetry?: boolean) => Promise<boolean>>(
-    async () => false
+  const loadFileRef = useRef<(isRetry?: boolean, forceSudo?: boolean) => Promise<void>>(
+    async () => {}
   );
-  const prevReconnectTokenRef = useRef(tab.reconnectToken);
 
   savingRef.current = saving;
   sudoModeRef.current = sudoMode;
@@ -137,45 +109,34 @@ export function useEditorFileSession({
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-      if (isRemote) {
-        void sftpApi.sftpDisconnect(tab.tabId).catch(() => {});
-      }
     };
-  }, [isRemote, tab.tabId]);
+  }, []);
 
-  useEffect(() => {
-    if (!isRemote) return;
-    let active = true;
-    let unlisten: (() => void) | null = null;
-    void sftpApi
-      .onSftpStatus((ev) => {
-        if (!active || ev.tab_id !== tab.tabId) return;
-        if (
-          connectingSeqRef.current !== 0 &&
-          (ev.state === "ERROR" || ev.state === "DISCONNECTED")
-        ) {
-          return;
-        }
-        if (connectingSeqRef.current === 0 && ev.state === "ERROR" && ev.error_message) {
-          if (SFTP_AUTH_BLOCKED_RE.test(ev.error_message)) {
-            setAuthBlocked(true);
-          }
-          if (hasLoadedRef.current && lastErrRef.current !== ev.error_message) {
-            lastErrRef.current = ev.error_message;
-            alertRef.current.error(formatLocalizedError(ev.error_message, tRef.current));
-          }
-        }
-        useTabsStore.getState().setSftpState(tab.tabId, ev.state);
-      })
-      .then((fn) => {
-        if (!active) fn();
-        else unlisten = fn;
-      });
-    return () => {
-      active = false;
-      unlisten?.();
-    };
-  }, [isRemote, tab.tabId]);
+  const handleStartInitialConnect = useCallback(() => {
+    setLoading(true);
+    setLoadError(null);
+  }, []);
+
+  const handleConnectFailed = useCallback((localizedError: string, hasLoaded: boolean) => {
+    setLoading(false);
+    setRetrying(false);
+    if (!hasLoaded) {
+      setLoadError(localizedError);
+      setLoadErrDisconnected(true);
+    }
+  }, []);
+
+  const remoteConn = useEditorRemoteConnection({
+    tab,
+    isRemote,
+    filePath: file.path,
+    pauseAutoReconnect,
+    hasLoadedRef,
+    loadErrorRef,
+    loadFileRef,
+    onStartInitialConnect: handleStartInitialConnect,
+    onConnectFailed: handleConnectFailed,
+  });
 
   const loadFile = useCallback(
     async (isRetry = false, forceSudo?: boolean) => {
@@ -271,65 +232,9 @@ export function useEditorFileSession({
     ]
   );
 
-  const connectSftp = useCallback(
-    async (reloadAfter: boolean, isRetry = false): Promise<boolean> => {
-      if (!isRemote || tab.hostId === LOCAL_HOST_ID) return false;
-      const seq = ++connectSeqRef.current;
-      connectingSeqRef.current = seq;
-      const isStale = () => !mountedRef.current || connectSeqRef.current !== seq;
-
-      setConnecting(true);
-      if (!hasLoadedRef.current && !isRetry) {
-        setLoading(true);
-        setLoadError(null);
-      }
-      useTabsStore.getState().setSftpState(tab.tabId, "CONNECTING");
-
-      try {
-        await sftpApi.sftpConnect(tab.tabId, tab.hostId);
-        if (isStale()) return false;
-
-        setAuthBlocked(false);
-        lastErrRef.current = null;
-        setConnecting(false);
-        useTabsStore.getState().setSftpState(tab.tabId, "CONNECTED");
-        if (reloadAfter || !hasLoadedRef.current) {
-          await loadFile(isRetry);
-        }
-        return true;
-      } catch (err) {
-        if (isStale()) return false;
-        const rawMsg = extractRawErrorMessage(err);
-        if (SFTP_AUTH_BLOCKED_RE.test(rawMsg)) {
-          setAuthBlocked(true);
-        }
-        setConnecting(false);
-        setLoading(false);
-        setRetrying(false);
-        useTabsStore.getState().setSftpState(tab.tabId, "ERROR");
-        const localized = formatLocalizedError(err, t);
-        if (!hasLoadedRef.current) {
-          setLoadError(localized);
-          setLoadErrDisconnected(true);
-        } else if (!rawMsg || lastErrRef.current !== rawMsg) {
-          lastErrRef.current = rawMsg || "ERROR";
-          alert.error(localized);
-        }
-        return false;
-      } finally {
-        if (connectingSeqRef.current === seq) {
-          connectingSeqRef.current = 0;
-        }
-      }
-    },
-    [alert, isRemote, loadFile, t, tab.hostId, tab.tabId]
-  );
-
-  connectRef.current = connectSftp;
+  loadFileRef.current = loadFile;
 
   useEffect(() => {
-    setAuthBlocked(false);
-    lastErrRef.current = null;
     sudoModeRef.current = Boolean(file.initialSudo);
     setSudoMode(Boolean(file.initialSudo));
     setPendingSudoAction(null);
@@ -337,73 +242,17 @@ export function useEditorFileSession({
     onSetFileReadonly(false);
     const timer = window.setTimeout(() => {
       if (!mountedRef.current) return;
-      if (isRemote) void connectRef.current(true);
+      if (isRemote) void remoteConn.connectRef.current(true);
       else void loadFile();
     }, 0);
     return () => {
       window.clearTimeout(timer);
-      connectSeqRef.current += 1;
+      remoteConn.bumpConnectSeq();
       loadSeqRef.current += 1;
       onDestroyEditor();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [file.kind, file.path]);
-
-  useEffect(() => {
-    if (tab.reconnectToken > prevReconnectTokenRef.current) {
-      prevReconnectTokenRef.current = tab.reconnectToken;
-      if (isRemote) {
-        if (tab.reconnectSource !== "auto") {
-          setAuthBlocked(false);
-          lastErrRef.current = null;
-        }
-        const forceReload = forceReloadNextRef.current;
-        forceReloadNextRef.current = false;
-        const retryMode = retryModeNextRef.current;
-        retryModeNextRef.current = false;
-        void connectRef.current(
-          forceReload || !hasLoadedRef.current,
-          retryMode || Boolean(loadErrorRef.current)
-        );
-      }
-    }
-  }, [isRemote, tab.reconnectToken, tab.reconnectSource]);
-
-  useAutoReconnect({
-    enabled: isAutoReconnect,
-    connected: isRemote && !connecting && tab.state === "ONLINE",
-    disconnected: isRemoteRetryableOffline,
-    paused: pauseAutoReconnect,
-    resetToken: manualResetSeq,
-    intervalSec: tab.reconnectIntervalSec,
-    onReconnect: () => {
-      useTabsStore.getState().bumpReconnectToken(tab.tabId, "auto");
-    },
-  });
-
-  const manualReconnect = useCallback(
-    (source: "tab" | "banner" = "banner") => {
-      if (!isRemote || tab.hostId === LOCAL_HOST_ID) return;
-      setAuthBlocked(false);
-      lastErrRef.current = null;
-      setManualResetSeq((n) => n + 1);
-      useTabsStore.getState().bumpReconnectToken(tab.tabId, source);
-    },
-    [isRemote, tab.hostId, tab.tabId]
-  );
-
-  const reconnectAndReload = useCallback(
-    (isRetry = false) => {
-      if (!isRemote || tab.hostId === LOCAL_HOST_ID) return;
-      setAuthBlocked(false);
-      lastErrRef.current = null;
-      forceReloadNextRef.current = true;
-      retryModeNextRef.current = isRetry;
-      setManualResetSeq((n) => n + 1);
-      useTabsStore.getState().bumpReconnectToken(tab.tabId, "tab");
-    },
-    [isRemote, tab.hostId, tab.tabId]
-  );
 
   const saveWithOptions = useCallback(
     async (opts?: { forceSudo?: boolean; closeAfter?: boolean }): Promise<boolean> => {
@@ -507,8 +356,8 @@ export function useEditorFileSession({
   return {
     loading,
     retrying,
-    connecting,
-    authBlocked,
+    connecting: remoteConn.connecting,
+    authBlocked: remoteConn.authBlocked,
     saving,
     sudoMode,
     elevatingSudo,
@@ -521,9 +370,9 @@ export function useEditorFileSession({
     fileReadonly,
     effectiveReadonly,
     isRemote,
-    isRemoteConnecting,
-    isRemoteOffline,
-    isAutoReconnect,
+    isRemoteConnecting: remoteConn.isRemoteConnecting,
+    isRemoteOffline: remoteConn.isRemoteOffline,
+    isAutoReconnect: remoteConn.isAutoReconnect,
     eol,
     confirmDiscard,
     setConfirmDiscard,
@@ -534,9 +383,9 @@ export function useEditorFileSession({
     readonlyRef,
     hasLoadedRef,
     loadFile,
-    connectSftp,
-    manualReconnect,
-    reconnectAndReload,
+    connectSftp: remoteConn.connectSftp,
+    manualReconnect: remoteConn.manualReconnect,
+    reconnectAndReload: remoteConn.reconnectAndReload,
     handleSave,
     requestUnlockWithSudo,
     confirmPendingSudoAction,

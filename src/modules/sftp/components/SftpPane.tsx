@@ -1,37 +1,35 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { SFTP_DISCONNECT_RE, SFTP_PANE_SPLIT_DEFAULT } from "@/shared/defaults";
+import { SFTP_PANE_SPLIT_DEFAULT } from "@/shared/defaults";
 import { useI18n } from "@/shared/i18n";
 import type { SftpConflictPolicy, TerminalTabItem } from "@/shared/types/ipc";
-import { ReconnectBanner, useAlert, type ContextMenuEntry } from "@/shared/ui";
+import {
+  ConnectingBar,
+  ReconnectBanner,
+  useAlert,
+  type ContextMenuEntry,
+} from "@/shared/ui";
 import { useWindowMouseDrag } from "@/shared/hooks/useWindowMouseDrag";
 import { copyText } from "@/shared/utils/clipboard";
 import { getEditableInput } from "@/shared/utils/editableTarget";
-import {
-  extractRawErrorMessage,
-  formatLocalizedError,
-  isSftpPermissionDeniedError,
-  isSudoCancelledError,
-} from "@/shared/utils/formatError";
-import { localParent, posixParent } from "@/shared/utils/path";
+import { formatLocalizedError } from "@/shared/utils/formatError";
+import { localParent } from "@/shared/utils/path";
 import {
   localFsApi,
   toLocalItem,
-  toRemoteItem,
   useDirectoryBrowser,
   usePaneMouseNav,
 } from "@/modules/files";
-import { useSettingsStore } from "@/modules/settings/useSettingsStore";
+import { useSettingsStore } from "@/modules/settings";
 import { useTabsStore } from "@/modules/workspace";
-import { sftpApi } from "../api/sftpApi";
-import { useSftpConnection } from "../hooks/useSftpConnection";
+import { useSftpConnection, useSftpRemoteBrowser } from "../hooks/useSftpConnection";
 import { useSftpEntryActions } from "../hooks/useSftpEntryActions";
 import { useSftpEvents } from "../hooks/useSftpEvents";
 import { useSftpFileDrag } from "../hooks/useSftpFileDrag";
 import { useSftpTransfers } from "../hooks/useSftpTransfers";
 import {
-  buildQueueMenu,
   buildSftpBannerMenu,
-  buildToolbarMenu,
+  buildSftpQueueMenu,
+  buildSftpToolbarMenu,
 } from "../menus/sftpMenus";
 import type { SftpConnectionState } from "../types";
 import { SftpBrowserPanels } from "./SftpBrowserPanels";
@@ -56,7 +54,6 @@ export interface SftpPaneProps {
   }) => void;
   onModalChange?: (tabId: string, open: boolean) => void;
   onSftpState?: (tabId: string, state: SftpConnectionState) => void;
-  onToggleAutoReconnect?: (tabId: string, enabled: boolean) => void;
   onCloseSplit?: () => void;
   onOpenSftpTab?: () => void;
   onOpenSshTab?: () => void;
@@ -100,8 +97,6 @@ export const SftpPane: React.FC<SftpPaneProps> = ({
   const [splitRatio, setSplitRatio] = useState(SFTP_PANE_SPLIT_DEFAULT);
   const [actionSudoPrompt, setActionSudoPrompt] = useState<SftpActionSudoPrompt | null>(null);
   const [actionSudoBusy, setActionSudoBusy] = useState(false);
-  const sudoReadDirsRef = useRef<Set<string>>(new Set());
-  const lastRemoteListTargetRef = useRef<string>("");
 
   useEffect(() => {
     if (prevSplitLocalDefaultRef.current !== sftpShowLocalInSplit) {
@@ -126,54 +121,12 @@ export const SftpPane: React.FC<SftpPaneProps> = ({
     [alert, t]
   );
 
-  const normalizeSudoDirKey = (p: string) => {
-    const trimmed = p.trim();
-    if (!trimmed || trimmed === "/") return "/";
-    return trimmed.replace(/\/+$/, "");
-  };
-
-  const remote = useDirectoryBrowser({
-    defaultHome: "",
-    parentPath: posixParent,
-    fetchDir: async (path) => {
-      const norm = normalizeSudoDirKey(path);
-      lastRemoteListTargetRef.current = norm;
-      const useSudo = sudoReadDirsRef.current.has(norm);
-      const res = await sftpApi.sftpListDir(tab.tabId, path, useSudo);
-      return { path: res.path, items: res.entries.map(toRemoteItem) };
-    },
-    onError: (err) => {
-      if (SFTP_DISCONNECT_RE.test(extractRawErrorMessage(err))) {
-        markDisconnectRef.current();
-      }
-      if (isSudoCancelledError(err)) return;
-      const attemptedPath = lastRemoteListTargetRef.current;
-      if (
-        attemptedPath &&
-        !sudoReadDirsRef.current.has(attemptedPath) &&
-        isSftpPermissionDeniedError(err)
-      ) {
-        setActionSudoPrompt({
-          title: t("sftp.sudo_prompt_title"),
-          description: t("sftp.sudo_list_dir_desc"),
-          targetPath: attemptedPath,
-          onConfirm: async () => {
-            try {
-              const res = await sftpApi.sftpListDir(tab.tabId, attemptedPath, true);
-              sudoReadDirsRef.current.add(normalizeSudoDirKey(res.path));
-              sudoReadDirsRef.current.add(attemptedPath);
-              void remote.loadDir(res.path);
-            } catch (retryErr) {
-              if (!isSudoCancelledError(retryErr)) {
-                notifyError(retryErr);
-              }
-            }
-          },
-        });
-        return;
-      }
-      notifyError(err);
-    },
+  const remote = useSftpRemoteBrowser({
+    tabId: tab.tabId,
+    markDisconnectRef,
+    onError: notifyError,
+    onRequestSudoPrompt: setActionSudoPrompt,
+    t,
   });
 
   const local = useDirectoryBrowser({
@@ -341,7 +294,7 @@ export const SftpPane: React.FC<SftpPaneProps> = ({
   }, [patchSettings, sftpShowHiddenFiles]);
 
   const buildCurrentToolbarMenu = () =>
-    buildToolbarMenu({
+    buildSftpToolbarMenu({
       t,
       mode,
       connState: conn.connState,
@@ -449,7 +402,7 @@ export const SftpPane: React.FC<SftpPaneProps> = ({
           onShowMenu(
             e.clientX,
             e.clientY,
-            buildQueueMenu({
+            buildSftpQueueMenu({
               job,
               hasFinished,
               expanded: transfers.queueOpen,
@@ -507,11 +460,7 @@ export const SftpPane: React.FC<SftpPaneProps> = ({
         dragPreview={fileDrag.dragPreview}
       />
 
-      {conn.connState === "CONNECTING" && (
-        <div className="absolute top-0 left-0 right-0 z-30 h-[2px] overflow-hidden bg-ct-accent-soft pointer-events-none">
-          <div className="h-full w-1/3 bg-gradient-to-r from-transparent via-ct-accent to-transparent animate-shimmer" />
-        </div>
-      )}
+      {conn.connState === "CONNECTING" && <ConnectingBar />}
 
       {showSftpReconnect && (
         <ReconnectBanner

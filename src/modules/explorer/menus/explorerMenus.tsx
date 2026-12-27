@@ -1,25 +1,21 @@
 import {
   Copy,
-  Edit3,
   Eye,
-  EyeOff,
   FileCode2,
-  FilePlus,
   FolderOpen,
-  FolderPlus,
   RefreshCw,
   Search,
   Terminal,
-  TextSelect,
-  Trash2,
-  XCircle,
 } from "lucide-react";
 import {
+  appendEmptyPaneCreateAndViewItems,
   appendFileSurfaceFooterItems,
-  isItemHidden,
-  resolveTargetItems,
+  appendMultiSelectionFileItems,
+  appendSingleFileCommonItems,
+  menuStateBadge,
   type FileItem,
 } from "@/modules/files";
+import { buildOpenExplorerMenuEntry } from "@/modules/workspace";
 import type { ContextMenuEntry } from "@/shared/ui";
 
 export interface BuildExplorerToolbarMenuOpts {
@@ -89,10 +85,7 @@ export function buildExplorerToolbarMenu({
       id: "explorer-toolbar-hidden",
       label: t("settings.sftp_show_hidden"),
       icon: <Eye className="h-3.5 w-3.5" />,
-      badge: {
-        text: showHiddenFiles ? t("ctx.state_on") : t("ctx.state_off"),
-        active: showHiddenFiles,
-      },
+      badge: menuStateBadge(showHiddenFiles, t),
       onSelect: onToggleHiddenFiles,
     },
   ];
@@ -130,12 +123,9 @@ export function buildExplorerToolbarMenu({
   }
 
   if (mode === "split" && onOpenExplorerTab) {
-    entries.push({
-      id: "explorer-toolbar-open-tab",
-      label: t("ctx.explorer_open_tab"),
-      icon: <FolderOpen className="h-3.5 w-3.5 text-ct-accent-fg" />,
-      onSelect: onOpenExplorerTab,
-    });
+    entries.push(
+      buildOpenExplorerMenuEntry(t, "explorer-toolbar-open-tab", onOpenExplorerTab)
+    );
   }
 
   appendFileSurfaceFooterItems(entries, {
@@ -178,71 +168,21 @@ export function buildLocalExplorerMenu({
   onClose,
 }: BuildLocalExplorerMenuOpts): ContextMenuEntry[] {
   if (!item) {
-    const entries: ContextMenuEntry[] = [
-      {
-        id: "explorer-new-file",
-        label: t("ctx.sftp_new_file"),
-        icon: <FilePlus className="h-3.5 w-3.5" />,
-        onSelect: onNewFile,
-      },
-      {
-        id: "explorer-mkdir",
-        label: t("ctx.sftp_new_folder"),
-        icon: <FolderPlus className="h-3.5 w-3.5" />,
-        onSelect: onNewFolder,
-      },
-    ];
-
-    if (onSelectAll) {
-      entries.push({
-        id: "explorer-select-all",
-        label: t("ctx.select_all"),
-        icon: <TextSelect className="h-3.5 w-3.5" />,
-        shortcut: "Ctrl+A",
-        disabled: !hasItems,
-        onSelect: onSelectAll,
-      });
-    }
-
-    if (onClearSelection && selected.length > 0) {
-      entries.push({
-        id: "explorer-clear-selection",
-        label: t("ctx.clear_selection"),
-        icon: <XCircle className="h-3.5 w-3.5" />,
-        onSelect: onClearSelection,
-      });
-    }
-
-    entries.push({
-      id: "explorer-refresh",
-      label: t("files.refresh"),
-      icon: <RefreshCw className="h-3.5 w-3.5" />,
-      onSelect: onRefresh,
-    });
-
-    if (onToggleHiddenFiles && typeof showHiddenFiles === "boolean") {
-      entries.push({
-        id: "explorer-toggle-hidden",
-        label: t("settings.sftp_show_hidden"),
-        icon: showHiddenFiles ? (
-          <Eye className="h-3.5 w-3.5" />
-        ) : (
-          <EyeOff className="h-3.5 w-3.5" />
-        ),
-        badge: {
-          text: showHiddenFiles ? t("ctx.state_on") : t("ctx.state_off"),
-          active: showHiddenFiles,
-        },
-        onSelect: onToggleHiddenFiles,
-      });
-    }
-
-    entries.push({
-      id: "explorer-copy-cwd",
-      label: t("ctx.sftp_copy_path"),
-      icon: <Copy className="h-3.5 w-3.5" />,
-      disabled: !cwd,
-      onSelect: () => onCopyPath(cwd),
+    const entries: ContextMenuEntry[] = [];
+    appendEmptyPaneCreateAndViewItems(entries, {
+      t,
+      idPrefix: "explorer",
+      cwd,
+      selectedCount: selected.length,
+      hasItems,
+      showHiddenFiles,
+      onNewFile,
+      onNewFolder,
+      onSelectAll,
+      onClearSelection,
+      onRefresh,
+      onToggleHiddenFiles,
+      onCopyPath,
     });
 
     if (onOpenInTerminal) {
@@ -256,12 +196,7 @@ export function buildLocalExplorerMenu({
     }
 
     if (mode === "split" && onOpenExplorerTab) {
-      entries.push({
-        id: "explorer-open-tab",
-        label: t("ctx.explorer_open_tab"),
-        icon: <FolderOpen className="h-3.5 w-3.5 text-ct-accent-fg" />,
-        onSelect: onOpenExplorerTab,
-      });
+      entries.push(buildOpenExplorerMenuEntry(t, "explorer-open-tab", onOpenExplorerTab));
     }
 
     appendFileSurfaceFooterItems(entries, {
@@ -280,56 +215,19 @@ export function buildLocalExplorerMenu({
   const targets = selected.includes(item.path) ? selected : [item.path];
 
   if (targets.length > 1) {
-    const count = targets.length;
-    const entries: ContextMenuEntry[] = [
-      {
-        id: "explorer-copy-paths",
-        label: t("ctx.sftp_copy_path"),
-        icon: <Copy className="h-3.5 w-3.5" />,
-        onSelect: () => onCopyPath(targets.join("\n")),
-      },
-    ];
-
-    if (onSetHidden) {
-      const targetItems = resolveTargetItems(targets, item, items);
-      const allHidden = targetItems.length > 0 && targetItems.every(isItemHidden);
-      entries.push({
-        id: allHidden ? "explorer-unhide-multi" : "explorer-hide-multi",
-        label: t(allHidden ? "ctx.sftp_unhide_count" : "ctx.sftp_hide_count", { count }),
-        icon: allHidden ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />,
-        disabled: targetItems.length === 0,
-        onSelect: () => onSetHidden(targetItems, !allHidden),
-      });
-    }
-
-    if (onSelectAll) {
-      entries.push({
-        id: "explorer-select-all",
-        label: t("ctx.select_all"),
-        icon: <TextSelect className="h-3.5 w-3.5" />,
-        shortcut: "Ctrl+A",
-        onSelect: onSelectAll,
-      });
-    }
-
-    entries.push(
-      {
-        id: "explorer-refresh",
-        label: t("files.refresh"),
-        icon: <RefreshCw className="h-3.5 w-3.5" />,
-        onSelect: onRefresh,
-      },
-      { type: "separator", id: "explorer-multi-sep" },
-      {
-        id: "explorer-delete-multi",
-        label: t("ctx.sftp_delete_count", { count }),
-        icon: <Trash2 className="h-3.5 w-3.5" />,
-        shortcut: "Del",
-        danger: true,
-        onSelect: () => onDelete(targets),
-      }
-    );
-
+    const entries: ContextMenuEntry[] = [];
+    appendMultiSelectionFileItems(entries, {
+      t,
+      idPrefix: "explorer",
+      targets,
+      fallbackItem: item,
+      items,
+      onCopyPath,
+      onSetHidden,
+      onSelectAll,
+      onRefresh,
+      onDelete,
+    });
     return entries;
   }
 
@@ -368,44 +266,16 @@ export function buildLocalExplorerMenu({
     }
   }
 
-  entries.push(
-    { type: "separator", id: "explorer-sep-1" },
-    {
-      id: "explorer-rename",
-      label: t("ctx.sftp_rename"),
-      icon: <Edit3 className="h-3.5 w-3.5" />,
-      shortcut: "F2",
-      onSelect: () => onRename(item),
-    }
-  );
-
-  if (onSetHidden) {
-    const hidden = isItemHidden(item);
-    entries.push({
-      id: hidden ? "explorer-unhide" : "explorer-hide",
-      label: t(hidden ? "ctx.sftp_unhide" : "ctx.sftp_hide"),
-      icon: hidden ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />,
-      onSelect: () => onSetHidden([item], !hidden),
-    });
-  }
-
-  entries.push(
-    {
-      id: "explorer-copy-path",
-      label: t("ctx.sftp_copy_path"),
-      icon: <Copy className="h-3.5 w-3.5" />,
-      onSelect: () => onCopyPath(item.path),
-    },
-    { type: "separator", id: "explorer-sep-del" },
-    {
-      id: "explorer-delete",
-      label: t("ctx.sftp_delete"),
-      icon: <Trash2 className="h-3.5 w-3.5" />,
-      shortcut: "Del",
-      danger: true,
-      onSelect: () => onDelete(targets),
-    }
-  );
+  appendSingleFileCommonItems(entries, {
+    t,
+    idPrefix: "explorer",
+    item,
+    targets,
+    onRename,
+    onSetHidden,
+    onCopyPath,
+    onDelete,
+  });
 
   return entries;
 }
