@@ -36,6 +36,7 @@ export interface McpStatusDto {
   enabled: boolean;
   running: boolean;
   background_enabled: boolean;
+  stdio_auto_wake_enabled: boolean;
   pipe_name: string;
   executable_path: string;
   http_enabled: boolean;

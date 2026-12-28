@@ -33,6 +33,17 @@ pub async fn mcp_set_background_enabled(
 }
 
 #[tauri::command(rename_all = "snake_case")]
+pub async fn mcp_set_stdio_auto_wake_enabled(
+    state: State<'_, AppState>,
+    enabled: bool,
+) -> AppResult<McpStatusDto> {
+    state
+        .mcp
+        .set_stdio_auto_wake_enabled(enabled)
+        .map_err(AppError::Internal)
+}
+
+#[tauri::command(rename_all = "snake_case")]
 pub async fn mcp_set_http_config(
     state: State<'_, AppState>,
     enabled: bool,

@@ -41,6 +41,7 @@ pub struct McpStatusDto {
     pub enabled: bool,
     pub running: bool,
     pub background_enabled: bool,
+    pub stdio_auto_wake_enabled: bool,
     pub pipe_name: String,
     pub executable_path: String,
     pub http_enabled: bool,
@@ -60,6 +61,7 @@ pub struct McpService {
     enabled: Arc<AtomicBool>,
     running: Arc<AtomicBool>,
     background_enabled: Arc<AtomicBool>,
+    stdio_auto_wake_enabled: Arc<AtomicBool>,
     http_enabled: Arc<AtomicBool>,
     http_running: Arc<AtomicBool>,
     http_port: Arc<AtomicU16>,
@@ -119,6 +121,7 @@ impl McpService {
             enabled: Arc::new(AtomicBool::new(prefs.mcp_enabled)),
             running: Arc::new(AtomicBool::new(false)),
             background_enabled: Arc::new(AtomicBool::new(prefs.mcp_background_enabled)),
+            stdio_auto_wake_enabled: Arc::new(AtomicBool::new(prefs.mcp_stdio_auto_wake_enabled)),
             http_enabled: Arc::new(AtomicBool::new(prefs.mcp_http_enabled)),
             http_running: Arc::new(AtomicBool::new(false)),
             http_port: Arc::new(AtomicU16::new(prefs.mcp_http_port)),
@@ -164,6 +167,7 @@ impl McpService {
             enabled: self.enabled.load(Ordering::Relaxed),
             running: self.running.load(Ordering::Relaxed),
             background_enabled: self.background_enabled.load(Ordering::Relaxed),
+            stdio_auto_wake_enabled: self.stdio_auto_wake_enabled.load(Ordering::Relaxed),
             pipe_name: self.pipe_name.clone(),
             executable_path: Self::current_exe_string(),
             http_enabled: self.http_enabled.load(Ordering::Relaxed),
@@ -356,6 +360,13 @@ impl McpService {
         startup_prefs::write_mcp_background_enabled(&self.app_data_dir, enabled)?;
         self.background_enabled.store(enabled, Ordering::Relaxed);
         self.sync_background_integration();
+        Ok(self.status())
+    }
+
+    pub fn set_stdio_auto_wake_enabled(&self, enabled: bool) -> Result<McpStatusDto, String> {
+        startup_prefs::write_mcp_stdio_auto_wake_enabled(&self.app_data_dir, enabled)?;
+        self.stdio_auto_wake_enabled
+            .store(enabled, Ordering::Relaxed);
         Ok(self.status())
     }
 

@@ -65,6 +65,13 @@ pub fn is_jsonrpc_initialize(raw: &str) -> bool {
     map.get("method").and_then(Value::as_str) == Some("initialize")
 }
 
+pub fn is_jsonrpc_tool_call(raw: &str) -> bool {
+    let Ok(Value::Object(map)) = serde_json::from_str::<Value>(raw.trim()) else {
+        return false;
+    };
+    map.get("method").and_then(Value::as_str) == Some("tools/call")
+}
+
 pub fn is_jsonrpc_notification(raw: &str) -> bool {
     let Ok(Value::Object(map)) = serde_json::from_str::<Value>(raw.trim()) else {
         return false;

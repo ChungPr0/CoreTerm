@@ -123,6 +123,7 @@ pub fn invoke_handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Sen
         mcp_get_status,
         mcp_set_enabled,
         mcp_set_background_enabled,
+        mcp_set_stdio_auto_wake_enabled,
         mcp_set_http_config,
         mcp_regenerate_http_token,
         mcp_clear_disconnected_clients,

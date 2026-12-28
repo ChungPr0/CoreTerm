@@ -134,15 +134,23 @@ async fn background_preference_persists_across_mcp_enable_toggle() {
     svc.set_enabled(true).expect("enable mcp");
     svc.set_background_enabled(true).expect("enable background");
     assert!(svc.is_background_active());
+    assert!(!svc.status().stdio_auto_wake_enabled);
+
+    let wake_on = svc
+        .set_stdio_auto_wake_enabled(true)
+        .expect("enable stdio auto wake");
+    assert!(wake_on.stdio_auto_wake_enabled);
 
     let off = svc.set_enabled(false).expect("disable mcp");
     assert!(!off.enabled);
     assert!(off.background_enabled);
+    assert!(off.stdio_auto_wake_enabled);
     assert!(!svc.is_background_active());
 
     let back_on = svc.set_enabled(true).expect("re-enable mcp");
     assert!(back_on.enabled);
     assert!(back_on.background_enabled);
+    assert!(back_on.stdio_auto_wake_enabled);
     assert!(svc.is_background_active());
 
     svc.stop();

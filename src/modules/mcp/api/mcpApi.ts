@@ -33,6 +33,8 @@ export const mcpApi = {
   setEnabled: (enabled: boolean) => invoke<McpStatusDto>("mcp_set_enabled", { enabled }),
   setBackgroundEnabled: (enabled: boolean) =>
     invoke<McpStatusDto>("mcp_set_background_enabled", { enabled }),
+  setStdioAutoWakeEnabled: (enabled: boolean) =>
+    invoke<McpStatusDto>("mcp_set_stdio_auto_wake_enabled", { enabled }),
   setHttpConfig: (enabled: boolean, port: number) =>
     invoke<McpStatusDto>("mcp_set_http_config", { enabled, port }),
   regenerateHttpToken: () => invoke<McpStatusDto>("mcp_regenerate_http_token"),

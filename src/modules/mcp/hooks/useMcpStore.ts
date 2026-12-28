@@ -21,6 +21,7 @@ interface McpStoreState {
   refreshActivity: () => Promise<void>;
   setEnabled: (enabled: boolean) => Promise<McpStatusDto>;
   setBackgroundEnabled: (enabled: boolean) => Promise<McpStatusDto>;
+  setStdioAutoWakeEnabled: (enabled: boolean) => Promise<McpStatusDto>;
   resolveApproval: (requestId: string, decision: McpApprovalDecision) => Promise<void>;
   clearSessionTrust: () => Promise<void>;
   clearActivity: () => Promise<void>;
@@ -95,6 +96,12 @@ export const useMcpStore = create<McpStoreState>((set, get) => ({
 
   setBackgroundEnabled: async (enabled: boolean) => {
     const status = await mcpApi.setBackgroundEnabled(enabled);
+    set({ status });
+    return status;
+  },
+
+  setStdioAutoWakeEnabled: async (enabled: boolean) => {
+    const status = await mcpApi.setStdioAutoWakeEnabled(enabled);
     set({ status });
     return status;
   },

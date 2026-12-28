@@ -46,6 +46,7 @@ export const McpSettingsSection: React.FC<McpSettingsSectionProps> = ({ query })
   const refreshStatus = useMcpStore((s) => s.refreshStatus);
   const setEnabled = useMcpStore((s) => s.setEnabled);
   const setBackgroundEnabled = useMcpStore((s) => s.setBackgroundEnabled);
+  const setStdioAutoWakeEnabled = useMcpStore((s) => s.setStdioAutoWakeEnabled);
   const setHttpConfig = useMcpStore((s) => s.setHttpConfig);
   const regenerateHttpToken = useMcpStore((s) => s.regenerateHttpToken);
   const clearSessionTrust = useMcpStore((s) => s.clearSessionTrust);
@@ -110,6 +111,8 @@ export const McpSettingsSection: React.FC<McpSettingsSectionProps> = ({ query })
     t("mcp.enable_desc"),
     t("mcp.background_title"),
     t("mcp.background_desc"),
+    t("mcp.stdio_auto_wake_title"),
+    t("mcp.stdio_auto_wake_desc"),
     t("mcp.global_config_title"),
     "mcp tray background ai agent port sse stream http"
   );
@@ -132,6 +135,7 @@ export const McpSettingsSection: React.FC<McpSettingsSectionProps> = ({ query })
 
   const enabled = Boolean(status?.enabled);
   const backgroundEnabled = Boolean(status?.background_enabled);
+  const stdioAutoWakeEnabled = Boolean(status?.stdio_auto_wake_enabled);
   const httpNotRunning = enabled && status?.http_enabled && !status?.http_running;
   const liveClientCount = (status?.connected_clients ?? []).filter((c) => c.connected).length;
   const trustedCount = status?.trusted_hosts.length ?? 0;
@@ -218,6 +222,22 @@ export const McpSettingsSection: React.FC<McpSettingsSectionProps> = ({ query })
                 aria-label={t("mcp.background_title")}
                 onChange={(next) => {
                   void setBackgroundEnabled(next).catch((err) =>
+                    alert.error(formatLocalizedError(err, t))
+                  );
+                }}
+              />
+            </SettingsRow>
+            <SettingsRow
+              title={t("mcp.stdio_auto_wake_title")}
+              description={t("mcp.stdio_auto_wake_desc")}
+              disabled={!enabled || !backgroundEnabled}
+            >
+              <Switch
+                checked={stdioAutoWakeEnabled}
+                disabled={!enabled || !backgroundEnabled}
+                aria-label={t("mcp.stdio_auto_wake_title")}
+                onChange={(next) => {
+                  void setStdioAutoWakeEnabled(next).catch((err) =>
                     alert.error(formatLocalizedError(err, t))
                   );
                 }}

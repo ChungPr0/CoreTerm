@@ -5,7 +5,9 @@ use crate::infra::os::startup::BACKGROUND_LAUNCH_FLAG;
 use crate::infra::os::startup_prefs;
 
 use super::pipe_security::default_mcp_pipe_name;
-use super::protocol::{dispatch_offline_rpc_line, is_jsonrpc_initialize, is_jsonrpc_notification};
+use super::protocol::{
+    dispatch_offline_rpc_line, is_jsonrpc_initialize, is_jsonrpc_notification, is_jsonrpc_tool_call,
+};
 
 pub const MCP_BRIDGE_FLAG: &str = "--mcp";
 const AUTO_WAKE_COOLDOWN: Duration = Duration::from_secs(10);
@@ -43,13 +45,19 @@ pub fn run_mcp_stdio_bridge() -> i32 {
         if is_init {
             cached_initialize = Some(trimmed.to_string());
         }
+        let is_tool_call = is_jsonrpc_tool_call(trimmed);
         let is_notification = is_jsonrpc_notification(trimmed);
 
         let mut forwarded = false;
         for attempt in 0..2 {
             if pipe.is_none() {
-                pipe = try_open_pipe(&pipe_name)
-                    .or_else(|| try_auto_wake_and_open_pipe(&pipe_name, &mut last_auto_wake));
+                pipe = try_open_pipe(&pipe_name).or_else(|| {
+                    if is_tool_call {
+                        try_auto_wake_and_open_pipe(&pipe_name, &mut last_auto_wake)
+                    } else {
+                        None
+                    }
+                });
                 // Replay cached `initialize` after GUI restart so CoreTerm captures the real AI client name & version.
                 if !is_init {
                     if let (Some(ref mut p), Some(ref init_line)) = (&mut pipe, &cached_initialize)
@@ -125,6 +133,13 @@ pub fn run_mcp_stdio_bridge() -> i32 {
     1
 }
 
+fn should_auto_wake(prefs: &startup_prefs::StartupPrefs, is_tool_call: bool) -> bool {
+    is_tool_call
+        && prefs.mcp_enabled
+        && prefs.mcp_background_enabled
+        && prefs.mcp_stdio_auto_wake_enabled
+}
+
 #[cfg(windows)]
 fn try_auto_wake_and_open_pipe(
     pipe_name: &str,
@@ -136,7 +151,7 @@ fn try_auto_wake_and_open_pipe(
         }
     }
     let prefs = startup_prefs::read_startup_prefs_early();
-    if !prefs.mcp_enabled || !prefs.mcp_background_enabled {
+    if !should_auto_wake(&prefs, true) {
         return None;
     }
     *last_attempt = Some(Instant::now());
@@ -180,4 +195,46 @@ fn replay_initialize(pipe: &mut BufReader<std::fs::File>, init_line: &str) -> bo
     }
     let mut discard = String::new();
     matches!(pipe.read_line(&mut discard), Ok(n) if n > 0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn auto_wake_requires_tool_call_and_all_three_flags() {
+        let mut prefs = startup_prefs::StartupPrefs {
+            mcp_enabled: true,
+            mcp_background_enabled: true,
+            mcp_stdio_auto_wake_enabled: false,
+            ..Default::default()
+        };
+        assert!(!should_auto_wake(&prefs, true));
+        assert!(!should_auto_wake(&prefs, false));
+
+        prefs.mcp_stdio_auto_wake_enabled = true;
+        assert!(should_auto_wake(&prefs, true));
+        assert!(!should_auto_wake(&prefs, false));
+
+        prefs.mcp_background_enabled = false;
+        assert!(!should_auto_wake(&prefs, true));
+
+        prefs.mcp_background_enabled = true;
+        prefs.mcp_enabled = false;
+        assert!(!should_auto_wake(&prefs, true));
+    }
+
+    #[test]
+    fn detects_only_tools_call_requests() {
+        assert!(is_jsonrpc_tool_call(
+            r#"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{}}"#
+        ));
+        assert!(!is_jsonrpc_tool_call(
+            r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}"#
+        ));
+        assert!(!is_jsonrpc_tool_call(
+            r#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#
+        ));
+        assert!(!is_jsonrpc_tool_call("not json"));
+    }
 }
