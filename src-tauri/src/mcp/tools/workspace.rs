@@ -173,6 +173,16 @@ fn extract_new_lines(
     after[common..].to_vec()
 }
 
+fn ensure_tab_online(title: &str, state: &str) -> Result<(), String> {
+    if state == "ONLINE" {
+        Ok(())
+    } else {
+        Err(format!(
+            "Tab '{title}' is currently '{state}' (not ONLINE). Ask the user to reconnect it first."
+        ))
+    }
+}
+
 pub(super) async fn handle_send_tab_input(
     args: &Value,
     ctx: &ToolExecContext<'_>,
@@ -271,13 +281,11 @@ pub(super) async fn handle_send_tab_input(
         .and_then(Value::as_str)
         .unwrap_or("unknown");
 
-    if state != "connected" {
+    if let Err(err_msg) = ensure_tab_online(&title, state) {
         return (
             Some(title.clone()),
             format!("Send input to tab '{title}'"),
-            tool_err_result(format!(
-                "Tab '{title}' is currently '{state}' (not connected). Ask the user to reconnect it first."
-            )),
+            tool_err_result(err_msg),
         );
     }
 
@@ -730,5 +738,28 @@ mod tests {
         );
         // Unchanged screen.
         assert!(extract_new_lines(&s(&["$"]), 1, &s(&["$"]), 1).is_empty());
+    }
+
+    #[test]
+    fn allows_tab_input_only_when_online() {
+        assert!(ensure_tab_online("PowerShell", "ONLINE").is_ok());
+
+        for state in [
+            "CONNECTING",
+            "HANDSHAKING",
+            "DISCONNECTED",
+            "ERROR",
+            "AUTH_FAILED",
+            "PORT_CONFLICT",
+            "connected",
+            "unknown",
+        ] {
+            let err = ensure_tab_online("PowerShell", state).unwrap_err();
+            assert!(
+                err.contains("PowerShell"),
+                "missing title for state {state}: {err}"
+            );
+            assert!(err.contains(state), "missing state {state}: {err}");
+        }
     }
 }
