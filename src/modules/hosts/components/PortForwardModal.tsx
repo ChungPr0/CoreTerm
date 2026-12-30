@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, Info, Network } from "lucide-react";
+import { AlertCircle, Check, Info, Network, Plus } from "lucide-react";
 import type { ForwardType } from "@/shared/types/ipc";
 import { useI18n } from "@/shared/i18n";
 import { ActionModal, Input, Select, useAlert } from "@/shared/ui";
@@ -293,11 +293,16 @@ export const PortForwardModal: React.FC<PortForwardModalProps> = ({
       icon={<Network className="w-4 h-4" />}
       iconTone="success"
       size="lg"
-      panelClassName="bg-ct-elevated"
       contentClassName="space-y-4"
       cancelLabel={t("forward.cancel_edit")}
       confirmLabel={initialRule ? t("forward.update") : t("forward.add")}
-      confirmIcon={null}
+      confirmIcon={
+        initialRule ? (
+          <Check className="h-3.5 w-3.5" />
+        ) : (
+          <Plus className="h-3.5 h-3.5" />
+        )
+      }
       onSubmit={handleSaveRule}
     >
       <div className="grid grid-cols-12 gap-3">

@@ -80,6 +80,8 @@ export const KeyCardList: React.FC<KeyCardListProps> = ({
                     <Button
                       variant="secondary"
                       size="sm"
+                      instant
+                      reserveLabels={[t("vault.copy_pub"), t("common.copied")]}
                       onClick={() => onCopyPub(k)}
                       leftIcon={
                         copiedId === k.id ? (

@@ -52,23 +52,27 @@ export const HostModal: React.FC<HostModalProps> = ({
         isOpen={isOpen}
         onClose={onClose}
         closeDisabled={form.isGroupMenuOpen || !!form.pendingRule || form.isSaving}
-        panelClassName="bg-ct-elevated border border-ct-border rounded-ct-xl shadow-ct-modal w-full max-w-2xl overflow-hidden flex flex-col max-h-full select-none"
+        positionClassName="fixed inset-0"
+        panelClassName="bg-ct-surface border border-ct-border text-ct-fg rounded-ct-xl shadow-ct-modal w-full max-w-2xl overflow-hidden flex flex-col max-h-full select-none"
       >
         <div
           data-tauri-drag-region="deep"
-          className="px-5 py-3 border-b border-ct-border flex items-center justify-between shrink-0"
+          className="flex items-center justify-between gap-3 border-b border-ct-border-subtle px-4 py-3 shrink-0"
         >
-          <div className="flex items-center gap-2">
-            <Server className="w-4 h-4 text-ct-accent-fg" />
-            <h2 className="text-sm font-bold text-ct-fg">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="rounded-ct-sm p-1.5 shrink-0 bg-ct-accent-soft text-ct-accent-fg border border-ct-accent-border">
+              <Server className="h-4 w-4" />
+            </div>
+            <h3 className="text-sm font-semibold text-ct-fg leading-snug">
               {editingHost ? t("host.edit") : t("host.create")}
-            </h2>
+            </h3>
           </div>
           <IconButton
-            size="md"
+            size="sm"
+            instant
             onClick={onClose}
             title={t("common.close")}
-            icon={<X className="w-4 h-4" />}
+            icon={<X className="h-4 w-4" />}
           />
         </div>
 
@@ -184,12 +188,13 @@ export const HostModal: React.FC<HostModalProps> = ({
             }}
           />
 
-          <div className="pt-2 flex items-center justify-end gap-2 border-t border-ct-border">
-            <Button variant="secondary" onClick={onClose}>
+          <div className="pt-3 flex items-center justify-end gap-2 border-t border-ct-border-subtle">
+            <Button variant="secondary" size="sm" instant onClick={onClose}>
               {t("common.cancel")}
             </Button>
             <Button
               variant="primary"
+              size="sm"
               type="submit"
               loading={form.isSaving}
               leftIcon={<Save className="w-3.5 h-3.5" />}

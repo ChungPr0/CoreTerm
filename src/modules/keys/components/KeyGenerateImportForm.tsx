@@ -152,9 +152,11 @@ export const KeyGenerateImportForm: React.FC<KeyGenerateImportFormProps> = ({
           </div>
 
           <Button
-            variant="success"
+            variant="primary"
+            size="sm"
             type="submit"
             loading={loading}
+            reserveLabels={[t("vault.generate"), t("vault.import")]}
             leftIcon={
               mode === "generate" ? (
                 <Plus className="w-3.5 h-3.5" />
