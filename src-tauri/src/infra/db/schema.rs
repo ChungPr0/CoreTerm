@@ -145,9 +145,8 @@ fn migrate_host_profiles_allow_password_none(conn: &Connection) -> CoreResult<()
     }
 
     conn.execute_batch("PRAGMA foreign_keys = OFF;")?;
-    let migrate_res: Result<(), rusqlite::Error> = (|| {
-        conn.execute_batch(
-            r#"
+    let migrate_res = conn.execute_batch(
+        r#"
 BEGIN IMMEDIATE;
 CREATE TABLE host_profiles_new (
     id                  TEXT PRIMARY KEY NOT NULL,
@@ -187,8 +186,7 @@ CREATE INDEX IF NOT EXISTS idx_host_profiles_ssh_key ON host_profiles(ssh_key_id
 CREATE INDEX IF NOT EXISTS idx_host_profiles_last_connected ON host_profiles(last_connected_at DESC);
 COMMIT;
 "#,
-        )
-    })();
+    );
     if migrate_res.is_err() {
         let _ = conn.execute_batch("ROLLBACK;");
     }

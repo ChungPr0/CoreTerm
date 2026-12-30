@@ -298,10 +298,10 @@ async fn authenticate_password_with_prompts(
     }
 
     if ctx.config.password_mode == "NONE" {
-        if tried_tab_pw.as_deref().map(String::as_str) != Some("") {
-            if try_password_and_kbd(session, username, "").await? {
-                return Ok(());
-            }
+        if tried_tab_pw.as_deref().map(String::as_str) != Some("")
+            && try_password_and_kbd(session, username, "").await?
+        {
+            return Ok(());
         }
     } else if let Ok(Some(saved_pw)) = ctx.hosts.get_secret(&ctx.config.id) {
         if tried_tab_pw.as_deref() != Some(&saved_pw) {
