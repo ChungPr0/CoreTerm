@@ -528,13 +528,12 @@ impl McpService {
                 continue;
             }
 
-            let client_pid = pipe_client_pid(server.as_raw_handle());
-            let process_name = client_pid.and_then(resolve_process_name);
-            let client_id = self.clients.register_stdio_client(client_pid, process_name);
-
             let svc = self.clone();
             let child_token = token.clone();
             tokio::spawn(async move {
+                let client_pid = pipe_client_pid(server.as_raw_handle());
+                let process_name = client_pid.and_then(resolve_process_name);
+                let client_id = svc.clients.register_stdio_client(client_pid, process_name);
                 svc.handle_client(server, &client_id, client_pid, child_token)
                     .await;
                 svc.clients.disconnect_client(&client_id);

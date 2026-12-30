@@ -107,7 +107,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         data-tooltip={title || undefined}
         style={lockedStyle}
         onClick={handleClick}
-        className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden select-none whitespace-nowrap transition-colors duration-150 focus:outline-none cursor-pointer border box-border disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none ${variantClasses} ${sizeSpec.box} ${className}`}
+        className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden select-none whitespace-nowrap transition-[background-color,border-color,color,box-shadow,opacity] duration-150 ease-out focus:outline-none cursor-pointer border box-border disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none ${variantClasses} ${sizeSpec.box} ${className}`}
         {...rest}
       >
         <span

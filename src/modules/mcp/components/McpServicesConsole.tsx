@@ -81,10 +81,6 @@ export const McpServicesConsole: React.FC<McpServicesConsoleProps> = ({
   const clients: McpClientInfoDto[] = status?.connected_clients ?? [];
   const tunnels = status?.active_tunnels ?? [];
   const trustedCount = status?.trusted_hosts.length ?? 0;
-  const liveClientCount = useMemo(
-    () => clients.filter((c) => c.connected).length,
-    [clients]
-  );
   const hasDisconnected = useMemo(
     () => clients.some((c) => !c.connected),
     [clients]
@@ -264,7 +260,7 @@ export const McpServicesConsole: React.FC<McpServicesConsoleProps> = ({
               }`}
             >
               {status?.enabled
-                ? t("mcp.status_running", { count: liveClientCount })
+                ? t("mcp.status_enabled")
                 : t("mcp.status_stopped")}
             </span>
             <IconButton

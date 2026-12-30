@@ -113,7 +113,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
         aria-label={ariaLabel || title}
         style={lockedStyle}
         onClick={handleClick}
-        className={`relative inline-flex items-center justify-center shrink-0 overflow-hidden select-none transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-ct-ring cursor-pointer border box-border disabled:opacity-40 disabled:cursor-not-allowed disabled:pointer-events-none ${borderClasses} ${toneClasses} ${sizeSpec.box} ${className}`}
+        className={`relative inline-flex items-center justify-center shrink-0 overflow-hidden select-none transition-[background-color,border-color,color,box-shadow,opacity] duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-ct-ring cursor-pointer border box-border disabled:opacity-40 disabled:cursor-not-allowed disabled:pointer-events-none ${borderClasses} ${toneClasses} ${sizeSpec.box} ${className}`}
         {...rest}
       >
         <span

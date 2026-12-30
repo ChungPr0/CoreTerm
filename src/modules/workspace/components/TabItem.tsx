@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import type { TerminalTabItem } from "@/shared/types/ipc";
+import { useMcpStore } from "@/modules/mcp";
 import type { TabWidthMode } from "@/modules/settings";
 import { useI18n } from "@/shared/i18n";
 import { IconButton, ShellIcon, useTooltipSlot } from "@/shared/ui";
@@ -103,7 +104,24 @@ export const TabItem: React.FC<TabItemProps> = ({
     return () => window.cancelAnimationFrame(raf);
   }, [isRenaming, tab.title]);
 
-  const status = getTabStatusIndicator(tab.state, t);
+  const mcpStatus = useMcpStore((s) => (isMcp ? s.status : null));
+  const mcpClientCount = isMcp
+    ? (mcpStatus?.connected_clients ?? []).filter((c) => c.connected).length
+    : 0;
+  const status = useMemo(() => {
+    if (!isMcp) return getTabStatusIndicator(tab.state, t);
+    return mcpStatus?.enabled
+      ? {
+          dotClass: "bg-ct-success",
+          textClass: "text-ct-success-fg",
+          label: t("mcp.status_running_short"),
+        }
+      : {
+          dotClass: "bg-ct-fg-subtle",
+          textClass: "text-ct-fg-muted",
+          label: t("mcp.status_stopped"),
+        };
+  }, [isMcp, mcpStatus?.enabled, tab.state, t]);
   const isConnecting = isTabConnecting(tab);
   const isOffline = isTabOffline(tab);
   const titleText = formatTabTooltipTitle(tab, status.label, t);
@@ -112,20 +130,26 @@ export const TabItem: React.FC<TabItemProps> = ({
     ? "editor"
     : isExplorer
       ? "explorer"
-      : isRemoteHost
-        ? tab.tabKind === "sftp"
-          ? "sftp"
-          : "ssh"
-        : null;
+      : isMcp
+        ? "mcp"
+        : isRemoteHost
+          ? tab.tabKind === "sftp"
+            ? "sftp"
+            : "ssh"
+          : null;
   const disableTip = isDragged || isRenaming || suppressTooltip;
-  const forwardCount = tab.activeForwards?.length ?? 0;
+  const forwardCount = isMcp
+    ? (mcpStatus?.active_tunnels.length ?? 0)
+    : (tab.activeForwards?.length ?? 0);
 
   const cardSubtitle =
     cardKind === "editor"
       ? tab.editorFile?.path || tab.hostSubtitle
       : cardKind === "explorer"
         ? tab.initialCwd || (tab.hostSubtitle !== "Local" ? tab.hostSubtitle : "")
-        : tab.hostSubtitle;
+        : cardKind === "mcp"
+          ? t("mcp.clients_connected", { count: mcpClientCount })
+          : tab.hostSubtitle;
 
   const tabTooltipCard = useMemo(() => {
     if (!cardKind) return null;

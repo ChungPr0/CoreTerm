@@ -252,7 +252,7 @@ export function useTerminalSession({
     };
 
     const onDataDisposable = term.onData((data) => {
-      enqueueStdin(Array.from(textEncoder.encode(paste.filterStdinData(data))));
+      enqueueStdin(Array.from(textEncoder.encode(data)));
     });
     const onBinaryDisposable = term.onBinary((binaryStr) => {
       const bytes = new Uint8Array(binaryStr.length);

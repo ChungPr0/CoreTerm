@@ -159,25 +159,8 @@ async fn handle_http_connection(
                 .filter(|s| !s.is_empty())
                 .map(ToString::to_string);
             let is_init = is_jsonrpc_initialize(&req.body);
-
-            // MCP 2025-03-26: return 404 on unknown Mcp-Session-Id so clients re-initialize instead of spawning ghost sessions.
-            if !is_init {
-                if let Some(ref sid) = incoming_sid {
-                    if !svc.has_http_session(sid) {
-                        let _ = write_http_response(
-                            &mut stream,
-                            404,
-                            "Not Found",
-                            None,
-                            "Unknown or expired Mcp-Session-Id",
-                        )
-                        .await;
-                        return;
-                    }
-                }
-            }
-
             let is_stateless_one_shot = !is_init && incoming_sid.is_none();
+            // Seamlessly re-activate idle or post-restart Mcp-Session-Id values so existing chat sessions survive restarts.
             let session_for_call = if is_init { None } else { incoming_sid };
             let (resolved_sid, resp_opt) = svc
                 .handle_http_rpc(session_for_call, "HTTP Stream", &req.body)

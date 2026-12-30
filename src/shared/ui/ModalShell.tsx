@@ -1,5 +1,7 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { getTabbableElements, trapTabWithin } from "@/shared/utils/focusTrap";
+
+const MODAL_EXIT_MS = 120;
 
 interface ModalShellProps {
   isOpen: boolean;
@@ -62,6 +64,17 @@ export const ModalShell: React.FC<ModalShellProps> = ({
 }) => {
   const panelRef = useRef<HTMLDivElement | null>(null);
   const backdropMouseDownRef = useRef(false);
+  const [rendered, setRendered] = useState(isOpen);
+
+  useEffect(() => {
+    if (isOpen) {
+      setRendered(true);
+      return;
+    }
+    if (!rendered) return;
+    const timer = window.setTimeout(() => setRendered(false), MODAL_EXIT_MS);
+    return () => window.clearTimeout(timer);
+  }, [isOpen, rendered]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -133,15 +146,19 @@ export const ModalShell: React.FC<ModalShellProps> = ({
     return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [isOpen, onClose, closeDisabled, closeOnEscape]);
 
-  if (!isOpen) return null;
+  if (!rendered && !isOpen) return null;
+
+  const isClosing = !isOpen;
 
   return (
     <div
       data-modal-root="true"
       onMouseDown={(e) => {
+        if (isClosing) return;
         backdropMouseDownRef.current = e.button === 0 && e.target === e.currentTarget;
       }}
       onClick={(e) => {
+        if (isClosing) return;
         const startedOnBackdrop = backdropMouseDownRef.current;
         backdropMouseDownRef.current = false;
         if (
@@ -155,13 +172,17 @@ export const ModalShell: React.FC<ModalShellProps> = ({
           onClose?.();
         }
       }}
-      className={`${positionClassName} ${zIndexClass} ${backdropClassName} flex ${containerClassName}`}
+      className={`${positionClassName} ${zIndexClass} ${backdropClassName} flex ${containerClassName} ${
+        isClosing ? "pointer-events-none animate-modal-backdrop-out" : "animate-modal-backdrop-in"
+      }`}
     >
       <div
         ref={panelRef}
-        data-modal-panel="true"
+        data-modal-panel={isClosing ? undefined : "true"}
         tabIndex={-1}
-        className={`outline-none ${panelClassName}`}
+        className={`outline-none ${panelClassName} ${
+          isClosing ? "animate-modal-panel-out" : "animate-modal-panel-in"
+        }`}
       >
         {children}
       </div>

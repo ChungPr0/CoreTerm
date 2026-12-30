@@ -42,7 +42,7 @@ export const MenuItemButton = forwardRef<HTMLButtonElement, MenuItemButtonProps>
         type={type}
         tabIndex={tabIndex}
         disabled={disabled}
-        className={`w-full flex items-center justify-between gap-2 text-left text-xs select-none transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ct-ring ${padClass} ${toneClass} ${className}`}
+        className={`w-full flex items-center justify-between gap-2 text-left text-xs select-none transition-[background-color,color,opacity] duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-ct-ring ${padClass} ${toneClass} ${className}`}
         {...rest}
       >
         {children}

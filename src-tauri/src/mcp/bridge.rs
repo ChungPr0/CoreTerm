@@ -1,4 +1,5 @@
 use std::io::{self, BufRead, BufReader, Write};
+use std::process::Stdio;
 use std::time::{Duration, Instant};
 
 use crate::infra::os::startup::BACKGROUND_LAUNCH_FLAG;
@@ -12,7 +13,13 @@ use super::protocol::{
 pub const MCP_BRIDGE_FLAG: &str = "--mcp";
 const AUTO_WAKE_COOLDOWN: Duration = Duration::from_secs(10);
 const AUTO_WAKE_POLL_INTERVAL: Duration = Duration::from_millis(100);
-const AUTO_WAKE_MAX_WAIT: Duration = Duration::from_secs(3);
+const AUTO_WAKE_MAX_WAIT: Duration = Duration::from_secs(15);
+#[cfg(windows)]
+const PIPE_BUSY_ERROR_CODE: i32 = 231;
+#[cfg(windows)]
+const PIPE_BUSY_RETRY_WAIT: Duration = Duration::from_millis(25);
+#[cfg(windows)]
+const PIPE_BUSY_MAX_RETRIES: usize = 20;
 
 /// Lightweight `coreterm.exe --mcp` stdio JSON-RPC 2.0 relay that connects lazily to the GUI Named Pipe.
 #[cfg(windows)]
@@ -23,7 +30,7 @@ pub fn run_mcp_stdio_bridge() -> i32 {
     let mut stdin_lock = stdin.lock();
     let mut stdout_lock = stdout.lock();
 
-    let mut pipe: Option<BufReader<std::fs::File>> = try_open_pipe(&pipe_name);
+    let mut pipe: Option<BufReader<std::fs::File>> = None;
     let mut cached_initialize: Option<String> = None;
     let mut last_auto_wake: Option<Instant> = None;
     let mut line = String::new();
@@ -159,7 +166,11 @@ fn try_auto_wake_and_open_pipe(
     let exe = std::env::current_exe().ok()?;
     use std::os::windows::process::CommandExt;
     let mut cmd = std::process::Command::new(exe);
+    // Detach stdio so the background GUI never inherits or writes logs onto the MCP JSON-RPC stdout pipe.
     cmd.arg(BACKGROUND_LAUNCH_FLAG)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
         .creation_flags(crate::infra::os::CREATE_NO_WINDOW);
     if cmd.spawn().is_err() {
         return None;
@@ -177,12 +188,23 @@ fn try_auto_wake_and_open_pipe(
 
 #[cfg(windows)]
 fn try_open_pipe(pipe_name: &str) -> Option<BufReader<std::fs::File>> {
-    std::fs::OpenOptions::new()
-        .read(true)
-        .write(true)
-        .open(pipe_name)
-        .ok()
-        .map(BufReader::new)
+    for attempt in 0..=PIPE_BUSY_MAX_RETRIES {
+        match std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(pipe_name)
+        {
+            Ok(file) => return Some(BufReader::new(file)),
+            Err(err)
+                if err.raw_os_error() == Some(PIPE_BUSY_ERROR_CODE)
+                    && attempt < PIPE_BUSY_MAX_RETRIES =>
+            {
+                std::thread::sleep(PIPE_BUSY_RETRY_WAIT);
+            }
+            Err(_) => return None,
+        }
+    }
+    None
 }
 
 #[cfg(windows)]

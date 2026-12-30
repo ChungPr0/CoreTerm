@@ -152,7 +152,7 @@ export const McpSettingsSection: React.FC<McpSettingsSectionProps> = ({ query })
 
   const renderEndpointRow = (title: string, url: string) => (
     <SettingsRow key={title} title={title}>
-      <div className={`flex flex-wrap items-center justify-end gap-2 ${enabled ? "" : "opacity-60"}`}>
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <code className="px-2 py-1 rounded-ct-sm border border-ct-border-subtle bg-ct-panel text-[11px] font-mono text-ct-fg-secondary select-text">
           {url}
         </code>
@@ -279,9 +279,9 @@ export const McpSettingsSection: React.FC<McpSettingsSectionProps> = ({ query })
             {renderEndpointRow("SSE", sseUrl)}
             {renderEndpointRow("HTTP Stream", streamUrl)}
 
-            <SettingsRow title={t("mcp.http_token_label")} stacked>
-              <div className={`flex flex-wrap items-center gap-2 ${enabled ? "" : "opacity-60"}`}>
-                <code className="px-2 py-1 rounded-ct-sm border border-ct-border-subtle bg-ct-panel text-[11px] font-mono text-ct-fg-secondary select-text max-w-full truncate">
+            <SettingsRow title={t("mcp.http_token_label")}>
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <code className="px-2 py-1 rounded-ct-sm border border-ct-border-subtle bg-ct-panel text-[11px] font-mono text-ct-fg-secondary select-text max-w-[240px] sm:max-w-[300px] truncate">
                   {showToken ? status?.http_token || "—" : maskToken(status?.http_token || "")}
                 </code>
                 <IconButton
@@ -291,19 +291,6 @@ export const McpSettingsSection: React.FC<McpSettingsSectionProps> = ({ query })
                   title={showToken ? t("mcp.http_hide_token") : t("mcp.http_show_token")}
                   icon={showToken ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                 />
-                <Button
-                  variant="outline"
-                  size="xs"
-                  disabled={!status?.http_token}
-                  leftIcon={<Copy className="w-3 h-3" />}
-                  onClick={async () => {
-                    if (!status?.http_token) return;
-                    await copyText(status.http_token);
-                    alert.success(t("mcp.copied_token"));
-                  }}
-                >
-                  {t("common.copy")}
-                </Button>
                 <Button
                   variant={confirmRegen ? "danger" : "outline"}
                   size="xs"
@@ -320,6 +307,19 @@ export const McpSettingsSection: React.FC<McpSettingsSectionProps> = ({ query })
                   }}
                 >
                   {confirmRegen ? t("mcp.http_regen_confirm") : t("mcp.http_regen_token")}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="xs"
+                  disabled={!status?.http_token}
+                  leftIcon={<Copy className="w-3 h-3" />}
+                  onClick={async () => {
+                    if (!status?.http_token) return;
+                    await copyText(status.http_token);
+                    alert.success(t("mcp.copied_token"));
+                  }}
+                >
+                  {t("common.copy")}
                 </Button>
               </div>
             </SettingsRow>

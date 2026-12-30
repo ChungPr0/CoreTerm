@@ -126,6 +126,37 @@ fn expires_idle_http_stream_sessions_without_touching_active_or_sse() {
 }
 
 #[tokio::test]
+async fn http_stream_recovers_expired_and_post_restart_session_ids() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let (svc, _) = make_test_service(dir.path(), "recover");
+
+    let call_body = r#"{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"coreterm_status","arguments":{}}}"#;
+
+    // Unknown post-restart Mcp-Session-Id is transparently re-registered rather than rejected with 404.
+    let (sid, resp) = svc
+        .handle_http_rpc(Some("resumed-session-1".to_string()), "HTTP Stream", call_body)
+        .await;
+    assert_eq!(sid, "resumed-session-1");
+    assert!(resp.expect("json response").contains("\"isError\":false"));
+    assert!(svc.has_http_session("resumed-session-1"));
+
+    // After idle expiration, the next call on the same Mcp-Session-Id re-activates it seamlessly.
+    let future_now = now_ms() + HTTP_STREAM_IDLE_TIMEOUT_MS + 1_000;
+    assert_eq!(
+        svc.expire_idle_http_stream_sessions(future_now, HTTP_STREAM_IDLE_TIMEOUT_MS),
+        1
+    );
+    assert!(!svc.has_http_session("resumed-session-1"));
+
+    let (sid2, resp2) = svc
+        .handle_http_rpc(Some("resumed-session-1".to_string()), "HTTP Stream", call_body)
+        .await;
+    assert_eq!(sid2, "resumed-session-1");
+    assert!(resp2.expect("json response").contains("\"isError\":false"));
+    assert!(svc.has_http_session("resumed-session-1"));
+}
+
+#[tokio::test]
 async fn background_preference_persists_across_mcp_enable_toggle() {
     let dir = tempfile::tempdir().expect("tempdir");
     let (svc, _) = make_test_service(dir.path(), "bg");

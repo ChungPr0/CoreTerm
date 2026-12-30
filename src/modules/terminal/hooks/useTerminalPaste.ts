@@ -36,21 +36,6 @@ export function useTerminalPaste({
   };
 
   const lastShortcutPasteAtRef = useRef(-Infinity);
-  const lastCtrlVStdinAtRef = useRef(-Infinity);
-  const cancelNextPasteQuotedInsertRef = useRef(false);
-
-  const performTerminalPaste = useCallback((term: Terminal, text: string) => {
-    // If Ctrl+V (\x16 quoted-insert) went to stdin right before a bracketed paste, arm onData to prepend \x07 (Ctrl+G) inside the exact same IPC write as \x1b[200~ so async Tauri invoke scheduling can never invert their arrival order.
-    if (
-      Boolean(term.modes?.bracketedPasteMode) &&
-      performance.now() - lastCtrlVStdinAtRef.current <= 5000
-    ) {
-      lastCtrlVStdinAtRef.current = -Infinity;
-      cancelNextPasteQuotedInsertRef.current = true;
-    }
-    term.paste(text);
-    cancelNextPasteQuotedInsertRef.current = false;
-  }, []);
 
   const requestPasteText = useCallback(
     (rawText: string) => {
@@ -65,10 +50,10 @@ export function useTerminalPaste({
         setPendingPaste(plan);
         return;
       }
-      performTerminalPaste(term, plan.text);
+      term.paste(plan.text);
       term.focus();
     },
-    [performTerminalPaste, terminalRef]
+    [terminalRef]
   );
 
   const requestPasteTextRef = useRef(requestPasteText);
@@ -95,29 +80,16 @@ export function useTerminalPaste({
     [suppressAutoFocusRef]
   );
 
-  const filterStdinData = useCallback((data: string): string => {
-    if (cancelNextPasteQuotedInsertRef.current && data.startsWith("\x1b[200~")) {
-      cancelNextPasteQuotedInsertRef.current = false;
-      return `\x07${data}`;
-    }
-    if (data === "\x16") {
-      lastCtrlVStdinAtRef.current = performance.now();
-    } else if (!data.startsWith("\x1b[200~")) {
-      lastCtrlVStdinAtRef.current = -Infinity;
-    }
-    return data;
-  }, []);
-
   const confirmPendingPaste = useCallback(() => {
     setPendingPaste((current) => {
       const term = terminalRef.current;
       if (current && term) {
-        performTerminalPaste(term, current.text);
+        term.paste(current.text);
         window.requestAnimationFrame(() => term.focus());
       }
       return null;
     });
-  }, [performTerminalPaste, terminalRef]);
+  }, [terminalRef]);
 
   const cancelPendingPaste = useCallback(() => {
     setPendingPaste(null);
@@ -135,7 +107,6 @@ export function useTerminalPaste({
     requestPasteText,
     triggerShortcutPaste,
     handleNativePaste,
-    filterStdinData,
     confirmPendingPaste,
     cancelPendingPaste,
     resetPendingPaste,

@@ -36,6 +36,7 @@ interface AlertApi {
 
 const DEFAULT_DURATION_MS = ALERT_DEFAULT_DURATION_MS;
 const MAX_ALERTS = ALERT_MAX_VISIBLE;
+const ALERT_EXIT_MS = 140;
 
 const AlertContext = createContext<AlertApi | null>(null);
 
@@ -71,18 +72,43 @@ const AlertCard: React.FC<{
 }> = ({ item, onDismiss }) => {
   const { t } = useI18n();
   const [paused, setPaused] = useState(false);
+  const [exiting, setExiting] = useState(false);
   const remainingRef = useRef(item.duration);
   const startedAtRef = useRef(Date.now());
+  const exitTimerRef = useRef<number | null>(null);
+
+  const startDismiss = useCallback(() => {
+    setExiting((prev) => {
+      if (prev) return prev;
+      exitTimerRef.current = window.setTimeout(() => {
+        onDismiss(item.id);
+      }, ALERT_EXIT_MS);
+      return true;
+    });
+  }, [item.id, onDismiss]);
+
+  useEffect(() => {
+    return () => {
+      if (exitTimerRef.current !== null) {
+        window.clearTimeout(exitTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     remainingRef.current = item.duration;
+    if (exitTimerRef.current !== null) {
+      window.clearTimeout(exitTimerRef.current);
+      exitTimerRef.current = null;
+    }
+    setExiting(false);
   }, [item.duration, item.resetSeq]);
 
   useEffect(() => {
-    if (paused) return;
+    if (paused || exiting) return;
     startedAtRef.current = Date.now();
     const timer = window.setTimeout(() => {
-      onDismiss(item.id);
+      startDismiss();
     }, remainingRef.current);
 
     return () => {
@@ -92,7 +118,7 @@ const AlertCard: React.FC<{
         remainingRef.current - (Date.now() - startedAtRef.current)
       );
     };
-  }, [item.id, item.resetSeq, paused, onDismiss]);
+  }, [item.id, item.resetSeq, paused, exiting, startDismiss]);
 
   const style = KIND_STYLES[item.kind];
 
@@ -101,7 +127,9 @@ const AlertCard: React.FC<{
       role="alert"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
-      className={`pointer-events-auto relative overflow-hidden rounded-ct-lg border shadow-ct-popover backdrop-blur-md px-3 py-2.5 text-xs flex items-start gap-2.5 ${style.border}`}
+      className={`pointer-events-auto relative overflow-hidden rounded-ct-lg border shadow-ct-popover backdrop-blur-md px-3 py-2.5 text-xs flex items-start gap-2.5 ${style.border} ${
+        exiting ? "animate-toast-out pointer-events-none" : "animate-toast-in"
+      }`}
     >
       {style.icon}
       <p className="flex-1 min-w-0 leading-relaxed break-words select-text">
@@ -109,7 +137,7 @@ const AlertCard: React.FC<{
       </p>
       <IconButton
         size="xs"
-        onClick={() => onDismiss(item.id)}
+        onClick={startDismiss}
         title={t("common.close")}
         icon={<X className="w-3.5 h-3.5" />}
       />
@@ -118,7 +146,7 @@ const AlertCard: React.FC<{
         style={{
           transformOrigin: "left center",
           animation: `alert-progress ${item.duration}ms linear forwards`,
-          animationPlayState: paused ? "paused" : "running",
+          animationPlayState: paused || exiting ? "paused" : "running",
         }}
         className={`absolute bottom-0 left-0 right-0 h-[2px] ${style.bar}`}
       />

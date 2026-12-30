@@ -22,6 +22,8 @@ export interface MeasurableButtonElement {
     minHeight: string;
     maxHeight: string;
   };
+  offsetWidth?: number;
+  offsetHeight?: number;
   getBoundingClientRect: () => { width: number; height: number };
 }
 
@@ -82,10 +84,13 @@ export function syncLockedButtonDimensions(
   }
 
   const rect = el.getBoundingClientRect();
-  if (rect.width > 0 && rect.height > 0) {
+  // Never lock smaller than layout box when an ancestor has a CSS scale transform.
+  const rawWidth = Math.max(rect.width, el.offsetWidth ?? 0);
+  const rawHeight = Math.max(rect.height, el.offsetHeight ?? 0);
+  if (rawWidth > 0 && rawHeight > 0) {
     state.dims = {
-      width: Math.round(rect.width * 100) / 100,
-      height: Math.round(rect.height * 100) / 100,
+      width: Math.round(rawWidth * 100) / 100,
+      height: Math.round(rawHeight * 100) / 100,
     };
     applySizeStyle(el, state.dims);
     return true;

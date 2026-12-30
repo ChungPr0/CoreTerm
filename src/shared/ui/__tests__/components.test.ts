@@ -118,6 +118,24 @@ describe("Shared UI Form Components", () => {
       expect(syncLockedButtonDimensions(mockEl, state, "vi")).toBe(true);
       expect(state.dims).toEqual({ width: 108.5, height: 32 });
       expect(mockEl.style.width).toBe("108.5px");
+
+      // Ancestor CSS scale transform must not lock button smaller than layout box
+      const scaledEl: MeasurableButtonElement = {
+        style: {
+          width: "",
+          minWidth: "",
+          maxWidth: "",
+          height: "",
+          minHeight: "",
+          maxHeight: "",
+        },
+        offsetWidth: 100,
+        offsetHeight: 32,
+        getBoundingClientRect: () => ({ width: 97, height: 31.04 }),
+      };
+      const scaledState: DimensionLockState = { dims: null, locale: "vi" };
+      expect(syncLockedButtonDimensions(scaledEl, scaledState, "vi")).toBe(true);
+      expect(scaledState.dims).toEqual({ width: 100, height: 32 });
       expect(mockEl.style.minWidth).toBe("108.5px");
       expect(mockEl.style.maxWidth).toBe("108.5px");
       expect(mockEl.style.height).toBe("32px");

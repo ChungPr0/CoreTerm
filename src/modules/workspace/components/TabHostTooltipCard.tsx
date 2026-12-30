@@ -1,5 +1,5 @@
 import React from "react";
-import { FileText, FolderOpen, FolderSync, Server } from "lucide-react";
+import { FileText, FolderOpen, FolderSync, Plug, Server } from "lucide-react";
 import { sanitizeTooltipText } from "@/shared/ui";
 import type { SessionState, TerminalTabItem } from "@/shared/types/ipc";
 import { isLocalTerminalTab } from "../utils/tabHelpers";
@@ -84,7 +84,7 @@ export function formatTabTooltipTitle(
   return `${tab.title} (${tab.hostSubtitle}) — ${statusLabel}`;
 }
 
-export type TabTooltipCardKind = "ssh" | "sftp" | "explorer" | "editor";
+export type TabTooltipCardKind = "ssh" | "sftp" | "explorer" | "editor" | "mcp";
 
 interface TabHostTooltipCardProps {
   kind: TabTooltipCardKind;
@@ -123,7 +123,9 @@ export const TabHostTooltipCard: React.FC<TabHostTooltipCardProps> = ({
         ? t("sftp.title")
         : kind === "explorer"
           ? t("explorer.title")
-          : t("editor.title");
+          : kind === "mcp"
+            ? t("mcp.badge_label")
+            : t("editor.title");
 
   const showFooterBadges =
     (isSsh && sftpSplitOpen) ||
@@ -151,6 +153,8 @@ export const TabHostTooltipCard: React.FC<TabHostTooltipCardProps> = ({
               <FolderSync className="h-3.5 w-3.5" />
             ) : kind === "explorer" ? (
               <FolderOpen className="h-3.5 w-3.5" />
+            ) : kind === "mcp" ? (
+              <Plug className="h-3.5 w-3.5" />
             ) : (
               <FileText className="h-3.5 w-3.5" />
             )}
@@ -161,8 +165,12 @@ export const TabHostTooltipCard: React.FC<TabHostTooltipCardProps> = ({
             </div>
             {subtitle && (
               <div
-                className={`mt-0.5 font-mono text-[11px] leading-tight text-ct-fg-muted ${
-                  isPathSubtitle ? "line-clamp-2 break-all" : "truncate"
+                className={`mt-0.5 text-[11px] leading-tight text-ct-fg-muted ${
+                  kind === "mcp"
+                    ? "truncate"
+                    : isPathSubtitle
+                      ? "font-mono line-clamp-2 break-all"
+                      : "font-mono truncate"
                 }`}
               >
                 {sanitizeTooltipText(subtitle)}

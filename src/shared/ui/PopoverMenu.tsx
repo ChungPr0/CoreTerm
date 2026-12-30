@@ -119,7 +119,7 @@ export const PopoverMenu: React.FC<PopoverMenuProps> = ({
       data-popover-menu="true"
       style={portal ? { ...portalStyle, ...style } : style}
       onContextMenu={onContextMenu}
-      className={className}
+      className={`animate-menu-in ${className}`}
     >
       {children}
     </div>

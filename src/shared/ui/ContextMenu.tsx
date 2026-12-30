@@ -29,7 +29,7 @@ interface ContextMenuProps {
   onClose: () => void;
 }
 
-const MENU_PANEL_CLASS = `fixed ${UI_Z_INDEX.contextMenu} min-w-[228px] p-1.5 rounded-ct-xl bg-ct-elevated/95 backdrop-blur-md border border-ct-border shadow-ct-popover text-xs select-none`;
+const MENU_PANEL_CLASS = `fixed ${UI_Z_INDEX.contextMenu} min-w-[228px] p-1.5 rounded-ct-xl bg-ct-elevated/95 backdrop-blur-md border border-ct-border shadow-ct-popover text-xs select-none animate-menu-in`;
 
 function clampPosition(
   rawX: number,
