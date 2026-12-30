@@ -159,6 +159,7 @@ export const McpSettingsSection: React.FC<McpSettingsSectionProps> = ({ query })
         <Button
           variant="outline"
           size="xs"
+          instant
           leftIcon={<Copy className="w-3 h-3" />}
           onClick={async () => {
             await copyText(url);
@@ -286,6 +287,7 @@ export const McpSettingsSection: React.FC<McpSettingsSectionProps> = ({ query })
                 </code>
                 <IconButton
                   size="xs"
+                  instant
                   disabled={!status?.http_token}
                   onClick={() => setShowToken((v) => !v)}
                   title={showToken ? t("mcp.http_hide_token") : t("mcp.http_show_token")}
@@ -295,15 +297,17 @@ export const McpSettingsSection: React.FC<McpSettingsSectionProps> = ({ query })
                   variant={confirmRegen ? "danger" : "outline"}
                   size="xs"
                   leftIcon={<RefreshCw className="w-3 h-3" />}
+                  reserveLabels={[t("mcp.http_regen_token"), t("mcp.http_regen_confirm")]}
                   title={confirmRegen ? t("mcp.http_regen_confirm_title") : t("mcp.http_regen_token")}
-                  onClick={async () => {
+                  onClick={() => {
                     if (!confirmRegen) {
                       setConfirmRegen(true);
                       return;
                     }
                     setConfirmRegen(false);
-                    await regenerateHttpToken();
-                    alert.info(t("mcp.http_token_regenerated"));
+                    return regenerateHttpToken().then(() => {
+                      alert.info(t("mcp.http_token_regenerated"));
+                    });
                   }}
                 >
                   {confirmRegen ? t("mcp.http_regen_confirm") : t("mcp.http_regen_token")}
@@ -311,6 +315,7 @@ export const McpSettingsSection: React.FC<McpSettingsSectionProps> = ({ query })
                 <Button
                   variant="outline"
                   size="xs"
+                  instant
                   disabled={!status?.http_token}
                   leftIcon={<Copy className="w-3 h-3" />}
                   onClick={async () => {
@@ -341,6 +346,7 @@ export const McpSettingsSection: React.FC<McpSettingsSectionProps> = ({ query })
                     key={kind}
                     variant="outline"
                     size="sm"
+                    instant
                     onClick={async () => {
                       await copyText(configSnippets[kind]);
                       alert.success(t(copiedKey));
@@ -352,7 +358,9 @@ export const McpSettingsSection: React.FC<McpSettingsSectionProps> = ({ query })
                 <Button
                   variant="ghost"
                   size="sm"
+                  instant
                   leftIcon={<Code2 className="w-3.5 h-3.5" />}
+                  reserveLabels={[t("mcp.preview_config"), t("mcp.hide_preview")]}
                   onClick={() => setPreviewKind((cur) => (cur ? null : "sse"))}
                 >
                   {previewKind ? t("mcp.hide_preview") : t("mcp.preview_config")}
@@ -366,6 +374,7 @@ export const McpSettingsSection: React.FC<McpSettingsSectionProps> = ({ query })
                       <Button
                         key={kind}
                         size="xs"
+                        instant
                         variant={previewKind === kind ? "secondary" : "ghost"}
                         onClick={() => setPreviewKind(kind)}
                       >

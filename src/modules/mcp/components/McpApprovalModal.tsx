@@ -209,6 +209,7 @@ const McpApprovalCard = React.forwardRef<HTMLDivElement, McpApprovalCardProps>(
               </span>
               <IconButton
                 size="xs"
+                instant
                 onClick={async () => {
                   await copyText(request.detail);
                   alert.success(t("mcp.console_copied_payload"));

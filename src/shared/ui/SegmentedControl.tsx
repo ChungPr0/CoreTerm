@@ -1,10 +1,12 @@
 import React, { useRef } from "react";
+import { BaseButton } from "./BaseButton";
 
 export interface SegmentOption<T extends string = string> {
   value: T;
   label: React.ReactNode;
   icon?: React.ReactNode;
   disabled?: boolean;
+  loading?: boolean;
 }
 
 export interface SegmentedControlProps<T extends string = string> {
@@ -13,6 +15,7 @@ export interface SegmentedControlProps<T extends string = string> {
   options: Array<SegmentOption<T>>;
   size?: "sm" | "md";
   fullWidth?: boolean;
+  instant?: boolean;
   className?: string;
   disabled?: boolean;
   "aria-label"?: string;
@@ -24,6 +27,7 @@ export function SegmentedControl<T extends string = string>({
   options,
   size = "md",
   fullWidth = true,
+  instant = true,
   className = "",
   disabled = false,
   "aria-label": ariaLabel,
@@ -31,14 +35,16 @@ export function SegmentedControl<T extends string = string>({
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const containerSizeClasses = {
-    sm: "p-0.5 gap-1 rounded-ct-md text-xs",
-    md: "p-1 gap-1 rounded-ct-md text-xs",
+    sm: "h-7 p-0.5 gap-1 rounded-ct-md text-xs",
+    md: "h-8 p-0.5 gap-1 rounded-ct-md text-xs",
   }[size];
 
   const itemSizeClasses = {
-    sm: "py-1 px-2.5 rounded-ct-sm gap-1",
-    md: "py-1.5 px-3 rounded-ct-sm gap-1.5",
+    sm: "h-[22px] px-2.5 rounded-ct-sm gap-1.5",
+    md: "h-[26px] px-3 rounded-ct-sm gap-1.5",
   }[size];
+
+  const spinnerSizeClass = size === "sm" ? "w-3 h-3" : "w-3.5 h-3.5";
 
   const activeIdx = options.findIndex(
     (opt) => opt.value === value && !(disabled || opt.disabled)
@@ -65,7 +71,7 @@ export function SegmentedControl<T extends string = string>({
     <div
       role="radiogroup"
       aria-label={ariaLabel}
-      className={`${fullWidth ? "flex w-full" : "inline-flex w-auto"} items-center bg-ct-subtle rounded-ct-md border border-ct-border ${containerSizeClasses} ${className}`}
+      className={`${fullWidth ? "flex w-full" : "inline-flex w-auto"} items-center bg-ct-subtle border border-ct-border box-border select-none ${containerSizeClasses} ${className}`}
     >
       {options.map((opt, idx) => {
         const isSelected = opt.value === value;
@@ -73,15 +79,17 @@ export function SegmentedControl<T extends string = string>({
         const isTabStop = !isDisabled && idx === fallbackIdx;
 
         return (
-          <button
+          <BaseButton
             key={opt.value}
             ref={(el) => {
               itemRefs.current[idx] = el;
             }}
-            type="button"
             role="radio"
-            tabIndex={isTabStop ? 0 : -1}
-            aria-checked={isSelected}
+            instant={instant}
+            loading={opt.loading}
+            lockMode={fullWidth ? "stretch" : "fixed"}
+            lockKey={size}
+            spinnerClassName={spinnerSizeClass}
             disabled={isDisabled}
             onClick={() => !isDisabled && onChange(opt.value)}
             onKeyDown={(e) => {
@@ -93,15 +101,17 @@ export function SegmentedControl<T extends string = string>({
                 moveSelection(idx, -1);
               }
             }}
-            className={`${fullWidth ? "flex-1" : "shrink-0 whitespace-nowrap"} inline-flex items-center justify-center font-medium transition-all duration-150 select-none cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-ct-ring disabled:opacity-40 disabled:cursor-not-allowed ${itemSizeClasses} ${
+            className={`${fullWidth ? "flex-1 min-w-0" : "whitespace-nowrap"} inline-flex items-center justify-center font-medium focus-visible:ring-2 focus-visible:ring-ct-ring disabled:opacity-40 ${itemSizeClasses} ${
               isSelected
-                ? "bg-ct-accent text-ct-accent-on font-medium shadow-ct-sm"
+                ? "bg-ct-accent text-ct-accent-on shadow-ct-sm"
                 : "text-ct-fg-muted hover:text-ct-fg hover:bg-ct-hover"
             }`}
+            tabIndex={isTabStop ? 0 : -1}
+            aria-checked={isSelected}
           >
             {opt.icon && <span className="shrink-0 flex items-center">{opt.icon}</span>}
-            <span>{opt.label}</span>
-          </button>
+            <span className="truncate">{opt.label}</span>
+          </BaseButton>
         );
       })}
     </div>

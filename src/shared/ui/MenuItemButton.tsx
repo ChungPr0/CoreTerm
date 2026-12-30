@@ -1,9 +1,10 @@
-import React, { forwardRef } from "react";
+import { forwardRef } from "react";
+import { BaseButton, type BaseButtonProps } from "./BaseButton";
 
 export type MenuItemTone = "default" | "accent" | "danger" | "warning";
 
 export interface MenuItemButtonProps
-  extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  extends Omit<BaseButtonProps, "reserveContent" | "spinnerClassName"> {
   active?: boolean;
   tone?: MenuItemTone;
   compact?: boolean;
@@ -16,7 +17,10 @@ export const MenuItemButton = forwardRef<HTMLButtonElement, MenuItemButtonProps>
       tone = "default",
       compact = false,
       disabled = false,
-      type = "button",
+      loading = false,
+      instant = true,
+      lockMode = "stretch",
+      lockKey,
       tabIndex = -1,
       className = "",
       children,
@@ -24,29 +28,38 @@ export const MenuItemButton = forwardRef<HTMLButtonElement, MenuItemButtonProps>
     },
     ref
   ) => {
-    const padClass = compact ? "px-2 py-1 rounded-ct-sm" : "px-2.5 py-1.5 rounded-ct-md";
+    const boxClass = compact ? "h-7 px-2 rounded-ct-sm" : "h-8 px-2.5 rounded-ct-md";
+    const spinnerClass = compact ? "w-3 h-3" : "w-3.5 h-3.5";
+    const sizeKey = compact ? "compact" : "default";
+    const effectiveLockKey =
+      lockKey !== undefined ? `${sizeKey}::${String(lockKey)}` : sizeKey;
 
     const toneClass = disabled
-      ? "text-ct-fg-disabled cursor-not-allowed opacity-50"
+      ? "text-ct-fg-disabled"
       : tone === "danger"
-        ? "text-ct-danger-fg hover:bg-ct-danger-soft cursor-pointer"
+        ? "text-ct-danger-fg hover:bg-ct-danger-soft"
         : tone === "warning"
-          ? "text-ct-warning-fg hover:bg-ct-warning-soft cursor-pointer"
+          ? "text-ct-warning-fg hover:bg-ct-warning-soft"
           : active || tone === "accent"
-            ? "bg-ct-accent-soft text-ct-accent-fg font-medium cursor-pointer"
-            : "text-ct-fg-secondary hover:bg-ct-hover hover:text-ct-fg cursor-pointer";
+            ? "bg-ct-accent-soft text-ct-accent-fg font-medium"
+            : "text-ct-fg-secondary hover:bg-ct-hover hover:text-ct-fg";
 
     return (
-      <button
+      <BaseButton
         ref={ref}
-        type={type}
         tabIndex={tabIndex}
         disabled={disabled}
-        className={`w-full flex items-center justify-between gap-2 text-left text-xs select-none transition-[background-color,color,opacity] duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-ct-ring ${padClass} ${toneClass} ${className}`}
+        loading={loading}
+        instant={instant}
+        lockMode={lockMode}
+        lockKey={effectiveLockKey}
+        spinnerClassName={spinnerClass}
+        contentClassName="w-full justify-between"
+        className={`w-full flex items-center justify-between gap-2 text-left text-xs whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ct-ring disabled:opacity-50 ${boxClass} ${toneClass} ${className}`}
         {...rest}
       >
         {children}
-      </button>
+      </BaseButton>
     );
   }
 );

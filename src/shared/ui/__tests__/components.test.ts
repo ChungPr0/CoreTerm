@@ -4,11 +4,14 @@ import { describe, expect, it, vi } from "vitest";
 import { BUTTON_MIN_SPIN_MS } from "@/shared/defaults";
 import {
   ActionModal,
+  BaseButton,
+  BreadcrumbItem,
   Button,
   Checkbox,
   IconButton,
   Input,
   MenuItemButton,
+  resolveButtonLockMode,
   SegmentedControl,
   Select,
   Switch,
@@ -146,11 +149,69 @@ describe("Shared UI Form Components", () => {
       expect(state.dims).toEqual({ width: 108.5, height: 32 });
       expect(mockEl.style.width).toBe("108.5px");
 
-      // Locale switch (vi -> en) unlocks once and locks to new localized label size
+      // Locale or size signature switch unlocks once and locks to new size
       currentRect = { width: 76, height: 32 };
       expect(syncLockedButtonDimensions(mockEl, state, "en")).toBe(true);
       expect(state.dims).toEqual({ width: 76, height: 32 });
       expect(mockEl.style.width).toBe("76px");
+
+      // Stretch mode locks height strictly while keeping width responsive to container
+      const stretchEl: MeasurableButtonElement = {
+        style: {
+          width: "200px",
+          minWidth: "200px",
+          maxWidth: "200px",
+          height: "",
+          minHeight: "",
+          maxHeight: "",
+        },
+        getBoundingClientRect: () => ({ width: 240, height: 32 }),
+      };
+      const stretchState: DimensionLockState = { dims: null, locale: "vi::stretch" };
+      expect(syncLockedButtonDimensions(stretchEl, stretchState, "vi::stretch", false)).toBe(
+        true
+      );
+      expect(stretchEl.style.height).toBe("32px");
+      expect(stretchEl.style.minHeight).toBe("32px");
+      expect(stretchEl.style.maxHeight).toBe("32px");
+      expect(stretchEl.style.width).toBe("");
+      expect(stretchEl.style.minWidth).toBe("");
+      expect(stretchEl.style.maxWidth).toBe("");
+
+      expect(resolveButtonLockMode("auto", "px-2")).toBe("fixed");
+      expect(resolveButtonLockMode("auto", "w-full justify-between")).toBe("stretch");
+      expect(resolveButtonLockMode("auto", "flex-1 min-w-0")).toBe("stretch");
+      expect(resolveButtonLockMode("fixed", "w-full")).toBe("fixed");
+    });
+
+    it("renders unified BaseButton centered spinner and reserveLabels across all button types", () => {
+      expect(BaseButton.displayName).toBe("BaseButton");
+      expect(BreadcrumbItem.displayName).toBe("BreadcrumbItem");
+
+      const reserveHtml = renderToStaticMarkup(
+        React.createElement(
+          Button,
+          { reserveLabels: ["Tạo lại", "Xác nhận?"], instant: true },
+          "Tạo lại"
+        )
+      );
+      expect(reserveHtml).toContain("Xác nhận?");
+      expect(reserveHtml).toContain("[grid-area:1/1]");
+      expect(reserveHtml).not.toContain("data-button-spinner");
+
+      const menuBusyHtml = renderToStaticMarkup(
+        React.createElement(MenuItemButton, { loading: true }, "Rescan")
+      );
+      expect(menuBusyHtml).toContain("disabled");
+      expect(menuBusyHtml).toContain('aria-busy="true"');
+      expect(menuBusyHtml).toContain('data-button-spinner="true"');
+      expect(menuBusyHtml).toContain("h-8");
+
+      const crumbHtml = renderToStaticMarkup(
+        React.createElement(BreadcrumbItem, { active: false }, "Workspace")
+      );
+      expect(crumbHtml).toContain("h-5");
+      expect(crumbHtml).toContain("font-semibold");
     });
 
     it("detects promise-like return values accurately for async onClick handlers", () => {

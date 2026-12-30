@@ -5,6 +5,7 @@ export {
   type ActionModalSize,
 } from "./ActionModal";
 export { AlertProvider, useAlert, type AlertKind } from "./AlertProvider";
+export { BaseButton, type BaseButtonProps } from "./BaseButton";
 export { BreadcrumbItem, type BreadcrumbItemProps } from "./BreadcrumbItem";
 export { Button, type ButtonProps, type ButtonVariant, type ButtonSize } from "./Button";
 export { CaptionButton, type CaptionButtonProps } from "./CaptionButton";
@@ -43,6 +44,8 @@ export { ShellIcon, type ShellIconProps } from "./ShellIcon";
 export { Switch, type SwitchProps, type SwitchTone } from "./Switch";
 export {
   useLockedAsyncButton,
+  resolveButtonLockMode,
+  type ButtonLockMode,
   type LockedDimensions,
   type UseLockedAsyncButtonOptions,
   type UseLockedAsyncButtonResult,

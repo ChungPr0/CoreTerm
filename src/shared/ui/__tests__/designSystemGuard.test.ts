@@ -78,6 +78,23 @@ describe("Design System & Architecture Static Guard", () => {
     expect(scanViolations(files, RAW_BUTTON_RE)).toEqual([]);
   });
 
+  it("restricts raw <button> inside src/shared/ui strictly to BaseButton and excluded window/form controls", () => {
+    const allowedRawButtonFiles = new Set([
+      "shared/ui/BaseButton.tsx",
+      "shared/ui/CaptionButton.tsx",
+      "shared/ui/Input.tsx",
+      "shared/ui/Select.tsx",
+      "shared/ui/Switch.tsx",
+    ]);
+    const uiFiles = collectFiles(
+      path.join(SRC_ROOT, "shared", "ui"),
+      new Set([".ts", ".tsx"])
+    ).filter((f) => !allowedRawButtonFiles.has(relPath(f)));
+
+    expect(uiFiles.length).toBeGreaterThan(10);
+    expect(scanViolations(uiFiles, RAW_BUTTON_RE)).toEqual([]);
+  });
+
   it("forbids hardcoded #hex, rgb/rgba(), and hsl/hsla() colors outside src/shared/theme", () => {
     const allowedThemeFiles = new Set([
       "shared/theme/tokens.css",

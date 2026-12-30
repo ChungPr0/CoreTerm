@@ -1,6 +1,5 @@
 import React, { forwardRef } from "react";
-import { Loader2 } from "lucide-react";
-import { useLockedAsyncButton } from "./useLockedAsyncButton";
+import { BaseButton, type BaseButtonProps } from "./BaseButton";
 
 export type ButtonVariant =
   | "primary"
@@ -13,13 +12,13 @@ export type ButtonVariant =
 export type ButtonSize = "xs" | "sm" | "md" | "lg" | "icon";
 
 export interface ButtonProps
-  extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  extends Omit<BaseButtonProps, "reserveContent" | "spinnerClassName"> {
   variant?: ButtonVariant;
   size?: ButtonSize;
-  loading?: boolean;
   active?: boolean;
   leftIcon?: React.ReactNode;
   rightIcon?: React.ReactNode;
+  reserveLabels?: React.ReactNode[];
 }
 
 const SIZE_CLASSES: Record<ButtonSize, { box: string; gap: string; spinner: string }> = {
@@ -57,28 +56,17 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       variant = "secondary",
       size = "md",
       loading = false,
+      instant = false,
       active = false,
       leftIcon,
       rightIcon,
-      disabled = false,
+      reserveLabels,
+      lockKey,
       className = "",
-      style,
-      type = "button",
-      title,
-      onClick,
       ...rest
     },
     forwardedRef
   ) => {
-    const { ref, isBusy, isDisabled, lockedStyle, handleClick } =
-      useLockedAsyncButton({
-        disabled,
-        loading,
-        style,
-        onClick,
-        forwardedRef,
-      });
-
     const variantClasses = active
       ? "border-ct-accent-border bg-ct-accent-soft text-ct-accent-fg hover:bg-ct-accent-soft-hover active:bg-ct-accent-soft-hover font-medium shadow-ct-sm focus-visible:ring-2 focus-visible:ring-ct-ring"
       : {
@@ -97,40 +85,36 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         }[variant];
 
     const sizeSpec = SIZE_CLASSES[size];
+    const effectiveLockKey =
+      lockKey !== undefined ? `${size}::${String(lockKey)}` : size;
+
+    const renderInner = (labelNode: React.ReactNode) => (
+      <>
+        {leftIcon && <span className="shrink-0 flex items-center">{leftIcon}</span>}
+        {labelNode != null && labelNode !== false && (
+          <span className="truncate">{labelNode}</span>
+        )}
+        {rightIcon && <span className="shrink-0 flex items-center">{rightIcon}</span>}
+      </>
+    );
+
+    const reserveContent = reserveLabels?.map((lbl, idx) => (
+      <React.Fragment key={idx}>{renderInner(lbl)}</React.Fragment>
+    ));
 
     return (
-      <button
-        ref={ref}
-        type={type}
-        disabled={isDisabled}
-        aria-busy={isBusy || undefined}
-        data-tooltip={title || undefined}
-        style={lockedStyle}
-        onClick={handleClick}
-        className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden select-none whitespace-nowrap transition-[background-color,border-color,color,box-shadow,opacity] duration-150 ease-out focus:outline-none cursor-pointer border box-border disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none ${variantClasses} ${sizeSpec.box} ${className}`}
+      <BaseButton
+        ref={forwardedRef}
+        loading={loading}
+        instant={instant}
+        lockKey={effectiveLockKey}
+        spinnerClassName={sizeSpec.spinner}
+        reserveContent={reserveContent}
+        className={`inline-flex items-center justify-center whitespace-nowrap border disabled:opacity-50 ${variantClasses} ${sizeSpec.box} ${sizeSpec.gap} ${className}`}
         {...rest}
       >
-        <span
-          aria-hidden={isBusy || undefined}
-          className={`inline-flex items-center justify-center min-w-0 max-w-full ${sizeSpec.gap} ${
-            isBusy ? "invisible" : ""
-          }`}
-        >
-          {leftIcon && <span className="shrink-0 flex items-center">{leftIcon}</span>}
-          {children != null && children !== false && (
-            <span className="truncate">{children}</span>
-          )}
-          {rightIcon && <span className="shrink-0 flex items-center">{rightIcon}</span>}
-        </span>
-        {isBusy && (
-          <span
-            data-button-spinner="true"
-            className="pointer-events-none absolute inset-0 flex items-center justify-center"
-          >
-            <Loader2 className={`${sizeSpec.spinner} animate-spin shrink-0`} />
-          </span>
-        )}
-      </button>
+        {renderInner(children)}
+      </BaseButton>
     );
   }
 );

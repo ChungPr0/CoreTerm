@@ -13,6 +13,23 @@ export interface LockedDimensions {
   height: number;
 }
 
+export type ButtonLockMode = "auto" | "fixed" | "stretch";
+
+const FLEXIBLE_WIDTH_CLASS_RE = /\b(?:w-full|flex-1|grow)\b/;
+
+export function resolveButtonLockMode(
+  lockMode: ButtonLockMode | undefined,
+  className?: string
+): "fixed" | "stretch" {
+  if (lockMode === "fixed" || lockMode === "stretch") {
+    return lockMode;
+  }
+  if (className && FLEXIBLE_WIDTH_CLASS_RE.test(className)) {
+    return "stretch";
+  }
+  return "fixed";
+}
+
 export interface MeasurableButtonElement {
   style: {
     width: string;
@@ -37,17 +54,24 @@ export function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
 
 export function applySizeStyle(
   el: MeasurableButtonElement,
-  dims: LockedDimensions | null
+  dims: LockedDimensions | null,
+  lockWidth: boolean = true
 ): void {
   if (dims) {
-    const w = `${dims.width}px`;
     const h = `${dims.height}px`;
-    el.style.width = w;
-    el.style.minWidth = w;
-    el.style.maxWidth = w;
     el.style.height = h;
     el.style.minHeight = h;
     el.style.maxHeight = h;
+    if (lockWidth) {
+      const w = `${dims.width}px`;
+      el.style.width = w;
+      el.style.minWidth = w;
+      el.style.maxWidth = w;
+    } else {
+      el.style.width = "";
+      el.style.minWidth = "";
+      el.style.maxWidth = "";
+    }
   } else {
     el.style.width = "";
     el.style.minWidth = "";
@@ -65,21 +89,22 @@ export interface DimensionLockState {
 
 /**
  * Captures and locks a button's initial non-zero dimensions once for its lifetime,
- * unlocking to re-measure only when the application locale changes.
+ * unlocking to re-measure only when the lock signature (locale / size preset) changes.
  */
 export function syncLockedButtonDimensions(
   el: MeasurableButtonElement,
   state: DimensionLockState,
-  currentLocale: string
+  lockSignature: string,
+  lockWidth: boolean = true
 ): boolean {
-  if (state.locale !== currentLocale) {
-    state.locale = currentLocale;
+  if (state.locale !== lockSignature) {
+    state.locale = lockSignature;
     state.dims = null;
-    applySizeStyle(el, null);
+    applySizeStyle(el, null, lockWidth);
   }
 
   if (state.dims) {
-    applySizeStyle(el, state.dims);
+    applySizeStyle(el, state.dims, lockWidth);
     return true;
   }
 
@@ -92,7 +117,7 @@ export function syncLockedButtonDimensions(
       width: Math.round(rawWidth * 100) / 100,
       height: Math.round(rawHeight * 100) / 100,
     };
-    applySizeStyle(el, state.dims);
+    applySizeStyle(el, state.dims, lockWidth);
     return true;
   }
 
@@ -163,6 +188,10 @@ export function createAsyncClickController(
 export interface UseLockedAsyncButtonOptions {
   disabled?: boolean;
   loading?: boolean;
+  instant?: boolean;
+  lockMode?: ButtonLockMode;
+  lockKey?: string | number;
+  className?: string;
   style?: React.CSSProperties;
   onClick?: React.MouseEventHandler<HTMLButtonElement>;
   forwardedRef?: React.ForwardedRef<HTMLButtonElement>;
@@ -172,6 +201,7 @@ export interface UseLockedAsyncButtonResult {
   ref: (node: HTMLButtonElement | null) => void;
   isBusy: boolean;
   isDisabled: boolean;
+  resolvedLockMode: "fixed" | "stretch";
   lockedStyle: React.CSSProperties | undefined;
   handleClick: React.MouseEventHandler<HTMLButtonElement>;
 }
@@ -179,17 +209,27 @@ export interface UseLockedAsyncButtonResult {
 export function useLockedAsyncButton({
   disabled = false,
   loading = false,
+  instant = false,
+  lockMode = "auto",
+  lockKey,
+  className,
   style,
   onClick,
   forwardedRef,
 }: UseLockedAsyncButtonOptions): UseLockedAsyncButtonResult {
   const { locale } = useI18n();
+  const resolvedLockMode = resolveButtonLockMode(lockMode, className);
+  const lockWidth = resolvedLockMode === "fixed";
+  const lockSignature =
+    lockKey !== undefined && lockKey !== ""
+      ? `${locale}::${resolvedLockMode}::${String(lockKey)}`
+      : `${locale}::${resolvedLockMode}`;
+
   const elRef = useRef<HTMLButtonElement | null>(null);
   const lockStateRef = useRef<DimensionLockState>({
     dims: null,
-    locale,
+    locale: lockSignature,
   });
-  const [, setLockRevision] = useState(0);
 
   const [asyncPending, setAsyncPending] = useState(false);
   const [propCooldown, setPropCooldown] = useState(false);
@@ -269,12 +309,7 @@ export function useLockedAsyncButton({
     const el = elRef.current;
     if (!el) return;
 
-    const hadDims = lockStateRef.current.dims !== null;
-    const prevLocale = lockStateRef.current.locale;
-    if (syncLockedButtonDimensions(el, lockStateRef.current, locale)) {
-      if (!hadDims || prevLocale !== locale) {
-        setLockRevision((n) => n + 1);
-      }
+    if (syncLockedButtonDimensions(el, lockStateRef.current, lockSignature, lockWidth)) {
       return;
     }
 
@@ -283,18 +318,17 @@ export function useLockedAsyncButton({
     }
 
     const observer = new ResizeObserver(() => {
-      if (lockStateRef.current.dims) {
+      if (lockStateRef.current.dims && lockStateRef.current.locale === lockSignature) {
         observer.disconnect();
         return;
       }
-      if (syncLockedButtonDimensions(el, lockStateRef.current, locale)) {
-        setLockRevision((n) => n + 1);
+      if (syncLockedButtonDimensions(el, lockStateRef.current, lockSignature, lockWidth)) {
         observer.disconnect();
       }
     });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [locale]);
+  }, [lockSignature, lockWidth]);
 
   const isBusy = Boolean(loading) || propCooldown || asyncPending;
   const isDisabled = Boolean(disabled) || isBusy;
@@ -307,28 +341,41 @@ export function useLockedAsyncButton({
         return;
       }
       if (!onClick) return;
+      if (instant) {
+        onClick(e);
+        return;
+      }
       asyncControllerRef.current?.run(() => onClick(e));
     },
-    [disabled, loading, propCooldown, asyncPending, onClick]
+    [disabled, loading, propCooldown, asyncPending, instant, onClick]
   );
 
-  const dims = lockStateRef.current.dims;
+  const dims =
+    lockStateRef.current.locale === lockSignature ? lockStateRef.current.dims : null;
   const lockedStyle: React.CSSProperties | undefined = dims
-    ? {
-        ...style,
-        width: `${dims.width}px`,
-        minWidth: `${dims.width}px`,
-        maxWidth: `${dims.width}px`,
-        height: `${dims.height}px`,
-        minHeight: `${dims.height}px`,
-        maxHeight: `${dims.height}px`,
-      }
+    ? lockWidth
+      ? {
+          ...style,
+          width: `${dims.width}px`,
+          minWidth: `${dims.width}px`,
+          maxWidth: `${dims.width}px`,
+          height: `${dims.height}px`,
+          minHeight: `${dims.height}px`,
+          maxHeight: `${dims.height}px`,
+        }
+      : {
+          ...style,
+          height: `${dims.height}px`,
+          minHeight: `${dims.height}px`,
+          maxHeight: `${dims.height}px`,
+        }
     : style;
 
   return {
     ref: setRef,
     isBusy,
     isDisabled,
+    resolvedLockMode,
     lockedStyle,
     handleClick,
   };

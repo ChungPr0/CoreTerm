@@ -1,6 +1,5 @@
 import React, { forwardRef } from "react";
-import { Loader2 } from "lucide-react";
-import { useLockedAsyncButton } from "./useLockedAsyncButton";
+import { BaseButton, type BaseButtonProps } from "./BaseButton";
 
 export type IconButtonTone =
   | "default"
@@ -13,13 +12,12 @@ export type IconButtonTone =
 export type IconButtonSize = "xs" | "sm" | "md" | "lg";
 
 export interface IconButtonProps
-  extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  extends Omit<BaseButtonProps, "reserveContent" | "spinnerClassName"> {
   icon?: React.ReactNode;
   tone?: IconButtonTone;
   size?: IconButtonSize;
   bordered?: boolean;
   active?: boolean;
-  loading?: boolean;
 }
 
 type CanonicalTone = "neutral" | "accent" | "danger" | "success" | "warning";
@@ -45,27 +43,17 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
       bordered = false,
       active = false,
       loading = false,
-      type = "button",
+      instant = false,
+      lockMode = "fixed",
+      lockKey,
       tabIndex = -1,
       className = "",
-      style,
-      disabled = false,
       title,
       "aria-label": ariaLabel,
-      onClick,
       ...rest
     },
     forwardedRef
   ) => {
-    const { ref, isBusy, isDisabled, lockedStyle, handleClick } =
-      useLockedAsyncButton({
-        disabled,
-        loading,
-        style,
-        onClick,
-        forwardedRef,
-      });
-
     const canonicalTone = normalizeTone(tone);
 
     const toneClasses = active
@@ -101,38 +89,25 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
         : "border-transparent";
 
     const sizeSpec = SIZE_CLASSES[size];
+    const effectiveLockKey =
+      lockKey !== undefined ? `${size}::${String(lockKey)}` : size;
 
     return (
-      <button
-        ref={ref}
-        type={type}
+      <BaseButton
+        ref={forwardedRef}
         tabIndex={tabIndex}
-        disabled={isDisabled}
-        aria-busy={isBusy || undefined}
-        data-tooltip={title || undefined}
+        loading={loading}
+        instant={instant}
+        lockMode={lockMode}
+        lockKey={effectiveLockKey}
+        title={title}
         aria-label={ariaLabel || title}
-        style={lockedStyle}
-        onClick={handleClick}
-        className={`relative inline-flex items-center justify-center shrink-0 overflow-hidden select-none transition-[background-color,border-color,color,box-shadow,opacity] duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-ct-ring cursor-pointer border box-border disabled:opacity-40 disabled:cursor-not-allowed disabled:pointer-events-none ${borderClasses} ${toneClasses} ${sizeSpec.box} ${className}`}
+        spinnerClassName={sizeSpec.spinner}
+        className={`inline-flex items-center justify-center focus-visible:ring-2 focus-visible:ring-ct-ring border disabled:opacity-40 ${borderClasses} ${toneClasses} ${sizeSpec.box} ${className}`}
         {...rest}
       >
-        <span
-          aria-hidden={isBusy || undefined}
-          className={`inline-flex items-center justify-center ${
-            isBusy ? "invisible" : ""
-          }`}
-        >
-          {icon || children}
-        </span>
-        {isBusy && (
-          <span
-            data-button-spinner="true"
-            className="pointer-events-none absolute inset-0 flex items-center justify-center"
-          >
-            <Loader2 className={`${sizeSpec.spinner} animate-spin shrink-0`} />
-          </span>
-        )}
-      </button>
+        {icon || children}
+      </BaseButton>
     );
   }
 );
