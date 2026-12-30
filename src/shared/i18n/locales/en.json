@@ -51,6 +51,7 @@
     "password_mode": "Password Mode",
     "password_saved": "Save DPAPI",
     "password_prompt": "Ask Every Time",
+    "password_none": "No Password",
     "password_input": "Password",
     "password_kept": "Saved in Keyring",
     "select_key": "Select Key",

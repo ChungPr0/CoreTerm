@@ -47,7 +47,7 @@ CREATE TABLE IF NOT EXISTS host_profiles (
     created_at          TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
     updated_at          TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
     CHECK (
-        (auth_method = 'PASSWORD' AND password_mode IN ('SAVED', 'PROMPT_EVERY_TIME')) OR
+        (auth_method = 'PASSWORD' AND password_mode IN ('SAVED', 'PROMPT_EVERY_TIME', 'NONE')) OR
         (auth_method = 'SSH_KEY')
     )
 );
@@ -121,6 +121,7 @@ pub fn configure_and_migrate(conn: &Connection) -> CoreResult<()> {
         }
     }
     conn.execute("DROP TABLE IF EXISTS app_settings", [])?;
+    migrate_host_profiles_allow_password_none(conn)?;
     let _ = conn.execute(
         "INSERT OR IGNORE INTO host_groups (name) SELECT DISTINCT TRIM(group_name) FROM host_profiles WHERE TRIM(group_name) <> ''",
         [],
@@ -128,8 +129,77 @@ pub fn configure_and_migrate(conn: &Connection) -> CoreResult<()> {
     Ok(())
 }
 
+fn migrate_host_profiles_allow_password_none(conn: &Connection) -> CoreResult<()> {
+    let table_sql: Option<String> = conn
+        .query_row(
+            "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'host_profiles'",
+            [],
+            |r| r.get(0),
+        )
+        .ok();
+    let Some(sql) = table_sql else {
+        return Ok(());
+    };
+    if !sql.contains("password_mode IN ('SAVED', 'PROMPT_EVERY_TIME')") {
+        return Ok(());
+    }
+
+    conn.execute_batch("PRAGMA foreign_keys = OFF;")?;
+    let migrate_res: Result<(), rusqlite::Error> = (|| {
+        conn.execute_batch(
+            r#"
+BEGIN IMMEDIATE;
+CREATE TABLE host_profiles_new (
+    id                  TEXT PRIMARY KEY NOT NULL,
+    alias               TEXT NOT NULL,
+    host                TEXT NOT NULL,
+    port                INTEGER NOT NULL DEFAULT 22 CHECK (port BETWEEN 1 AND 65535),
+    username            TEXT NOT NULL,
+    group_name          TEXT NOT NULL DEFAULT 'Default',
+    tags_json           TEXT NOT NULL DEFAULT '[]',
+    auth_method         TEXT NOT NULL CHECK (auth_method IN ('SSH_KEY', 'PASSWORD')),
+    ssh_key_id          TEXT REFERENCES ssh_keys(id) ON DELETE SET NULL,
+    private_key_path    TEXT DEFAULT NULL,
+    password_mode       TEXT NOT NULL DEFAULT 'NONE' CHECK (password_mode IN ('SAVED', 'PROMPT_EVERY_TIME', 'NONE')),
+    secret_ref_id       TEXT,
+    last_connected_at   TEXT,
+    created_at          TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+    updated_at          TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+    CHECK (
+        (auth_method = 'PASSWORD' AND password_mode IN ('SAVED', 'PROMPT_EVERY_TIME', 'NONE')) OR
+        (auth_method = 'SSH_KEY')
+    )
+);
+INSERT INTO host_profiles_new (
+    id, alias, host, port, username, group_name, tags_json,
+    auth_method, ssh_key_id, private_key_path, password_mode,
+    secret_ref_id, last_connected_at, created_at, updated_at
+)
+SELECT
+    id, alias, host, port, username, group_name, tags_json,
+    auth_method, ssh_key_id, private_key_path, password_mode,
+    secret_ref_id, last_connected_at, created_at, updated_at
+FROM host_profiles;
+DROP TABLE host_profiles;
+ALTER TABLE host_profiles_new RENAME TO host_profiles;
+CREATE INDEX IF NOT EXISTS idx_host_profiles_group ON host_profiles(group_name);
+CREATE INDEX IF NOT EXISTS idx_host_profiles_ssh_key ON host_profiles(ssh_key_id);
+CREATE INDEX IF NOT EXISTS idx_host_profiles_last_connected ON host_profiles(last_connected_at DESC);
+COMMIT;
+"#,
+        )
+    })();
+    if migrate_res.is_err() {
+        let _ = conn.execute_batch("ROLLBACK;");
+    }
+    let _ = conn.execute_batch("PRAGMA foreign_keys = ON;");
+    migrate_res?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
+    use super::*;
     use rusqlite::params;
     use tempfile::tempdir;
 
@@ -170,5 +240,96 @@ mod tests {
             )
             .unwrap();
         assert_eq!(legacy_count, 0);
+    }
+
+    #[test]
+    fn migrates_legacy_host_profiles_to_allow_password_none() {
+        let conn = rusqlite::Connection::open_in_memory().unwrap();
+        conn.execute_batch(PRAGMA_INIT_SQL).unwrap();
+        conn.execute_batch(
+            r#"
+CREATE TABLE ssh_keys (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL UNIQUE,
+    key_type TEXT NOT NULL,
+    private_key_path TEXT NOT NULL,
+    public_key TEXT NOT NULL,
+    fingerprint TEXT NOT NULL,
+    is_default INTEGER NOT NULL DEFAULT 0,
+    passphrase_ref_id TEXT,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+);
+CREATE TABLE host_profiles (
+    id                  TEXT PRIMARY KEY NOT NULL,
+    alias               TEXT NOT NULL,
+    host                TEXT NOT NULL,
+    port                INTEGER NOT NULL DEFAULT 22 CHECK (port BETWEEN 1 AND 65535),
+    username            TEXT NOT NULL,
+    group_name          TEXT NOT NULL DEFAULT 'Default',
+    tags_json           TEXT NOT NULL DEFAULT '[]',
+    auth_method         TEXT NOT NULL CHECK (auth_method IN ('SSH_KEY', 'PASSWORD')),
+    ssh_key_id          TEXT REFERENCES ssh_keys(id) ON DELETE SET NULL,
+    private_key_path    TEXT DEFAULT NULL,
+    password_mode       TEXT NOT NULL DEFAULT 'NONE' CHECK (password_mode IN ('SAVED', 'PROMPT_EVERY_TIME', 'NONE')),
+    secret_ref_id       TEXT,
+    last_connected_at   TEXT,
+    created_at          TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+    updated_at          TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+    CHECK (
+        (auth_method = 'PASSWORD' AND password_mode IN ('SAVED', 'PROMPT_EVERY_TIME')) OR
+        (auth_method = 'SSH_KEY')
+    )
+);
+CREATE TABLE host_groups (
+    name TEXT PRIMARY KEY NOT NULL,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+);
+CREATE TABLE ssh_options (
+    host_id TEXT PRIMARY KEY NOT NULL REFERENCES host_profiles(id) ON DELETE CASCADE,
+    server_alive_interval INTEGER NOT NULL DEFAULT 60,
+    server_alive_count_max INTEGER NOT NULL DEFAULT 3,
+    compression INTEGER NOT NULL DEFAULT 0,
+    strict_host_key_checking TEXT NOT NULL DEFAULT 'ACCEPT_NEW',
+    startup_command TEXT DEFAULT NULL,
+    forward_agent INTEGER NOT NULL DEFAULT 0,
+    auto_reconnect INTEGER NOT NULL DEFAULT 0,
+    reconnect_interval_sec INTEGER NOT NULL DEFAULT 2,
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+);
+INSERT INTO host_profiles (id, alias, host, port, username, auth_method, password_mode)
+VALUES ('h1', 'Legacy', '10.0.0.1', 22, 'root', 'PASSWORD', 'PROMPT_EVERY_TIME');
+INSERT INTO ssh_options (host_id) VALUES ('h1');
+"#,
+        )
+        .unwrap();
+
+        // Before migration, PASSWORD + NONE fails CHECK constraint.
+        assert!(conn
+            .execute(
+                "INSERT INTO host_profiles (id, alias, host, port, username, auth_method, password_mode) VALUES ('h2', 'NoPw', '10.0.0.2', 22, 'root', 'PASSWORD', 'NONE')",
+                [],
+            )
+            .is_err());
+
+        configure_and_migrate(&conn).unwrap();
+
+        // Existing row and child ssh_options row survived.
+        let alias: String = conn
+            .query_row("SELECT alias FROM host_profiles WHERE id = 'h1'", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(alias, "Legacy");
+        let opt_count: i64 = conn
+            .query_row("SELECT COUNT(*) FROM ssh_options WHERE host_id = 'h1'", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(opt_count, 1);
+
+        // Now PASSWORD + NONE succeeds.
+        conn.execute(
+            "INSERT INTO host_profiles (id, alias, host, port, username, auth_method, password_mode) VALUES ('h2', 'NoPw', '10.0.0.2', 22, 'root', 'PASSWORD', 'NONE')",
+            [],
+        )
+        .unwrap();
     }
 }

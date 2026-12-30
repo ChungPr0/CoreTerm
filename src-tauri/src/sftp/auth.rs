@@ -274,6 +274,16 @@ async fn authenticate_password_with_prompts(
     let username = ctx.config.username.trim();
     let mut auto_failed = false;
     let mut tried_tab_pw: Option<Zeroizing<String>> = None;
+    if ctx.config.password_mode == "NONE" {
+        let none_res = session
+            .authenticate_none(username)
+            .await
+            .map_err(|e| map_russh_error("Passwordless authentication error", e))?;
+        if none_res.success() {
+            return Ok(());
+        }
+    }
+
     if let Some(tab_pw) =
         ctx.tab_secrets
             .get(ctx.tab_id, &ctx.config.id, TabSecretKind::Password)
@@ -283,11 +293,17 @@ async fn authenticate_password_with_prompts(
         }
         ctx.tab_secrets
             .remove(ctx.tab_id, &ctx.config.id, TabSecretKind::Password);
+        auto_failed = !tab_pw.is_empty();
         tried_tab_pw = Some(tab_pw);
-        auto_failed = true;
     }
 
-    if let Ok(Some(saved_pw)) = ctx.hosts.get_secret(&ctx.config.id) {
+    if ctx.config.password_mode == "NONE" {
+        if tried_tab_pw.as_deref().map(String::as_str) != Some("") {
+            if try_password_and_kbd(session, username, "").await? {
+                return Ok(());
+            }
+        }
+    } else if let Ok(Some(saved_pw)) = ctx.hosts.get_secret(&ctx.config.id) {
         if tried_tab_pw.as_deref() != Some(&saved_pw) {
             if try_password_and_kbd(session, username, saved_pw.as_str()).await? {
                 return Ok(());
@@ -331,6 +347,7 @@ async fn authenticate_password_with_prompts(
                 secret.clone(),
             );
             if save_to_vault
+                && !secret.is_empty()
                 && ctx
                     .hosts
                     .save_secret(&ctx.config.id, secret.as_str(), auto_reconnect)

@@ -43,7 +43,10 @@ export function isAutoReconnectAllowed(
   authMethod: AuthMethod | string,
   passwordMode?: PasswordMode | string | null
 ): boolean {
-  return authMethod === "SSH_KEY" || (authMethod === "PASSWORD" && passwordMode === "SAVED");
+  return (
+    authMethod === "SSH_KEY" ||
+    (authMethod === "PASSWORD" && (passwordMode === "SAVED" || passwordMode === "NONE"))
+  );
 }
 
 export interface SshFormDefaults {
@@ -71,7 +74,12 @@ export function createHostFormFields(
       groupName: editingHost.group_name || DEFAULT_HOST_GROUP,
       tagsInput: editingHost.tags.join(", "),
       authMethod: editingHost.auth_method,
-      passwordMode: editingHost.password_mode === "SAVED" ? "SAVED" : "PROMPT_EVERY_TIME",
+      passwordMode:
+        editingHost.password_mode === "SAVED"
+          ? "SAVED"
+          : editingHost.auth_method === "PASSWORD" && editingHost.password_mode === "NONE"
+            ? "NONE"
+            : "PROMPT_EVERY_TIME",
       password: "",
       selectedKeyId: editingHost.ssh_key_id ?? "",
       privateKeyPath: editingHost.private_key_path ?? "",

@@ -134,7 +134,8 @@ impl HostService {
             old_secret_ref,
         )?;
 
-        let disallow_auto_reconnect = input.auth_method == "PASSWORD" && password_mode != "SAVED";
+        let disallow_auto_reconnect =
+            input.auth_method == "PASSWORD" && password_mode == "PROMPT_EVERY_TIME";
         let tags_json = serde_json::to_string(&input.tags).unwrap_or_else(|_| "[]".to_string());
 
         let db_res: CoreResult<()> = (|| {
@@ -220,7 +221,11 @@ impl HostService {
             None
         };
         let pw_mode = if source.auth_method == "PASSWORD" {
-            "PROMPT_EVERY_TIME"
+            if source.password_mode == "NONE" {
+                "NONE"
+            } else {
+                "PROMPT_EVERY_TIME"
+            }
         } else {
             "NONE"
         };
@@ -242,7 +247,7 @@ impl HostService {
         };
         host_repo::insert_profile(&tx, &row)?;
         let mut cloned_opts = source.options.clone();
-        if source.auth_method == "PASSWORD" && pw_mode != "SAVED" {
+        if source.auth_method == "PASSWORD" && pw_mode == "PROMPT_EVERY_TIME" {
             cloned_opts.auto_reconnect = false;
         }
         ssh_options_repo::save(&tx, &new_id, &cloned_opts)?;

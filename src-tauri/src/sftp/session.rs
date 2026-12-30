@@ -165,7 +165,12 @@ impl RemoteSftpClient {
             list = discover_remote_windows_drives(&sftp, &home_path) => list,
         };
 
-        let saved_ssh_password = hosts.get_secret(&config.id).ok().flatten();
+        let saved_ssh_password =
+            if config.auth_method == "PASSWORD" && config.password_mode == "NONE" {
+                Some(zeroize::Zeroizing::new(String::new()))
+            } else {
+                hosts.get_secret(&config.id).ok().flatten()
+            };
         let sudo_ctx = SudoSessionContext {
             tab_id: tab_id.clone(),
             host_id: config.id.clone(),

@@ -75,12 +75,14 @@ export const SecretPromptModal: React.FC<SecretPromptModalProps> = ({
 
   const isPasswordPrompt = prompt.prompt_type === "PASSWORD";
   const isSudoPrompt = prompt.prompt_type === "SUDO_PASSWORD";
+  const allowEmptySecret = isPasswordPrompt || isSudoPrompt;
+  const canSaveToVault = !isSudoPrompt && (!isPasswordPrompt || secret.length > 0);
 
   const handleSubmit = async () => {
-    if (!secret) return void alert.error(t("auth.secret_required"));
+    if (!secret && !allowEmptySecret) return void alert.error(t("auth.secret_required"));
     setSubmitting(true);
     try {
-      const nextSaveVault = isSudoPrompt ? false : saveVault;
+      const nextSaveVault = canSaveToVault ? saveVault : false;
       const nextAutoReconnect = isPasswordPrompt && nextSaveVault ? autoReconnect : undefined;
       if (source === "sftp") {
         await sftpApi.sftpSubmitSecret(prompt.tab_id, secret, nextSaveVault, nextAutoReconnect);
@@ -142,9 +144,16 @@ export const SecretPromptModal: React.FC<SecretPromptModalProps> = ({
           ref={inputRef}
           type={showSecret ? "text" : "password"}
           autoFocus
-          label={`${t("auth.secret")} *`}
+          label={allowEmptySecret ? t("auth.secret") : `${t("auth.secret")} *`}
           value={secret}
-          onChange={(e) => setSecret(e.target.value)}
+          onChange={(e) => {
+            const next = e.target.value;
+            setSecret(next);
+            if (!next && isPasswordPrompt) {
+              setSaveVault(false);
+              setAutoReconnect(false);
+            }
+          }}
           rightIcon={
             <IconButton
               size="xs"
@@ -156,9 +165,13 @@ export const SecretPromptModal: React.FC<SecretPromptModalProps> = ({
         />
 
         {!isSudoPrompt && (
-          <div className="flex items-center justify-between gap-3 min-h-6 pt-1 whitespace-nowrap">
+          <div
+            className={`flex items-center justify-between gap-3 min-h-6 pt-1 whitespace-nowrap transition-opacity duration-150 ${
+              canSaveToVault ? "opacity-100" : "opacity-40 pointer-events-none"
+            }`}
+          >
             <Checkbox
-              checked={saveVault}
+              checked={saveVault && canSaveToVault}
               onCheckedChange={(checked) => {
                 setSaveVault(checked);
                 if (!checked) setAutoReconnect(false);
@@ -169,12 +182,12 @@ export const SecretPromptModal: React.FC<SecretPromptModalProps> = ({
             {isPasswordPrompt && (
               <div
                 className={`flex items-center shrink-0 transition-opacity duration-150 ${
-                  saveVault ? "opacity-100" : "opacity-0 pointer-events-none"
+                  saveVault && canSaveToVault ? "opacity-100" : "opacity-0 pointer-events-none"
                 }`}
               >
                 <Switch
-                  disabled={!saveVault}
-                  checked={autoReconnect && saveVault}
+                  disabled={!saveVault || !canSaveToVault}
+                  checked={autoReconnect && saveVault && canSaveToVault}
                   onChange={(checked) => setAutoReconnect(checked)}
                   label={t("session.auto_reconnect")}
                 />

@@ -383,7 +383,7 @@ pub(super) fn handle_expect_signal(
                     staged.secret.clone(),
                     ctx.session.ssh_key_id.as_deref(),
                 );
-                if staged.save_to_vault {
+                if staged.save_to_vault && !staged.secret.is_empty() {
                     match staged.kind {
                         TabSecretKind::KeyPassphrase => {
                             if let Some(ref key_id) = ctx.session.ssh_key_id {

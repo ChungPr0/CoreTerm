@@ -107,10 +107,10 @@ where
             state.password_attempts = state.password_attempts.saturating_add(1);
             let attempt = state.password_attempts;
             if state.auth_method == "PASSWORD" && attempt == 1 {
-                let secret = lookup_tab_pw().or_else(|| {
-                    (state.host_pw_mode == "SAVED")
-                        .then(lookup_saved_pw)
-                        .flatten()
+                let secret = lookup_tab_pw().or_else(|| match state.host_pw_mode.as_str() {
+                    "SAVED" => lookup_saved_pw(),
+                    "NONE" => Some(Zeroizing::new(String::new())),
+                    _ => None,
                 });
                 if let Some(secret) = secret {
                     return AskpassDecision::AutoFill(secret);
@@ -256,6 +256,45 @@ mod tests {
             AskpassDecision::PromptUserSecret {
                 prompt_type: "PASSWORD",
                 is_reusable: false,
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn policy_auto_fills_empty_password_once_when_mode_is_none_then_prompts() {
+        let mut state = AskpassPolicyState {
+            auth_method: "PASSWORD".to_string(),
+            host_pw_mode: "NONE".to_string(),
+            password_attempts: 0,
+            passphrase_attempts: 0,
+        };
+
+        let d1 = decide_askpass_action(
+            &mut state,
+            "root@10.0.0.1's password: ",
+            || None,
+            || None,
+            || None,
+            || None,
+        );
+        assert!(matches!(d1, AskpassDecision::AutoFill(ref s) if s.as_str().is_empty()));
+
+        let d2 = decide_askpass_action(
+            &mut state,
+            "root@10.0.0.1's password: ",
+            || None,
+            || None,
+            || None,
+            || None,
+        );
+        assert!(matches!(
+            d2,
+            AskpassDecision::PromptUserSecret {
+                prompt_type: "PASSWORD",
+                attempt: 2,
+                is_reusable: true,
+                clear_cached_secret: true,
                 ..
             }
         ));

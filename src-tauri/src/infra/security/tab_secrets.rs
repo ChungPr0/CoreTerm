@@ -58,7 +58,7 @@ impl TabSecretStore {
 
     pub fn set_sudo_password(&self, host_id: &str, secret: Zeroizing<String>) {
         let host = host_id.trim();
-        if host.is_empty() || secret.is_empty() {
+        if host.is_empty() {
             return;
         }
         self.host_sudo_secrets.insert(host.to_string(), secret);
@@ -111,7 +111,10 @@ impl TabSecretStore {
     ) {
         let tab = tab_id.trim();
         let host = host_id.trim();
-        if tab.is_empty() || host.is_empty() || secret.is_empty() {
+        if tab.is_empty()
+            || host.is_empty()
+            || (kind == TabSecretKind::KeyPassphrase && secret.is_empty())
+        {
             return;
         }
         let clean_key_id = key_id
@@ -265,7 +268,7 @@ mod tests {
     }
 
     #[test]
-    fn ignores_blank_inputs() {
+    fn ignores_blank_ids_and_empty_passphrase_but_allows_empty_password() {
         let store = TabSecretStore::new();
         store.set(
             " ",
@@ -276,12 +279,28 @@ mod tests {
         store.set(
             "tab-1",
             "host-a",
+            TabSecretKind::KeyPassphrase,
+            Zeroizing::new(String::new()),
+        );
+        store.set(
+            "tab-1",
+            "host-a",
             TabSecretKind::Password,
             Zeroizing::new(String::new()),
         );
         assert!(store
-            .get("tab-1", "host-a", TabSecretKind::Password)
+            .get(" ", "host-a", TabSecretKind::Password)
             .is_none());
+        assert!(store
+            .get("tab-1", "host-a", TabSecretKind::KeyPassphrase)
+            .is_none());
+        assert_eq!(
+            store
+                .get("tab-1", "host-a", TabSecretKind::Password)
+                .as_deref()
+                .map(String::as_str),
+            Some("")
+        );
     }
 
     #[test]
@@ -342,7 +361,10 @@ mod tests {
             store.get_sudo_password("host-a").as_deref().map(String::as_str),
             Some("sudo-pw-a")
         );
-        assert!(store.get_sudo_password("host-c").is_none());
+        assert_eq!(
+            store.get_sudo_password("host-c").as_deref().map(String::as_str),
+            Some("")
+        );
 
         store.clear_host("host-a");
         assert!(store.get_sudo_password("host-a").is_none());

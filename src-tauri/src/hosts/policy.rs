@@ -156,14 +156,20 @@ pub(super) fn plan_password_binding(
             return Ok(("SAVED".to_string(), existing_secret_ref, PendingVaultOp::None));
         }
         return Err(CoreError::Validation("Password is required".to_string()));
-    } else if let Some(old_ref) = existing_secret_ref {
+    }
+    let next_mode = if mode == "NONE" {
+        "NONE"
+    } else {
+        "PROMPT_EVERY_TIME"
+    };
+    if let Some(old_ref) = existing_secret_ref {
         return Ok((
-            "PROMPT_EVERY_TIME".to_string(),
+            next_mode.to_string(),
             None,
             PendingVaultOp::Delete(old_ref),
         ));
     }
-    Ok(("PROMPT_EVERY_TIME".to_string(), None, PendingVaultOp::None))
+    Ok((next_mode.to_string(), None, PendingVaultOp::None))
 }
 
 #[cfg(test)]

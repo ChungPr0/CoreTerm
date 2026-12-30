@@ -136,6 +136,7 @@ describe("hostFormHelpers", () => {
 
     expect(isAutoReconnectAllowed("SSH_KEY")).toBe(true);
     expect(isAutoReconnectAllowed("PASSWORD", "SAVED")).toBe(true);
+    expect(isAutoReconnectAllowed("PASSWORD", "NONE")).toBe(true);
     expect(isAutoReconnectAllowed("PASSWORD", "PROMPT_EVERY_TIME")).toBe(false);
     expect(isAutoReconnectAllowed("PASSWORD", null)).toBe(false);
   });
@@ -158,6 +159,26 @@ describe("hostFormHelpers", () => {
       ok: false,
       errorKey: "errors.host_port_range",
     });
+  });
+
+  it("allows empty password and autoReconnect when password mode is NONE", () => {
+    const fields = createHostFormFields({
+      ...SAMPLE_HOST,
+      auth_method: "PASSWORD",
+      password_mode: "NONE",
+      has_saved_password: false,
+    });
+    expect(fields.passwordMode).toBe("NONE");
+    fields.password = "";
+    fields.autoReconnect = true;
+
+    const res = validateAndBuildHostPayload(fields);
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.payload.password_mode).toBe("NONE");
+      expect(res.payload.password).toBeNull();
+      expect(res.payload.options?.auto_reconnect).toBe(true);
+    }
   });
 
   it("disallows autoReconnect when password mode is PROMPT_EVERY_TIME", () => {

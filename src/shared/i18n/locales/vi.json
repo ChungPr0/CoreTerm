@@ -51,6 +51,7 @@
     "password_mode": "Chế độ mật khẩu",
     "password_saved": "Lưu DPAPI",
     "password_prompt": "Hỏi mỗi lần",
+    "password_none": "Không mật khẩu",
     "password_input": "Mật khẩu",
     "password_kept": "Đã lưu trong Keyring",
     "select_key": "Chọn khóa",

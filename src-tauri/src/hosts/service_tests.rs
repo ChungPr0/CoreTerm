@@ -737,4 +737,35 @@ fn auto_reconnect_and_saved_password_invariants() {
         })
         .expect("resave with new password");
     assert!(resaved.has_saved_password);
+
+    let switched_none = hosts
+        .update(UpdateHostRequestDto {
+            id: resaved.id.clone(),
+            alias: "NoPw Host".to_string(),
+            host: "10.0.0.2".to_string(),
+            port: 22,
+            username: "root".to_string(),
+            group_name: "Default".to_string(),
+            tags: vec![],
+            auth_method: "PASSWORD".to_string(),
+            ssh_key_id: None,
+            private_key_path: None,
+            password_mode: Some("NONE".to_string()),
+            password: None,
+            options: Some(UpdateSshOptionsFieldsDto {
+                auto_reconnect: Some(true),
+                ..Default::default()
+            }),
+            port_forwards: None,
+        })
+        .expect("switch to passwordless NONE");
+    assert_eq!(switched_none.password_mode, "NONE");
+    assert!(!switched_none.has_saved_password);
+    assert!(switched_none.options.auto_reconnect);
+
+    let duplicated = hosts
+        .duplicate(&switched_none.id, "NoPw Copy", "10.0.0.3")
+        .expect("duplicate passwordless host");
+    assert_eq!(duplicated.password_mode, "NONE");
+    assert!(duplicated.options.auto_reconnect);
 }

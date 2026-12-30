@@ -126,6 +126,7 @@ export const HostAuthSection: React.FC<HostAuthSectionProps> = ({
           >
             <option value="SAVED">{t("host.password_saved")}</option>
             <option value="PROMPT_EVERY_TIME">{t("host.password_prompt")}</option>
+            <option value="NONE">{t("host.password_none")}</option>
           </Select>
 
           <Input
@@ -142,7 +143,9 @@ export const HostAuthSection: React.FC<HostAuthSectionProps> = ({
             placeholder={
               passwordMode === "SAVED"
                 ? (hasSavedPassword ? t("host.password_kept") : "")
-                : t("host.password_prompt")
+                : passwordMode === "NONE"
+                  ? t("host.password_none")
+                  : t("host.password_prompt")
             }
             rightIcon={
               <IconButton
@@ -155,7 +158,8 @@ export const HostAuthSection: React.FC<HostAuthSectionProps> = ({
             }
           />
 
-          {passwordMode === "SAVED" && renderAutoReconnectFooter("col-span-2")}
+          {(passwordMode === "SAVED" || passwordMode === "NONE") &&
+            renderAutoReconnectFooter("col-span-2")}
         </div>
       ) : (
         <div className="p-3 rounded-ct-lg bg-ct-panel border border-ct-border space-y-2.5">

@@ -182,8 +182,10 @@ pub async fn resolve_sudo_credential(
                     return Err(CoreError::Sftp(msg));
                 }
                 SudoAuthOutcome::WrongPassword | SudoAuthOutcome::PasswordRequired => {
+                    if !pw.is_empty() {
+                        auto_failed = true;
+                    }
                     tried.push(pw);
-                    auto_failed = true;
                 }
             }
         }
