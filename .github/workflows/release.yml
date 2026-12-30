@@ -76,6 +76,12 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
+          $downloadsBlock = @(
+            '### Downloads (Windows x64)'
+            '- **Portable**: `CoreTerm_x64_portable.exe`'
+            '- **Installer (NSIS)**: `CoreTerm_*_x64-setup.exe`'
+            '- **Installer (MSI)**: `CoreTerm_*_x64_en-US.msi`'
+          ) -join "`n"
           $isTag = "$env:GITHUB_REF".StartsWith("refs/tags/")
           if ($isTag) {
             $tagName = $env:GITHUB_REF_NAME
@@ -90,6 +96,47 @@ jobs:
               "make_latest=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
             }
             "rolling=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+            $prevTag = (git tag --merged "$tagName^" --sort=-v:refname | Where-Object { $_ -match '^v\d+\.\d+\.\d+$' } | Select-Object -First 1)
+            $range = if ($prevTag) { "$prevTag..$tagName" } else { $tagName }
+            $rawCommits = @(git log $range --no-merges --pretty=format:"%s")
+
+            $features = @()
+            $fixes = @()
+            $improvements = @()
+            foreach ($line in $rawCommits) {
+              $msg = $line.Trim()
+              if ([string]::IsNullOrWhiteSpace($msg)) { continue }
+              if ($msg -match '^chore(\([^)]+\))?:\s*bump version\b') { continue }
+              if ($msg -match '^feat(\([^)]+\))?!?:\s*(.+)$') {
+                $scope = if ($Matches[1]) { "**$($Matches[1].Trim('()'))**: " } else { "" }
+                $features += "- $scope$($Matches[2].Trim())"
+              } elseif ($msg -match '^fix(\([^)]+\))?!?:\s*(.+)$') {
+                $scope = if ($Matches[1]) { "**$($Matches[1].Trim('()'))**: " } else { "" }
+                $fixes += "- $scope$($Matches[2].Trim())"
+              } elseif ($msg -match '^(refactor|perf|docs|chore|style|ci|build)(\([^)]+\))?!?:\s*(.+)$') {
+                $scope = if ($Matches[2]) { "**$($Matches[2].Trim('()'))**: " } else { "" }
+                $improvements += "- $scope$($Matches[3].Trim())"
+              } else {
+                $improvements += "- $msg"
+              }
+            }
+
+            $bodyParts = @()
+            if ($features.Count -gt 0) {
+              $bodyParts += "### Features`n" + ($features -join "`n")
+            }
+            if ($fixes.Count -gt 0) {
+              $bodyParts += "### Fixes`n" + ($fixes -join "`n")
+            }
+            if ($improvements.Count -gt 0) {
+              $bodyParts += "### Improvements`n" + ($improvements -join "`n")
+            }
+            if ($prevTag) {
+              $bodyParts += "**Full Changelog**: https://github.com/$($env:GITHUB_REPOSITORY)/compare/$prevTag...$tagName"
+            }
+            $bodyParts += $downloadsBlock
+            ($bodyParts -join "`n`n") | Set-Content -Path "release-notes.md" -Encoding utf8
           } else {
             $cargoVer = ([regex]::Match((Get-Content src-tauri/Cargo.toml -Raw), '(?m)^version\s*=\s*"([^"]+)"')).Groups[1].Value
             $shortSha = $env:GITHUB_SHA.Substring(0, 7)
@@ -102,6 +149,7 @@ jobs:
             "prerelease=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
             "make_latest=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
             "rolling=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+            $downloadsBlock | Set-Content -Path "release-notes.md" -Encoding utf8
           }
 
       - name: Clear stale assets on rolling release
@@ -130,14 +178,10 @@ jobs:
           name: ${{ steps.meta.outputs.name }}
           prerelease: ${{ steps.meta.outputs.prerelease }}
           make_latest: ${{ steps.meta.outputs.make_latest }}
-          generate_release_notes: ${{ steps.meta.outputs.rolling != 'true' }}
+          generate_release_notes: false
+          body_path: release-notes.md
           overwrite_files: true
           files: |
             release-assets/*.exe
             release-assets/*.msi
             release-assets/SHA256SUMS.txt
-          body: |
-            ### Downloads (Windows x64)
-            - **Portable**: `CoreTerm_x64_portable.exe` (single-file executable, no installation required)
-            - **Installer (NSIS)**: `CoreTerm_*_x64-setup.exe`
-            - **Installer (MSI)**: `CoreTerm_*_x64_en-US.msi`

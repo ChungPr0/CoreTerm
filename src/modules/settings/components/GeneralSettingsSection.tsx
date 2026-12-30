@@ -261,6 +261,7 @@ export const GeneralSettingsSection: React.FC<GeneralSettingsSectionProps> = ({
         >
           {hasActionableUpdate ? (
             <Button
+              key="update-view"
               variant="primary"
               size="sm"
               leftIcon={<ArrowUpCircle className="w-3.5 h-3.5" />}
@@ -270,6 +271,7 @@ export const GeneralSettingsSection: React.FC<GeneralSettingsSectionProps> = ({
             </Button>
           ) : (
             <Button
+              key="update-check"
               variant="secondary"
               size="sm"
               loading={updatePhase === "checking" || updatePhase === "downloading"}

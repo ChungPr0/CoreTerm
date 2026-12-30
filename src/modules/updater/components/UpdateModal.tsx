@@ -7,6 +7,10 @@ import { formatLocalizedError } from "@/shared/utils/formatError";
 import { fmtSize } from "@/shared/utils/formatters";
 import { windowApi } from "@/modules/workspace/api/windowApi";
 import { useUpdaterStore } from "../hooks/useUpdaterStore";
+import {
+  parseInlineTokens,
+  parseReleaseNoteBlocks,
+} from "../utils/releaseNotes";
 
 interface UpdateModalProps {
   onRequestRestartAndInstall: () => void;
@@ -79,6 +83,50 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
   );
 
   const pct = Math.min(100, Math.max(0, progress?.percent ?? 0));
+  const noteBlocks = parseReleaseNoteBlocks(latest.release_notes ?? "");
+
+  const handleOpenLink = (url: string) => {
+    void windowApi.windowOpenUrl(url).catch((err) => {
+      alert.error(formatLocalizedError(err, t));
+    });
+  };
+
+  const renderInline = (text: string) =>
+    parseInlineTokens(text).map((token, idx) => {
+      if (token.type === "bold") {
+        return (
+          <strong key={idx} className="font-semibold text-ct-fg">
+            {token.text}
+          </strong>
+        );
+      }
+      if (token.type === "code") {
+        return (
+          <code
+            key={idx}
+            className="rounded bg-ct-subtle px-1 py-0.5 font-mono text-[11px] text-ct-fg"
+          >
+            {token.text}
+          </code>
+        );
+      }
+      if (token.type === "link") {
+        return (
+          <a
+            key={idx}
+            href={token.url}
+            onClick={(e) => {
+              e.preventDefault();
+              handleOpenLink(token.url);
+            }}
+            className="inline text-ct-accent-fg underline decoration-ct-accent-fg/40 underline-offset-2 hover:decoration-ct-accent-fg break-all cursor-pointer"
+          >
+            {token.label}
+          </a>
+        );
+      }
+      return <React.Fragment key={idx}>{token.text}</React.Fragment>;
+    });
 
   return (
     <ActionModal
@@ -110,9 +158,41 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
               </span>
             ) : null}
           </div>
-          <div className="max-h-56 overflow-y-auto rounded-ct-lg border border-ct-border bg-ct-panel p-3 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-ct-fg-secondary select-text">
-            {latest.release_notes ||
-              t("updater.no_release_notes", { version: latest.version })}
+          <div className="max-h-56 overflow-y-auto rounded-ct-lg border border-ct-border bg-ct-panel p-3.5 text-xs leading-relaxed text-ct-fg-secondary select-text space-y-2.5">
+            {noteBlocks.length > 0 ? (
+              noteBlocks.map((block, idx) => {
+                if (block.type === "heading") {
+                  return (
+                    <h4
+                      key={idx}
+                      className="text-xs font-semibold text-ct-fg first:mt-0 mt-1"
+                    >
+                      {renderInline(block.text)}
+                    </h4>
+                  );
+                }
+                if (block.type === "list") {
+                  return (
+                    <ul key={idx} className="list-disc pl-4 space-y-1">
+                      {block.items.map((item, itemIdx) => (
+                        <li key={itemIdx} className="text-ct-fg-secondary">
+                          {renderInline(item)}
+                        </li>
+                      ))}
+                    </ul>
+                  );
+                }
+                return (
+                  <p key={idx} className="text-ct-fg-secondary">
+                    {renderInline(block.text)}
+                  </p>
+                );
+              })
+            ) : (
+              <p className="text-ct-fg-muted">
+                {t("updater.no_release_notes", { version: latest.version })}
+              </p>
+            )}
           </div>
         </div>
 
