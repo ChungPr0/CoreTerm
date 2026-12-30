@@ -41,11 +41,12 @@ export const ShellsSettingsSection: React.FC<ShellsSettingsSectionProps> = ({
   const detectShells = useShellsStore((s) => s.detectShells);
   const [isScanning, setIsScanning] = useState(false);
   const [deletingShell, setDeletingShell] = useState<ShellProfile | null>(null);
+  const [isCustomEditorOpen, setIsCustomEditorOpen] = useState(false);
 
   useEffect(() => {
-    onModalOpenChange?.(deletingShell !== null);
+    onModalOpenChange?.(deletingShell !== null || isCustomEditorOpen);
     return () => onModalOpenChange?.(false);
-  }, [deletingShell, onModalOpenChange]);
+  }, [deletingShell, isCustomEditorOpen, onModalOpenChange]);
 
   const systemShells = useMemo(() => {
     if (detectedFromStore.length > 0) return detectedFromStore;
@@ -227,6 +228,7 @@ export const ShellsSettingsSection: React.FC<ShellsSettingsSectionProps> = ({
             }
           }}
           onRequestDelete={setDeletingShell}
+          onEditorOpenChange={setIsCustomEditorOpen}
         />
       )}
 

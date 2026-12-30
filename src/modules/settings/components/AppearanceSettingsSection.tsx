@@ -119,10 +119,10 @@ export const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps>
         >
           <SegmentedControl<ThemeMode>
             size="sm"
+            fullWidth={false}
             value={settings.themeMode}
             onChange={(mode) => onPatch({ themeMode: mode })}
             aria-label={t("settings.theme_mode")}
-            className="w-72 whitespace-nowrap"
             options={[
               {
                 value: "system",

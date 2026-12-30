@@ -1,7 +1,21 @@
 import React, { useEffect, useState } from "react";
-import { FolderOpen, Pencil, Plus, Save, Trash2 } from "lucide-react";
+import {
+  FolderOpen,
+  Pencil,
+  Plus,
+  Save,
+  Terminal as TerminalIcon,
+  Trash2,
+} from "lucide-react";
 import type { ShellProfile } from "@/shared/types/ipc";
-import { Button, IconButton, Input, ShellIcon, useAlert } from "@/shared/ui";
+import {
+  ActionModal,
+  Button,
+  IconButton,
+  Input,
+  ShellIcon,
+  useAlert,
+} from "@/shared/ui";
 import { useI18n } from "@/shared/i18n";
 import { sessionApi } from "@/modules/terminal/api/sessionApi";
 import {
@@ -10,6 +24,7 @@ import {
   parseShellArgs,
   shellNameFromPath,
 } from "@/modules/terminal/hooks/useShellsStore";
+import { SettingsCard } from "./SettingsPrimitives";
 
 interface CustomShellsSectionProps {
   customShells: ShellProfile[];
@@ -18,6 +33,7 @@ interface CustomShellsSectionProps {
   onChange: (next: ShellProfile[]) => void;
   onFirstAdd?: (profile: ShellProfile) => void;
   onRequestDelete?: (shell: ShellProfile) => void;
+  onEditorOpenChange?: (open: boolean) => void;
 }
 
 export const CustomShellsSection: React.FC<CustomShellsSectionProps> = ({
@@ -27,6 +43,7 @@ export const CustomShellsSection: React.FC<CustomShellsSectionProps> = ({
   onChange,
   onFirstAdd,
   onRequestDelete,
+  onEditorOpenChange,
 }) => {
   const { t } = useI18n();
   const alert = useAlert();
@@ -39,7 +56,13 @@ export const CustomShellsSection: React.FC<CustomShellsSectionProps> = ({
 
   const isEditorOpen = isAdding || editingId !== null;
 
+  useEffect(() => {
+    onEditorOpenChange?.(isEditorOpen);
+    return () => onEditorOpenChange?.(false);
+  }, [isEditorOpen, onEditorOpenChange]);
+
   const resetEditor = () => {
+    if (validating) return;
     setIsAdding(false);
     setEditingId(null);
     setName("");
@@ -49,7 +72,11 @@ export const CustomShellsSection: React.FC<CustomShellsSectionProps> = ({
 
   useEffect(() => {
     if (editingId && !customShells.some((s) => s.id === editingId)) {
-      resetEditor();
+      setIsAdding(false);
+      setEditingId(null);
+      setName("");
+      setExecutable("");
+      setArgsText("");
     }
   }, [customShells, editingId]);
 
@@ -118,7 +145,11 @@ export const CustomShellsSection: React.FC<CustomShellsSectionProps> = ({
       if (editingId === null) {
         onFirstAdd?.(nextProfile);
       }
-      resetEditor();
+      setIsAdding(false);
+      setEditingId(null);
+      setName("");
+      setExecutable("");
+      setArgsText("");
     } catch {
       alert.error(t("settings.shell_path_invalid"));
     } finally {
@@ -126,48 +157,29 @@ export const CustomShellsSection: React.FC<CustomShellsSectionProps> = ({
     }
   };
 
-  const handleEditorKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      e.stopPropagation();
-      void saveShell();
-    } else if (e.key === "Escape") {
-      e.preventDefault();
-      e.stopPropagation();
-      resetEditor();
-    }
-  };
-
   return (
-    <div className="rounded-ct-xl border border-ct-border bg-ct-surface">
-      <div className="px-4 py-2 rounded-t-ct-xl border-b border-ct-border-subtle bg-ct-subtle flex items-center justify-between gap-2">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-ct-fg-muted">
-          {t("settings.custom_shells")}
-        </span>
-
-        {!isEditorOpen && (
+    <>
+      <SettingsCard
+        title={t("settings.custom_shells")}
+        headerAction={
           <Button
             variant="outline"
             size="xs"
+            instant
             onClick={openAdd}
-            className="shrink-0"
             leftIcon={<Plus className="w-3 h-3" />}
           >
             {t("settings.shell_add")}
           </Button>
-        )}
-      </div>
-
-      {customShells.length === 0 && !isEditorOpen && (
-        <div className="px-4 py-4 text-center text-[11px] text-ct-fg-subtle space-y-0.5">
-          <div>{t("settings.custom_shells_empty")}</div>
-          <div>{t("settings.custom_shells_hint")}</div>
-        </div>
-      )}
-
-      {customShells.length > 0 && (
-        <div className="divide-y divide-ct-border-subtle">
-          {customShells.map((shell) => {
+        }
+      >
+        {customShells.length === 0 ? (
+          <div className="px-4 py-4 text-center text-[11px] text-ct-fg-subtle space-y-0.5">
+            <div>{t("settings.custom_shells_empty")}</div>
+            <div>{t("settings.custom_shells_hint")}</div>
+          </div>
+        ) : (
+          customShells.map((shell) => {
             const isDefault = shell.id === effectiveDefaultShellId;
             const argsPreview = formatShellArgs(shell.args);
             const detail = argsPreview
@@ -204,6 +216,7 @@ export const CustomShellsSection: React.FC<CustomShellsSectionProps> = ({
                     <Button
                       variant="outline"
                       size="xs"
+                      instant
                       onClick={() => onSelectDefault(shell)}
                     >
                       {t("settings.set_as_default")}
@@ -211,6 +224,7 @@ export const CustomShellsSection: React.FC<CustomShellsSectionProps> = ({
                   )}
                   <IconButton
                     size="sm"
+                    instant
                     tabIndex={0}
                     tone="accent"
                     title={t("common.edit")}
@@ -219,6 +233,7 @@ export const CustomShellsSection: React.FC<CustomShellsSectionProps> = ({
                   />
                   <IconButton
                     size="sm"
+                    instant
                     tabIndex={0}
                     tone="danger"
                     title={t("common.delete")}
@@ -235,77 +250,69 @@ export const CustomShellsSection: React.FC<CustomShellsSectionProps> = ({
                 </div>
               </div>
             );
-          })}
-        </div>
-      )}
+          })
+        )}
+      </SettingsCard>
 
-      {isEditorOpen && (
-        <div
-          onKeyDown={handleEditorKeyDown}
-          className="p-4 rounded-b-ct-xl bg-ct-subtle border-t border-ct-border-subtle space-y-2.5"
-        >
-          <div className="text-[11px] font-semibold text-ct-fg">
-            {editingId ? t("settings.shell_edit") : t("settings.shell_add")}
+      <ActionModal
+        isOpen={isEditorOpen}
+        onClose={resetEditor}
+        busy={validating}
+        title={editingId ? t("settings.shell_edit") : t("settings.shell_add")}
+        subtitle={t("settings.custom_shells_hint")}
+        icon={<TerminalIcon className="h-4 w-4" />}
+        iconTone="primary"
+        size="md"
+        confirmLabel={t("common.save")}
+        confirmVariant="primary"
+        confirmIcon={<Save className="h-3.5 w-3.5" />}
+        onSubmit={(e) => {
+          e.preventDefault();
+          void saveShell();
+        }}
+      >
+        <Input
+          autoFocus
+          type="text"
+          label={`${t("settings.shell_name")} *`}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder={t("settings.shell_name_hint")}
+        />
+
+        <div className="space-y-1">
+          <div className="flex items-center justify-between text-ct-fg-secondary font-medium">
+            <label className="block">{`${t("settings.shell_path")} *`}</label>
           </div>
-
-          <Input
-            type="text"
-            label={<span className="text-[11px] text-ct-fg-muted">{`${t("settings.shell_name")} *`}</span>}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder={t("settings.shell_name_hint")}
-          />
-
-          <div className="space-y-1">
-            <label className="block text-[11px] text-ct-fg-muted">
-              {`${t("settings.shell_path")} *`}
-            </label>
-            <div className="flex items-center gap-1.5">
-              <Input
-                type="text"
-                value={executable}
-                onChange={(e) => setExecutable(e.target.value)}
-                placeholder={t("settings.shell_path_hint")}
-                className="font-mono text-[11px]"
-                containerClassName="flex-1 min-w-0"
-              />
-              <Button
-                variant="secondary"
-                size="md"
-                onClick={pickExe}
-                className="shrink-0"
-                leftIcon={<FolderOpen className="w-3.5 h-3.5 text-ct-accent-fg" />}
-              >
-                {t("settings.shell_browse")}
-              </Button>
-            </div>
-          </div>
-
-          <Input
-            type="text"
-            label={<span className="text-[11px] text-ct-fg-muted">{t("settings.shell_args")}</span>}
-            value={argsText}
-            onChange={(e) => setArgsText(e.target.value)}
-            placeholder={t("settings.shell_args_hint")}
-            className="font-mono text-[11px]"
-          />
-
-          <div className="flex items-center justify-end gap-1.5 pt-1">
-            <Button variant="secondary" size="xs" onClick={resetEditor}>
-              {t("common.cancel")}
-            </Button>
+          <div className="flex items-center gap-2">
+            <Input
+              type="text"
+              value={executable}
+              onChange={(e) => setExecutable(e.target.value)}
+              placeholder={t("settings.shell_path_hint")}
+              className="font-mono"
+              containerClassName="flex-1 min-w-0"
+            />
             <Button
-              variant="primary"
-              size="xs"
-              loading={validating}
-              leftIcon={<Save className="w-3 h-3" />}
-              onClick={() => void saveShell()}
+              variant="secondary"
+              size="md"
+              onClick={pickExe}
+              leftIcon={<FolderOpen className="w-3.5 h-3.5 text-ct-accent-fg" />}
             >
-              {t("common.save")}
+              {t("settings.shell_browse")}
             </Button>
           </div>
         </div>
-      )}
-    </div>
+
+        <Input
+          type="text"
+          label={t("settings.shell_args")}
+          value={argsText}
+          onChange={(e) => setArgsText(e.target.value)}
+          placeholder={t("settings.shell_args_hint")}
+          className="font-mono"
+        />
+      </ActionModal>
+    </>
   );
 };
