@@ -11,6 +11,7 @@ use serde_json::Value;
 use crate::core::error::{CoreError, CoreResult};
 use crate::core::now_ms;
 use crate::ipc::dto::HostFullConfigDto;
+use crate::pty::PtySessionManager;
 use crate::sftp::session::RemoteSftpClient;
 
 use super::activity::McpActivityEntryDto;
@@ -30,6 +31,7 @@ pub struct ToolExecContext<'a> {
     pub approvals: &'a McpApprovalCoordinator,
     pub tabs: &'a McpTabBridge,
     pub tunnels: &'a McpTunnelManager,
+    pub pty: Option<&'a PtySessionManager>,
     pub client_id: Option<&'a str>,
     pub client_pid: Option<u32>,
     pub client_name: Option<&'a str>,
@@ -188,6 +190,7 @@ pub async fn execute_tool_call(
         ),
         "coreterm_list_tabs" => workspace::handle_list_tabs(ctx).await,
         "coreterm_read_tab_output" => workspace::handle_read_tab_output(args, ctx).await,
+        "coreterm_send_tab_input" => workspace::handle_send_tab_input(args, ctx).await,
         "coreterm_list_hosts" => (
             None,
             "List saved hosts".to_string(),

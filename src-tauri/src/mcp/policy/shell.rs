@@ -31,6 +31,12 @@ fn is_destructive_command_inner(cmd: &str, depth: u8) -> bool {
         "wipefs",
         "shred ",
         "truncate ",
+        "format-volume",
+        "clear-disk",
+        "stop-computer",
+        "restart-computer",
+        "reg delete",
+        "diskpart",
     ];
     if patterns.iter().any(|p| normalized.contains(p)) {
         return true;
@@ -76,6 +82,22 @@ fn is_destructive_command_inner(cmd: &str, depth: u8) -> bool {
             if has_recursive {
                 return true;
             }
+        } else if bin == "remove-item" || bin == "ri" {
+            let has_recursive = args.iter().any(|a| {
+                let low = a.to_ascii_lowercase();
+                low == "-r" || low.starts_with("-rec")
+            });
+            if has_recursive {
+                return true;
+            }
+        } else if bin == "rd" || bin == "rmdir" || bin == "del" || bin == "erase" {
+            let has_recursive = args.iter().any(|a| {
+                let low = a.to_ascii_lowercase();
+                low == "/s" || low == "-r" || low.starts_with("-rec")
+            });
+            if has_recursive {
+                return true;
+            }
         } else if bin == "find" {
             if args.iter().any(|a| a == "-delete") {
                 return true;
@@ -102,6 +124,29 @@ fn is_destructive_command_inner(cmd: &str, depth: u8) -> bool {
         }
     }
 
+    false
+}
+
+pub(super) fn is_session_exit_command(cmd: &str) -> bool {
+    if cmd.contains('\x04') {
+        return true;
+    }
+    for seg in split_loose_commands(cmd) {
+        let Some(tokens) = shell_tokenize(&seg) else {
+            continue;
+        };
+        let Some(first) = tokens.first() else {
+            continue;
+        };
+        let bin = first
+            .rsplit(['/', '\\'])
+            .next()
+            .unwrap_or(first)
+            .to_ascii_lowercase();
+        if matches!(bin.as_str(), "exit" | "logout") {
+            return true;
+        }
+    }
     false
 }
 

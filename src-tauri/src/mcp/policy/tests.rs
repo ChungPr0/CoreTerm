@@ -171,4 +171,44 @@ fn flags_destructive_commands_as_always_prompt() {
         classify_ssh_command("docker system prune -af", None, true),
         RiskLevel::AlwaysPromptDestructive
     );
+    assert_eq!(
+        classify_ssh_command("Remove-Item -Recurse -Force C:\\temp", None, false),
+        RiskLevel::AlwaysPromptDestructive
+    );
+    assert_eq!(
+        classify_ssh_command("rd /s /q C:\\temp", None, false),
+        RiskLevel::AlwaysPromptDestructive
+    );
+}
+
+#[test]
+fn classifies_tab_input_with_approval_exit_and_destructive_guards() {
+    assert_eq!(
+        classify_tab_input(Some("ls -la"), None),
+        RiskLevel::ApprovalRequired
+    );
+    assert_eq!(
+        classify_tab_input(None, Some("ctrl+c")),
+        RiskLevel::ApprovalRequired
+    );
+    assert_eq!(
+        classify_tab_input(None, Some("ctrl+d")),
+        RiskLevel::AlwaysPromptDestructive
+    );
+    assert_eq!(
+        classify_tab_input(Some("exit"), None),
+        RiskLevel::AlwaysPromptDestructive
+    );
+    assert_eq!(
+        classify_tab_input(Some("echo bye && logout"), None),
+        RiskLevel::AlwaysPromptDestructive
+    );
+    assert_eq!(
+        classify_tab_input(Some("rm -rf /tmp/foo"), None),
+        RiskLevel::AlwaysPromptDestructive
+    );
+    assert_eq!(
+        classify_tab_input(Some("cat .env"), None),
+        RiskLevel::SensitiveRead
+    );
 }

@@ -84,7 +84,7 @@ export interface McpActivityEntryDto {
 
 export interface McpTabQueryEventDto {
   request_id: string;
-  action: "list_tabs" | "read_tab_output";
+  action: "list_tabs" | "read_tab_output" | "focus_tab";
   tab_id?: string;
   tail_lines?: number;
   grep?: string;

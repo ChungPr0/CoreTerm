@@ -16,6 +16,7 @@ use crate::core::{now_ms, spawn_detached};
 use crate::hosts::HostService;
 use crate::infra::os::startup_prefs;
 use crate::keys::KeyService;
+use crate::pty::PtySessionManager;
 use crate::sftp::SftpSessionManager;
 use crate::ssh::ActiveTunnelRegistry;
 
@@ -69,6 +70,7 @@ pub struct McpService {
     app_data_dir: PathBuf,
     pipe_name: String,
     app: Option<AppHandle>,
+    pty: Option<PtySessionManager>,
     pool: McpSessionPool,
     approvals: McpApprovalCoordinator,
     tabs: McpTabBridge,
@@ -85,6 +87,7 @@ impl McpService {
         keys: KeyService,
         sftp_manager: SftpSessionManager,
         tunnel_registry: ActiveTunnelRegistry,
+        pty: Option<PtySessionManager>,
         app: Option<AppHandle>,
     ) -> Self {
         Self::with_pipe_name(
@@ -93,17 +96,20 @@ impl McpService {
             keys,
             sftp_manager,
             tunnel_registry,
+            pty,
             app,
             default_mcp_pipe_name(),
         )
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn with_pipe_name(
         app_data_dir: PathBuf,
         hosts: HostService,
         keys: KeyService,
         sftp_manager: SftpSessionManager,
         tunnel_registry: ActiveTunnelRegistry,
+        pty: Option<PtySessionManager>,
         app: Option<AppHandle>,
         pipe_name: String,
     ) -> Self {
@@ -129,6 +135,7 @@ impl McpService {
             app_data_dir,
             pipe_name,
             app,
+            pty,
             pool,
             approvals,
             tabs,
@@ -260,6 +267,7 @@ impl McpService {
                     approvals: &self.approvals,
                     tabs: &self.tabs,
                     tunnels: &self.tunnels,
+                    pty: self.pty.as_ref(),
                     client_id: Some(client_id),
                     client_pid,
                     client_name: live_name.as_deref(),
@@ -333,6 +341,11 @@ impl McpService {
 
     pub fn clear_session_trust(&self) {
         self.approvals.clear_session_trust();
+    }
+
+    pub fn revoke_tab_trust(&self, tab_id: &str) {
+        self.approvals
+            .revoke_session_trust_for_target(&format!("tab:{tab_id}"));
     }
 
     fn sync_background_integration(&self) {

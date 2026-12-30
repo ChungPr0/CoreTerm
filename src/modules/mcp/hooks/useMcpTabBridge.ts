@@ -35,6 +35,11 @@ function handleTabQuery(query: McpTabQueryEventDto): unknown {
     return { error: `Tab '${targetId}' not found.` };
   }
 
+  if (query.action === "focus_tab") {
+    useTabsStore.getState().setActiveTabId(tab.tabId);
+    return { focused: true, tab_id: tab.tabId };
+  }
+
   const output = readTerminalRenderedOutput(tab.tabId, {
     tailLines: query.tail_lines,
     grep: query.grep,

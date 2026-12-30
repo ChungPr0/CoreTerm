@@ -35,6 +35,24 @@ pub fn all_tool_definitions() -> Value {
                 }
             },
             {
+                "name": "coreterm_send_tab_input",
+                "description": "Send a command, interactive prompt response, or control key directly into an open connected CoreTerm terminal/SSH tab (defaults to the active tab), then wait briefly for output to settle and return the new rendered lines. First write to a tab prompts for user approval in CoreTerm UI (with optional per-tab session trust); destructive commands and session-exit inputs (ctrl+d, exit, logout) always prompt.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "tab_id": { "type": "string", "description": "Optional tab_id from coreterm_list_tabs; defaults to the active tab" },
+                        "input": { "type": "string", "description": "Text or command to type into the tab PTY" },
+                        "submit": { "type": "boolean", "description": "Press Enter after typing input (default true). Set false to prefill the command and focus the tab for the user to review and press Enter manually." },
+                        "key": { "type": "string", "enum": ["ctrl+c", "ctrl+d", "ctrl+z", "ctrl+l", "esc", "enter", "tab", "up", "down", "left", "right"], "description": "Optional control/navigation key to send (alone or after input)" },
+                        "wait_ms": { "type": "integer", "minimum": 0, "maximum": 30000, "description": "Max milliseconds to wait for terminal output to settle before returning (default 4000)" },
+                        "tail_lines": { "type": "integer", "minimum": 1, "maximum": 500, "description": "Number of recent rendered lines to return after sending input (default 80)" },
+                        "reason": { "type": "string", "description": "Brief purpose in the user's language shown in CoreTerm's approval dialog" }
+                    },
+                    "required": ["reason"],
+                    "additionalProperties": false
+                }
+            },
+            {
                 "name": "coreterm_list_hosts",
                 "description": "List all saved SSH hosts in CoreTerm (metadata only; secrets and private keys are never returned).",
                 "inputSchema": {

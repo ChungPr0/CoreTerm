@@ -17,6 +17,7 @@ fn make_test_service(dir: &std::path::Path, prefix: &str) -> (McpService, String
         sftp,
         ActiveTunnelRegistry::new(),
         None,
+        None,
         pipe_name.clone(),
     );
     (svc, pipe_name)

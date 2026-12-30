@@ -87,6 +87,7 @@ pub fn run() {
                 keys.clone(),
                 sftp_manager.clone(),
                 pty_manager.tunnel_registry().clone(),
+                Some(pty_manager.clone()),
                 Some(app.handle().clone()),
             );
             let start_in_background = requested_background && mcp.is_background_active();

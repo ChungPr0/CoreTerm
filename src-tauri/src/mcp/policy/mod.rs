@@ -5,8 +5,8 @@ mod shell;
 mod tests;
 
 use shell::{
-    is_destructive_command, is_grep_recursive_or_file_flag, is_safe_pipe_filter, shell_tokenize,
-    split_safe_pipeline,
+    is_destructive_command, is_grep_recursive_or_file_flag, is_safe_pipe_filter,
+    is_session_exit_command, shell_tokenize, split_safe_pipeline,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -111,6 +111,24 @@ pub fn classify_ssh_command(command: &str, cwd: Option<&str>, use_sudo: bool) ->
     }
 
     first_risk
+}
+
+pub fn classify_tab_input(input: Option<&str>, key: Option<&str>) -> RiskLevel {
+    if let Some(k) = key {
+        if k.trim().eq_ignore_ascii_case("ctrl+d") {
+            return RiskLevel::AlwaysPromptDestructive;
+        }
+    }
+    if let Some(text) = input {
+        if is_destructive_command(text) || is_session_exit_command(text) {
+            return RiskLevel::AlwaysPromptDestructive;
+        }
+        if classify_ssh_command(text, None, false) == RiskLevel::SensitiveRead {
+            return RiskLevel::SensitiveRead;
+        }
+    }
+    // Never auto-allow tab writes before the user trusts the tab for this session.
+    RiskLevel::ApprovalRequired
 }
 
 fn resolve_arg_with_cwd(cwd: Option<&str>, arg: &str) -> Option<String> {

@@ -164,6 +164,10 @@ impl McpApprovalCoordinator {
         });
     }
 
+    pub fn revoke_session_trust_for_target(&self, target_id: &str) {
+        self.session_trusted_hosts.remove(target_id);
+    }
+
     pub fn clear_session_trust(&self) {
         self.session_trusted_hosts.clear();
     }

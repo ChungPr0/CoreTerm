@@ -130,5 +130,6 @@ pub async fn session_disconnect(
     state: State<'_, AppState>,
     tab_id: String,
 ) -> AppResult<()> {
+    state.mcp.revoke_tab_trust(&tab_id);
     state.pty_manager.disconnect(&app, &tab_id)
 }

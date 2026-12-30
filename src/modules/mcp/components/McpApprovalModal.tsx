@@ -192,7 +192,11 @@ const McpApprovalCard = React.forwardRef<HTMLDivElement, McpApprovalCardProps>(
 
           {request.host_label && (
             <div className="flex items-center justify-between text-xs px-3 py-1.5 rounded-ct-md bg-ct-elevated border border-ct-border">
-              <span className="text-ct-fg-muted">{t("mcp.approval_host")}</span>
+              <span className="text-ct-fg-muted">
+                {request.host_id?.startsWith("tab:")
+                  ? t("mcp.approval_tab")
+                  : t("mcp.approval_host")}
+              </span>
               <span className="font-semibold text-ct-fg">{request.host_label}</span>
             </div>
           )}
@@ -273,7 +277,9 @@ const McpApprovalCard = React.forwardRef<HTMLDivElement, McpApprovalCardProps>(
                   leftIcon={<ShieldCheck className="w-3.5 h-3.5" />}
                   onClick={() => void handleDecision("allow_session_for_host")}
                 >
-                  {t("mcp.approval_allow_session")}
+                  {request.host_id?.startsWith("tab:")
+                    ? t("mcp.approval_allow_tab_session")
+                    : t("mcp.approval_allow_session")}
                 </Button>
               )}
               <Button

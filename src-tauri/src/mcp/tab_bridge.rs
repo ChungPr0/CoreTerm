@@ -66,6 +66,10 @@ impl McpTabBridge {
             .await
     }
 
+    pub async fn focus_tab(&self, tab_id: String) -> Result<Value, String> {
+        self.send_query("focus_tab", Some(tab_id), None, None).await
+    }
+
     async fn send_query(
         &self,
         action: &str,
