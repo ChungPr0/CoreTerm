@@ -240,14 +240,8 @@ export const McpServicesConsole: React.FC<McpServicesConsoleProps> = ({
             onChange={(v) => setActiveTab(v as McpConsoleTab)}
             options={[
               { value: "session", label: t("mcp.console_tab_session") },
-              {
-                value: "tool_calls",
-                label: `${t("mcp.console_tab_tool_calls")} (${filteredActivity.length})`,
-              },
-              {
-                value: "tunnels",
-                label: `${t("mcp.console_tab_tunnels")} (${tunnels.length})`,
-              },
+              { value: "tool_calls", label: t("mcp.console_tab_tool_calls") },
+              { value: "tunnels", label: t("mcp.console_tab_tunnels") },
             ]}
           />
 
