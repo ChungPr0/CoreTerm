@@ -54,10 +54,36 @@ function formatResponsePayload(entry: McpActivityEntryDto, mode: ViewMode): stri
   }
 }
 
-function formatRequestPayload(raw: string, mode: ViewMode): string {
+const REQUEST_BODY_KEYS = new Set(["command", "content", "input"]);
+
+export function formatRequestPayload(raw: string, mode: ViewMode): string {
   if (mode === "json" || !raw) return raw;
   try {
-    return JSON.stringify(JSON.parse(raw), null, 2);
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return JSON.stringify(parsed, null, 2);
+    }
+    const entries = Object.entries(parsed as Record<string, unknown>);
+    if (entries.length === 0) return "{}";
+
+    const headers: string[] = [];
+    const blocks: string[] = [];
+    for (const [key, value] of entries) {
+      if (typeof value === "string" && (REQUEST_BODY_KEYS.has(key) || value.includes("\n"))) {
+        blocks.push(`${key}:\n${value}`);
+      } else if (typeof value === "string") {
+        headers.push(`${key}: ${value}`);
+      } else if (value === null || typeof value !== "object") {
+        headers.push(`${key}: ${String(value)}`);
+      } else {
+        headers.push(`${key}: ${JSON.stringify(value)}`);
+      }
+    }
+
+    const sections: string[] = [];
+    if (headers.length > 0) sections.push(headers.join("\n"));
+    if (blocks.length > 0) sections.push(blocks.join("\n\n"));
+    return sections.join("\n\n");
   } catch {
     return raw;
   }
