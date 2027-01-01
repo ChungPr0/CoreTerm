@@ -1,7 +1,13 @@
 import React, { useEffect, useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import { useI18n } from "@/shared/i18n";
-import { ActionModal, Button, Checkbox, sanitizeTooltipText } from "@/shared/ui";
+import {
+  ActionModal,
+  Button,
+  Checkbox,
+  PathDisplay,
+  sanitizeTooltipText,
+} from "@/shared/ui";
 import { fmtSize, fmtTime } from "@/shared/utils/formatters";
 import type { SftpTransferConflictEventDto } from "../types";
 
@@ -72,28 +78,24 @@ export const ConflictModal: React.FC<ConflictModalProps> = ({ conflict, onResolv
       {conflict && (
         <div className="space-y-2.5">
           <div className="grid grid-cols-2 gap-2.5">
-            <div className="rounded-ct-md border border-ct-border bg-ct-subtle p-2.5">
+            <div className="min-w-0 rounded-ct-md border border-ct-border bg-ct-subtle p-2.5">
               <div className="font-semibold text-ct-accent-fg">{t("sftp.conflict_source")}</div>
-              <div
-                className="mt-1 truncate font-mono text-[11px] text-ct-fg-muted"
-                data-tooltip={conflict.source_path}
-              >
-                {sanitizeTooltipText(conflict.source_path)}
-              </div>
+              <PathDisplay
+                path={conflict.source_path}
+                className="mt-1 text-[11px] text-ct-fg-muted"
+              />
               <div className="mt-1.5 text-ct-fg">{fmtSize(conflict.source_size)}</div>
               <div className="text-[11px] text-ct-fg-muted">
                 {fmtTime(conflict.source_mtime_ms)}
               </div>
             </div>
 
-            <div className="rounded-ct-md border border-ct-border bg-ct-subtle p-2.5">
+            <div className="min-w-0 rounded-ct-md border border-ct-border bg-ct-subtle p-2.5">
               <div className="font-semibold text-ct-warning-fg">{t("sftp.conflict_dest")}</div>
-              <div
-                className="mt-1 truncate font-mono text-[11px] text-ct-fg-muted"
-                data-tooltip={conflict.dest_path}
-              >
-                {sanitizeTooltipText(conflict.dest_path)}
-              </div>
+              <PathDisplay
+                path={conflict.dest_path}
+                className="mt-1 text-[11px] text-ct-fg-muted"
+              />
               <div className="mt-1.5 text-ct-fg">{fmtSize(conflict.dest_size)}</div>
               <div className="text-[11px] text-ct-fg-muted">{fmtTime(conflict.dest_mtime_ms)}</div>
             </div>

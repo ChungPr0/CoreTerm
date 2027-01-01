@@ -1,6 +1,6 @@
 import React from "react";
 import { FileText, FolderOpen, FolderSync, Plug, Server } from "lucide-react";
-import { sanitizeTooltipText } from "@/shared/ui";
+import { PathDisplay, sanitizeTooltipText } from "@/shared/ui";
 import type { SessionState, TerminalTabItem } from "@/shared/types/ipc";
 import { isLocalTerminalTab } from "../utils/tabHelpers";
 
@@ -137,9 +137,13 @@ export const TabHostTooltipCard: React.FC<TabHostTooltipCardProps> = ({
     kind === "explorer" || (kind === "editor" && !isRemoteEditor);
 
   return (
-    <div className="min-w-[200px] max-w-[320px] space-y-2">
+    <div
+      className={`${
+        isPathSubtitle ? "w-[300px]" : "min-w-[200px] max-w-[320px]"
+      } space-y-2`}
+    >
       <div className="flex items-start justify-between gap-2.5">
-        <div className="flex min-w-0 items-start gap-2">
+        <div className="flex min-w-0 flex-1 items-start gap-2">
           <span
             className={`mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-ct-md border ${
               isSsh
@@ -159,23 +163,27 @@ export const TabHostTooltipCard: React.FC<TabHostTooltipCardProps> = ({
               <FileText className="h-3.5 w-3.5" />
             )}
           </span>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <div className="truncate text-xs font-semibold leading-tight text-ct-fg">
               {sanitizeTooltipText(title)}
             </div>
-            {subtitle && (
-              <div
-                className={`mt-0.5 text-[11px] leading-tight text-ct-fg-muted ${
-                  kind === "mcp"
-                    ? "truncate"
-                    : isPathSubtitle
-                      ? "font-mono line-clamp-2 break-all"
-                      : "font-mono truncate"
-                }`}
-              >
-                {sanitizeTooltipText(subtitle)}
-              </div>
-            )}
+            {subtitle &&
+              (isPathSubtitle ? (
+                <PathDisplay
+                  path={subtitle}
+                  copyable={false}
+                  showTooltip={false}
+                  className="mt-0.5 text-[11px] leading-tight text-ct-fg-muted"
+                />
+              ) : (
+                <div
+                  className={`mt-0.5 text-[11px] leading-tight text-ct-fg-muted ${
+                    kind === "mcp" ? "truncate" : "font-mono truncate"
+                  }`}
+                >
+                  {sanitizeTooltipText(subtitle)}
+                </div>
+              ))}
           </div>
         </div>
         <span

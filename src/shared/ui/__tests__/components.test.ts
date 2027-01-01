@@ -11,6 +11,7 @@ import {
   IconButton,
   Input,
   MenuItemButton,
+  PathDisplay,
   resolveButtonLockMode,
   SegmentedControl,
   Select,
@@ -313,6 +314,68 @@ describe("Shared UI Form Components", () => {
       // Blocked when closeOnBackdrop is false or closeDisabled is true
       expect(shouldDismissOnBackdropClick(true, true, false, false)).toBe(false);
       expect(shouldDismissOnBackdropClick(true, true, true, true)).toBe(false);
+    });
+  });
+
+  describe("PathDisplay Component", () => {
+    it("renders inline mode with tooltip by default and respects showTooltip={false} and copyable={false}", () => {
+      expect(PathDisplay.displayName).toBe("PathDisplay");
+
+      const defaultHtml = renderToStaticMarkup(
+        React.createElement(PathDisplay, {
+          path: "C:\\Program Files\\PowerShell\\7\\pwsh.exe",
+          suffix: "-NoLogo",
+        })
+      );
+      expect(defaultHtml).toContain("C:\\Program Files\\PowerShell\\7\\pwsh.exe -NoLogo");
+      expect(defaultHtml).toContain(
+        'data-tooltip="C:\\Program Files\\PowerShell\\7\\pwsh.exe -NoLogo"'
+      );
+      expect(defaultHtml).toContain("select-none");
+      expect(defaultHtml).toContain('style="width:46ch"');
+
+      const plainHtml = renderToStaticMarkup(
+        React.createElement(PathDisplay, {
+          path: "/etc/nginx/nginx.conf",
+          copyable: false,
+          showTooltip: false,
+        })
+      );
+      expect(plainHtml).toContain("/etc/nginx/nginx.conf");
+      expect(plainHtml).not.toContain("data-tooltip=");
+      expect(plainHtml).not.toContain("select-none");
+    });
+
+    it("renders crumbs variant in both readonly and interactive modes without AlertProvider", () => {
+      const readonlyHtml = renderToStaticMarkup(
+        React.createElement(PathDisplay, {
+          variant: "crumbs",
+          kind: "remote",
+          path: "/var/www/app.tsx",
+          tooltipPlacement: "bottom",
+        })
+      );
+      expect(readonlyHtml).toContain('data-tooltip="/var/www/app.tsx"');
+      expect(readonlyHtml).toContain('data-tooltip-placement="bottom"');
+      expect(readonlyHtml).toContain("font-semibold text-ct-fg");
+      expect(readonlyHtml).toContain("app.tsx");
+      expect(readonlyHtml).not.toContain("<button");
+
+      const interactiveHtml = renderToStaticMarkup(
+        React.createElement(PathDisplay, {
+          variant: "crumbs",
+          interactive: true,
+          kind: "local",
+          path: "D:\\Workspace\\core_term",
+          onNavigate: () => {},
+          onEditPath: () => {},
+        })
+      );
+      expect(interactiveHtml).toContain("D:\\");
+      expect(interactiveHtml).toContain("Workspace");
+      expect(interactiveHtml).toContain("core_term");
+      expect(interactiveHtml).toContain("<button");
+      expect(interactiveHtml).toContain("min-w-[28px]");
     });
   });
 });

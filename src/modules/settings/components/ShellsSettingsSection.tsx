@@ -3,7 +3,7 @@ import { RefreshCw, Terminal as TerminalIcon } from "lucide-react";
 import { DEFAULT_SHELL_ID } from "@/shared/defaults";
 import { useI18n } from "@/shared/i18n";
 import type { ShellProfile } from "@/shared/types/ipc";
-import { Button, ConfirmDeleteModal, ShellIcon } from "@/shared/ui";
+import { Button, ConfirmDeleteModal, PathDisplay, ShellIcon } from "@/shared/ui";
 import {
   formatShellArgs,
   mergeShells,
@@ -155,17 +155,14 @@ export const ShellsSettingsSection: React.FC<ShellsSettingsSectionProps> = ({
             systemShells.map((shell) => {
               const isDefault = effectiveDefaultShell?.id === shell.id;
               const argsPreview = formatShellArgs(shell.args);
-              const detail = argsPreview
-                ? `${shell.executable} ${argsPreview}`
-                : shell.executable;
               return (
                 <div
                   key={shell.id}
                   className="flex h-[52px] items-center justify-between gap-3 px-4"
                 >
-                  <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
                     <ShellIcon profile={shell} />
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <div className="flex h-5 items-center gap-2">
                         <span className="text-xs font-medium text-ct-fg truncate">
                           {shell.name}
@@ -176,12 +173,11 @@ export const ShellsSettingsSection: React.FC<ShellsSettingsSectionProps> = ({
                           </span>
                         )}
                       </div>
-                      <div
-                        data-tooltip={detail}
-                        className="h-4 leading-4 text-[11px] font-mono text-ct-fg-subtle truncate"
-                      >
-                        {detail}
-                      </div>
+                      <PathDisplay
+                        path={shell.executable}
+                        suffix={argsPreview || undefined}
+                        className="h-4 leading-4 text-[11px] text-ct-fg-subtle"
+                      />
                     </div>
                   </div>
 
@@ -242,11 +238,12 @@ export const ShellsSettingsSection: React.FC<ShellsSettingsSectionProps> = ({
         title={t("settings.shell_delete_title")}
         itemName={deletingShell?.name ?? ""}
         itemDetail={
-          deletingShell
-            ? formatShellArgs(deletingShell.args)
-              ? `${deletingShell.executable} ${formatShellArgs(deletingShell.args)}`
-              : deletingShell.executable
-            : undefined
+          deletingShell ? (
+            <PathDisplay
+              path={deletingShell.executable}
+              suffix={formatShellArgs(deletingShell.args) || undefined}
+            />
+          ) : undefined
         }
         onCancel={() => setDeletingShell(null)}
         onConfirm={handleConfirmDeleteShell}

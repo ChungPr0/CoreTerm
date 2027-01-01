@@ -1,6 +1,5 @@
-import React, { useLayoutEffect, useMemo, useRef } from "react";
+import React, { useMemo } from "react";
 import {
-  ChevronRight,
   Copy,
   Hash,
   Lock,
@@ -10,10 +9,8 @@ import {
   Search,
   WrapText,
 } from "lucide-react";
-import { useWindowMouseDrag } from "@/shared/hooks/useWindowMouseDrag";
 import { useI18n } from "@/shared/i18n";
-import { IconButton } from "@/shared/ui";
-import { splitLocalCrumbs, splitRemoteCrumbs } from "@/shared/utils/path";
+import { IconButton, PathDisplay } from "@/shared/ui";
 
 interface EditorToolbarProps {
   hostLabel: string;
@@ -71,19 +68,6 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
   onContextMenu,
 }) => {
   const { t } = useI18n();
-  const crumbsRef = useRef<HTMLDivElement>(null);
-  const startDrag = useWindowMouseDrag();
-
-  const crumbs = useMemo(
-    () => (isRemote ? splitRemoteCrumbs(path) : splitLocalCrumbs(path)),
-    [isRemote, path]
-  );
-
-  useLayoutEffect(() => {
-    if (crumbsRef.current) {
-      crumbsRef.current.scrollLeft = crumbsRef.current.scrollWidth;
-    }
-  }, [path, isRemote]);
 
   const statusMeta = useMemo(() => {
     if (!isRemote) {
@@ -144,47 +128,14 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
           )}
         </div>
 
-        <div
-          ref={crumbsRef}
-          data-tooltip={path}
-          data-tooltip-placement="bottom"
-          onWheel={(e) => {
-            const el = crumbsRef.current;
-            if (!el) return;
-            if (e.deltaY !== 0 && Math.abs(e.deltaY) >= Math.abs(e.deltaX)) {
-              el.scrollLeft += e.deltaY;
-            }
-          }}
-          onMouseDown={(e) => {
-            if (e.button !== 0 || !crumbsRef.current) return;
-            const el = crumbsRef.current;
-            const startX = e.clientX;
-            const startScrollLeft = el.scrollLeft;
-            startDrag({
-              cursor: "grabbing",
-              onMove: (ev) => {
-                el.scrollLeft = startScrollLeft - (ev.clientX - startX);
-              },
-            });
-          }}
-          onDoubleClick={onCopyPath}
-          className="no-scrollbar flex h-6 min-w-0 flex-1 cursor-pointer active:cursor-grabbing items-center gap-0.5 overflow-x-auto rounded-ct-sm border border-ct-border bg-ct-input px-2 font-mono text-[11px] text-ct-fg-secondary"
-        >
-          {crumbs.map((c, idx) => (
-            <React.Fragment key={c.path}>
-              {idx > 0 && <ChevronRight className="h-3 w-3 shrink-0 text-ct-fg-subtle" />}
-              <span
-                className={`shrink-0 whitespace-nowrap px-0.5 ${
-                  idx === crumbs.length - 1
-                    ? "font-semibold text-ct-fg"
-                    : "text-ct-fg-muted"
-                }`}
-              >
-                {c.label}
-              </span>
-            </React.Fragment>
-          ))}
-        </div>
+        <PathDisplay
+          variant="crumbs"
+          kind={isRemote ? "remote" : "local"}
+          path={path}
+          tooltipPlacement="bottom"
+          onCopy={onCopyPath}
+          className="h-6 flex-1 cursor-pointer rounded-ct-sm border border-ct-border bg-ct-input px-2 text-[11px] text-ct-fg-secondary"
+        />
 
         <IconButton
           size="sm"

@@ -2,7 +2,7 @@ import React from "react";
 import { Check, Copy, Star, Trash2 } from "lucide-react";
 import type { SshKeyDto } from "../types";
 import { useI18n } from "@/shared/i18n";
-import { Button, IconButton } from "@/shared/ui";
+import { Button, IconButton, PathDisplay } from "@/shared/ui";
 
 interface KeyCardListProps {
   keys: SshKeyDto[];
@@ -98,9 +98,10 @@ export const KeyCardList: React.FC<KeyCardListProps> = ({
               </div>
 
               <div className="pt-2 border-t border-ct-border-subtle flex items-center justify-between gap-2">
-                <div className="text-[10px] text-ct-fg-subtle font-mono truncate min-w-0 flex-1">
-                  {k.private_key_path}
-                </div>
+                <PathDisplay
+                  path={k.private_key_path}
+                  className="text-[10px] text-ct-fg-subtle flex-1"
+                />
 
                 <Button
                   variant="outline"

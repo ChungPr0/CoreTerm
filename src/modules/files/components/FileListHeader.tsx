@@ -4,7 +4,6 @@ import {
   ArrowRight,
   Check,
   ChevronDown,
-  ChevronRight,
   CornerLeftUp,
   Eye,
   EyeOff,
@@ -17,15 +16,14 @@ import {
 } from "lucide-react";
 import { useI18n } from "@/shared/i18n";
 import {
-  BreadcrumbItem,
   Button,
   IconButton,
   Input,
   MenuItemButton,
+  PathDisplay,
   PopoverMenu,
 } from "@/shared/ui";
 import { getEditableInput } from "@/shared/utils/editableTarget";
-import { splitLocalCrumbs, splitRemoteCrumbs } from "@/shared/utils/path";
 import type { LocalDriveDto } from "../types";
 
 interface FileListHeaderProps {
@@ -86,7 +84,6 @@ export const FileListHeader: React.FC<FileListHeaderProps> = ({
   const pathInputRef = useRef<HTMLInputElement>(null);
   const driveBtnRef = useRef<HTMLButtonElement>(null);
 
-  const crumbs = kind === "local" ? splitLocalCrumbs(cwd) : splitRemoteCrumbs(cwd);
   const lowerCwd = cwd.toLowerCase();
   const activeDrive = drives?.find(
     (d) =>
@@ -293,27 +290,16 @@ export const FileListHeader: React.FC<FileListHeaderProps> = ({
             />
           </form>
         ) : (
-          <div
-            onClick={(e) => {
-              if (e.target === e.currentTarget) openPathEditor();
-            }}
-            onDoubleClick={openPathEditor}
-            className="no-scrollbar flex h-7 min-w-0 flex-1 cursor-text items-center gap-0.5 overflow-x-auto rounded-ct-sm border border-ct-border bg-ct-input px-2 font-mono text-xs text-ct-fg-secondary"
-          >
-            {crumbs.map((c, idx) => (
-              <React.Fragment key={c.path}>
-                {idx > 0 && (
-                  <ChevronRight className="h-3 w-3 shrink-0 text-ct-fg-subtle" />
-                )}
-                <BreadcrumbItem
-                  active={idx === crumbs.length - 1}
-                  onClick={() => onNavigate(c.path)}
-                >
-                  {c.label}
-                </BreadcrumbItem>
-              </React.Fragment>
-            ))}
-          </div>
+          <PathDisplay
+            variant="crumbs"
+            interactive
+            kind={kind}
+            path={cwd}
+            tooltipPlacement="bottom"
+            onNavigate={onNavigate}
+            onEditPath={openPathEditor}
+            className="h-7 flex-1 cursor-text rounded-ct-sm border border-ct-border bg-ct-input px-2 text-xs text-ct-fg-secondary"
+          />
         )}
 
         <div className="relative flex h-7 w-28 min-w-[76px] shrink items-center sm:w-36">

@@ -150,3 +150,311 @@ export function localCdCmd(localPath: string, shellKind?: string): string {
   }
   return `cd -- '${clean.replace(/'/g, `'\\''`)}'\r`;
 }
+
+export interface VisibleCrumbsLayout {
+  root: PathCrumb | null;
+  hidden: PathCrumb[];
+  tail: PathCrumb[];
+  lastSegmentBudgetPx: number | null;
+}
+
+function charDisplayCols(cp: number): number {
+  return (cp >= 0x1100 && cp <= 0x115f) ||
+    (cp >= 0x2e80 && cp <= 0xa4cf && cp !== 0x303f) ||
+    (cp >= 0xac00 && cp <= 0xd7a3) ||
+    (cp >= 0xf900 && cp <= 0xfaff) ||
+    (cp >= 0xfe10 && cp <= 0xfe6f) ||
+    (cp >= 0xff01 && cp <= 0xff60) ||
+    (cp >= 0xffe0 && cp <= 0xffe6) ||
+    (cp >= 0x1f300 && cp <= 0x1faff) ||
+    (cp >= 0x20000 && cp <= 0x3fffd)
+    ? 2
+    : 1;
+}
+
+export function stringDisplayCols(text: string): number {
+  let cols = 0;
+  for (const ch of text) {
+    cols += charDisplayCols(ch.codePointAt(0)!);
+  }
+  return cols;
+}
+
+function sliceStartCols(text: string, maxCols: number): string {
+  if (maxCols <= 0) return "";
+  let used = 0;
+  let idx = 0;
+  for (const ch of text) {
+    const w = charDisplayCols(ch.codePointAt(0)!);
+    if (used + w > maxCols) break;
+    used += w;
+    idx += ch.length;
+  }
+  return text.slice(0, idx);
+}
+
+function sliceEndCols(text: string, maxCols: number): string {
+  if (maxCols <= 0) return "";
+  const chars = Array.from(text);
+  let used = 0;
+  let start = chars.length;
+  for (let i = chars.length - 1; i >= 0; i--) {
+    const w = charDisplayCols(chars[i].codePointAt(0)!);
+    if (used + w > maxCols) break;
+    used += w;
+    start = i;
+  }
+  return chars.slice(start).join("");
+}
+
+export function middleTruncateSegment(label: string, maxChars: number): string {
+  const limit = Math.floor(maxChars);
+  if (limit <= 0) return "";
+  if (stringDisplayCols(label) <= limit) return label;
+  if (limit <= 3) return limit === 3 ? "..." : sliceStartCols(label, limit);
+
+  const budget = limit - 3;
+  if (budget === 1) {
+    const head = sliceStartCols(label, 1);
+    return head ? `${head}...` : "...";
+  }
+
+  const lastDot = label.lastIndexOf(".");
+  if (lastDot > 0 && lastDot < label.length - 1) {
+    const prevDot = label.lastIndexOf(".", lastDot - 1);
+    const compoundCols = prevDot > 0 ? stringDisplayCols(label.slice(prevDot)) : Infinity;
+    const midCols = prevDot > 0 ? stringDisplayCols(label.slice(prevDot, lastDot)) : Infinity;
+    const extStart =
+      prevDot > 0 && midCols <= 6 && compoundCols <= 12 && compoundCols < budget
+        ? prevDot
+        : lastDot;
+    const extCols = stringDisplayCols(label.slice(extStart));
+    if (extCols < budget) {
+      // Keep 1 col before the extension dot when room permits to avoid "....ext".
+      const minTail = extCols + 2 <= budget ? extCols + 1 : extCols;
+      const tailBudget = Math.min(
+        budget - 1,
+        Math.max(minTail, Math.min(10, Math.floor(budget * 0.4)))
+      );
+      const tail = sliceEndCols(label, tailBudget);
+      const tailCols = stringDisplayCols(tail);
+      const head = sliceStartCols(label, budget - tailCols);
+      return `${head}...${tail}`;
+    }
+  }
+
+  const tailBudget = Math.max(1, Math.min(10, Math.floor(budget * 0.4)));
+  const tail = sliceEndCols(label, tailBudget);
+  const tailCols = stringDisplayCols(tail);
+  const head = sliceStartCols(label, budget - tailCols);
+  return `${head}...${tail}`;
+}
+
+export function computeVisibleCrumbs(
+  crumbs: PathCrumb[],
+  segmentWidths: number[],
+  availableWidth: number,
+  sepWidth: number,
+  ellipsisWidth: number
+): VisibleCrumbsLayout {
+  if (crumbs.length === 0) {
+    return { root: null, hidden: [], tail: [], lastSegmentBudgetPx: null };
+  }
+  if (crumbs.length === 1) {
+    const fits =
+      availableWidth <= 0 ||
+      segmentWidths.length < 1 ||
+      segmentWidths[0] <= availableWidth;
+    return {
+      root: crumbs[0],
+      hidden: [],
+      tail: [],
+      lastSegmentBudgetPx: fits ? null : Math.max(0, availableWidth),
+    };
+  }
+  if (availableWidth <= 0 || segmentWidths.length !== crumbs.length) {
+    return {
+      root: crumbs[0],
+      hidden: [],
+      tail: crumbs.slice(1),
+      lastSegmentBudgetPx: null,
+    };
+  }
+
+  let totalWidth = (crumbs.length - 1) * sepWidth;
+  for (let i = 0; i < segmentWidths.length; i++) {
+    totalWidth += segmentWidths[i];
+  }
+  if (totalWidth <= availableWidth) {
+    return {
+      root: crumbs[0],
+      hidden: [],
+      tail: crumbs.slice(1),
+      lastSegmentBudgetPx: null,
+    };
+  }
+
+  if (crumbs.length === 2) {
+    return {
+      root: crumbs[0],
+      hidden: [],
+      tail: [crumbs[1]],
+      lastSegmentBudgetPx: Math.max(0, availableWidth - segmentWidths[0] - sepWidth),
+    };
+  }
+
+  const lastIdx = crumbs.length - 1;
+  const baseUsed = segmentWidths[0] + sepWidth + ellipsisWidth;
+  const usedWithLast = baseUsed + sepWidth + segmentWidths[lastIdx];
+  if (usedWithLast > availableWidth) {
+    return {
+      root: crumbs[0],
+      hidden: crumbs.slice(1, lastIdx),
+      tail: [crumbs[lastIdx]],
+      lastSegmentBudgetPx: Math.max(0, availableWidth - baseUsed - sepWidth),
+    };
+  }
+
+  let used = usedWithLast;
+  let tailStart = lastIdx;
+  for (let i = lastIdx - 1; i >= 2; i--) {
+    const nextCost = sepWidth + segmentWidths[i];
+    if (used + nextCost <= availableWidth) {
+      used += nextCost;
+      tailStart = i;
+    } else {
+      break;
+    }
+  }
+
+  return {
+    root: crumbs[0],
+    hidden: crumbs.slice(1, tailStart),
+    tail: crumbs.slice(tailStart),
+    lastSegmentBudgetPx: null,
+  };
+}
+
+function splitPathForInlineFormat(rawPath: string): {
+  rootPrefix: string;
+  sep: "\\" | "/";
+  segments: string[];
+} {
+  const winDrive = rawPath.match(/^([a-zA-Z]:)(?:([\\/])(.*))?$/);
+  if (winDrive) {
+    const sep: "\\" | "/" = rawPath.includes("\\") ? "\\" : "/";
+    const segments = (winDrive[3] ?? "").split(/[\\/]+/).filter(Boolean);
+    return { rootPrefix: `${winDrive[1]}${sep}`, sep, segments };
+  }
+  if (rawPath.startsWith("\\\\")) {
+    const parts = rawPath.slice(2).split(/[\\/]+/).filter(Boolean);
+    if (parts.length >= 2) {
+      return {
+        rootPrefix: `\\\\${parts[0]}\\${parts[1]}\\`,
+        sep: "\\",
+        segments: parts.slice(2),
+      };
+    }
+    return { rootPrefix: "\\\\", sep: "\\", segments: parts };
+  }
+  if (rawPath.startsWith("~/")) {
+    return {
+      rootPrefix: "~/",
+      sep: "/",
+      segments: rawPath.slice(2).split(/\/+/).filter(Boolean),
+    };
+  }
+  if (rawPath.startsWith("/")) {
+    return {
+      rootPrefix: "/",
+      sep: "/",
+      segments: rawPath.slice(1).split(/\/+/).filter(Boolean),
+    };
+  }
+  const sep: "\\" | "/" =
+    rawPath.includes("\\") && !rawPath.includes("/") ? "\\" : "/";
+  const parts = rawPath.split(/[\\/]+/).filter(Boolean);
+  if (parts.length <= 1) {
+    return { rootPrefix: "", sep, segments: parts };
+  }
+  return { rootPrefix: `${parts[0]}${sep}`, sep, segments: parts.slice(1) };
+}
+
+function fitBaseWithSuffix(
+  prefix: string,
+  base: string,
+  trimmedSuffix: string,
+  maxChars: number
+): string {
+  const prefixCols = stringDisplayCols(prefix);
+  const suffixPart = trimmedSuffix ? ` ${trimmedSuffix}` : "";
+  const suffixCols = stringDisplayCols(suffixPart);
+  const availForBase = maxChars - prefixCols - suffixCols;
+  if (availForBase >= 4) {
+    return `${prefix}${middleTruncateSegment(base, availForBase)}${suffixPart}`;
+  }
+  const rem = maxChars - prefixCols;
+  if (trimmedSuffix && rem >= 9) {
+    const suffixBudget = Math.min(
+      stringDisplayCols(trimmedSuffix),
+      Math.max(4, Math.floor(rem * 0.35))
+    );
+    const truncSuffix = middleTruncateSegment(trimmedSuffix, suffixBudget);
+    const baseBudget = rem - stringDisplayCols(truncSuffix) - 1;
+    return `${prefix}${middleTruncateSegment(base, baseBudget)} ${truncSuffix}`;
+  }
+  if (rem >= 4) {
+    return `${prefix}${middleTruncateSegment(base, rem)}`;
+  }
+  return middleTruncateSegment(base, maxChars);
+}
+
+export function formatMiddlePathText(
+  rawPath: string,
+  maxChars: number,
+  suffix?: string
+): string {
+  const trimmedPath = rawPath.trim();
+  const trimmedSuffix = suffix?.trim() ?? "";
+  const full = trimmedSuffix
+    ? trimmedPath
+      ? `${trimmedPath} ${trimmedSuffix}`
+      : trimmedSuffix
+    : trimmedPath;
+
+  const limit = Math.floor(maxChars);
+  if (!full || limit <= 0 || stringDisplayCols(full) <= limit) return full;
+  if (!trimmedPath) return middleTruncateSegment(trimmedSuffix, limit);
+
+  const { rootPrefix, sep, segments } = splitPathForInlineFormat(trimmedPath);
+  if (segments.length === 0) {
+    return middleTruncateSegment(full, limit);
+  }
+  if (segments.length === 1) {
+    return fitBaseWithSuffix(rootPrefix, segments[0], trimmedSuffix, limit);
+  }
+
+  const last = segments[segments.length - 1];
+  const suffixPart = trimmedSuffix ? ` ${trimmedSuffix}` : "";
+  const ellipsisPrefix = `${rootPrefix}...${sep}`;
+  let currentCols =
+    stringDisplayCols(ellipsisPrefix) +
+    stringDisplayCols(last) +
+    stringDisplayCols(suffixPart);
+
+  if (currentCols > limit) {
+    return fitBaseWithSuffix(ellipsisPrefix, last, trimmedSuffix, limit);
+  }
+
+  const tailParts = [last];
+  for (let i = segments.length - 2; i >= 1; i--) {
+    const addCols = stringDisplayCols(segments[i]) + sep.length;
+    if (currentCols + addCols <= limit) {
+      tailParts.unshift(segments[i]);
+      currentCols += addCols;
+    } else {
+      break;
+    }
+  }
+  return `${ellipsisPrefix}${tailParts.join(sep)}${suffixPart}`;
+}

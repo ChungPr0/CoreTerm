@@ -1,7 +1,12 @@
 import React from "react";
 import { KeyRound, X } from "lucide-react";
 import { useI18n } from "@/shared/i18n";
-import { ConfirmDeleteModal, IconButton, ModalShell } from "@/shared/ui";
+import {
+  ConfirmDeleteModal,
+  IconButton,
+  ModalShell,
+  PathDisplay,
+} from "@/shared/ui";
 import { useKeyVault } from "../hooks/useKeyVault";
 import { KeyGenerateImportForm } from "./KeyGenerateImportForm";
 import { KeyCardList } from "./KeyCardList";
@@ -95,7 +100,11 @@ export const KeyVaultModal: React.FC<KeyVaultModalProps> = ({
             ? `${vault.pendingDeleteKey.name} (${vault.pendingDeleteKey.key_type})`
             : ""
         }
-        itemDetail={vault.pendingDeleteKey?.private_key_path}
+        itemDetail={
+          vault.pendingDeleteKey ? (
+            <PathDisplay path={vault.pendingDeleteKey.private_key_path} />
+          ) : undefined
+        }
         checkboxLabel={t("vault.delete_disk")}
         checkboxChecked={vault.pendingDeleteDisk}
         checkboxDisabled={!vault.pendingDeleteKey?.file_exists}

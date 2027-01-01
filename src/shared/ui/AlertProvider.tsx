@@ -26,7 +26,7 @@ interface AlertItem {
   resetSeq: number;
 }
 
-interface AlertApi {
+export interface AlertApi {
   show: (kind: AlertKind, message: string, durationMs?: number) => void;
   error: (message: string, durationMs?: number) => void;
   warn: (message: string, durationMs?: number) => void;
@@ -230,4 +230,8 @@ export function useAlert(): AlertApi {
     throw new Error("useAlert must be used within AlertProvider");
   }
   return ctx;
+}
+
+export function useOptionalAlert(): AlertApi | null {
+  return useContext(AlertContext);
 }

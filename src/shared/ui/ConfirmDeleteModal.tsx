@@ -8,7 +8,7 @@ interface ConfirmDeleteModalProps {
   isOpen: boolean;
   title: string;
   itemName: string;
-  itemDetail?: string;
+  itemDetail?: React.ReactNode;
   checkboxLabel?: string;
   checkboxChecked?: boolean;
   checkboxDisabled?: boolean;
@@ -60,11 +60,14 @@ export const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
     >
       <div className="rounded-ct-md border border-ct-border bg-ct-subtle px-3.5 py-3 space-y-1">
         <div className="font-semibold text-ct-fg break-words">{itemName}</div>
-        {itemDetail && (
-          <div className="text-[11px] text-ct-fg-muted font-mono break-all">
-            {itemDetail}
-          </div>
-        )}
+        {itemDetail &&
+          (typeof itemDetail === "string" ? (
+            <div className="text-[11px] text-ct-fg-muted font-mono break-all">
+              {itemDetail}
+            </div>
+          ) : (
+            <div className="min-w-0 text-[11px] text-ct-fg-muted">{itemDetail}</div>
+          ))}
       </div>
 
       {checkboxLabel && (

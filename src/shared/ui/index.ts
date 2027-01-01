@@ -4,7 +4,13 @@ export {
   type ActionModalTone,
   type ActionModalSize,
 } from "./ActionModal";
-export { AlertProvider, useAlert, type AlertKind } from "./AlertProvider";
+export {
+  AlertProvider,
+  useAlert,
+  useOptionalAlert,
+  type AlertApi,
+  type AlertKind,
+} from "./AlertProvider";
 export { BaseButton, type BaseButtonProps } from "./BaseButton";
 export { BreadcrumbItem, type BreadcrumbItemProps } from "./BreadcrumbItem";
 export { Button, type ButtonProps, type ButtonVariant, type ButtonSize } from "./Button";
@@ -32,6 +38,7 @@ export {
   type MenuItemTone,
 } from "./MenuItemButton";
 export { ModalShell } from "./ModalShell";
+export { PathDisplay, type PathDisplayProps } from "./PathDisplay";
 export { PopoverMenu } from "./PopoverMenu";
 export { ReconnectBanner, type ReconnectBannerProps } from "./ReconnectBanner";
 export {

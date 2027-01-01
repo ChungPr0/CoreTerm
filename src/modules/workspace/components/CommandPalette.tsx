@@ -19,7 +19,7 @@ import { useSettingsStore } from "@/modules/settings";
 import type { ThemeMode } from "@/shared/theme";
 import type { ShellProfile } from "@/shared/types/ipc";
 import { useI18n, type TranslationParams } from "@/shared/i18n";
-import { Button, IconButton, ModalShell, ShellIcon } from "@/shared/ui";
+import { Button, IconButton, ModalShell, PathDisplay, ShellIcon } from "@/shared/ui";
 import { getShortcutChord } from "@/shared/utils/shortcuts";
 
 interface CommandPaletteProps {
@@ -126,7 +126,7 @@ interface PaletteItemRowProps {
   icon: React.ReactNode;
   title: string;
   badges?: React.ReactNode;
-  subtitle: string;
+  subtitle: React.ReactNode;
   subtitleMono?: boolean;
   actionLabel: string;
   extraAction?: React.ReactNode;
@@ -152,19 +152,19 @@ const PaletteItemRow: React.FC<PaletteItemRowProps> = ({
     data-tooltip={tooltip}
     onMouseEnter={onMouseEnter}
     onClick={onClick}
-    className={`px-3 py-2 rounded-ct-md flex items-center justify-between cursor-pointer transition-colors ${
+    className={`px-3 py-2 rounded-ct-md flex items-center justify-between gap-2 cursor-pointer transition-colors ${
       isSelected
         ? "bg-ct-accent-soft border border-ct-accent-border text-ct-fg"
         : "bg-transparent border border-transparent text-ct-fg-secondary hover:bg-ct-hover"
     }`}
   >
-    <div className="flex items-center gap-2.5 min-w-0">
+    <div className="flex items-center gap-2.5 min-w-0 flex-1">
       <span
         className={`inline-flex items-center justify-center w-5 h-5 rounded-ct-xs shrink-0 ${iconBoxClassName}`}
       >
         {icon}
       </span>
-      <div className="min-w-0">
+      <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
           <span className="font-semibold truncate text-ct-fg">{title}</span>
           {badges}
@@ -285,8 +285,14 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               {t("palette.local_shell")}
             </span>
           }
-          subtitle={`${shell.executable}${shell.args.length > 0 ? ` ${shell.args.join(" ")}` : ""}`}
-          subtitleMono
+          subtitle={
+            <PathDisplay
+              path={shell.executable}
+              suffix={shell.args.length > 0 ? shell.args.join(" ") : undefined}
+              copyable={false}
+              showTooltip={false}
+            />
+          }
           actionLabel={t("palette.open")}
           onClick={(e) => activateItem(item, e.ctrlKey)}
         />

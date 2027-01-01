@@ -1,7 +1,7 @@
 import React from "react";
 import { ShieldAlert } from "lucide-react";
 import { useI18n } from "@/shared/i18n";
-import { ActionModal, type ActionModalSize, sanitizeTooltipText } from "@/shared/ui";
+import { ActionModal, PathDisplay, type ActionModalSize } from "@/shared/ui";
 
 export interface SudoConfirmModalProps {
   isOpen: boolean;
@@ -65,12 +65,10 @@ export const SudoConfirmModal: React.FC<SudoConfirmModalProps> = ({
       <div className="space-y-2 text-xs leading-relaxed">
         <p className="text-ct-fg-secondary">{description}</p>
         {targetPath && (
-          <div
-            className="truncate rounded-ct-sm border border-ct-border bg-ct-subtle px-2.5 py-1.5 font-mono text-[11px] text-ct-warning-fg"
-            data-tooltip={targetPath}
-          >
-            {sanitizeTooltipText(targetPath)}
-          </div>
+          <PathDisplay
+            path={targetPath}
+            className="rounded-ct-sm border border-ct-border bg-ct-subtle px-2.5 py-1.5 text-[11px] text-ct-warning-fg"
+          />
         )}
         {children}
       </div>
