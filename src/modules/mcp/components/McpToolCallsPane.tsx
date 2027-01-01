@@ -1,7 +1,8 @@
 import React, { useRef, useState } from "react";
-import { ArrowDownToLine, Columns2, Search, X } from "lucide-react";
+import { ArrowDownToLine, Columns2, Search } from "lucide-react";
 import { useI18n } from "@/shared/i18n";
 import {
+  CloseButton,
   IconButton,
   Input,
   Select,
@@ -173,11 +174,10 @@ export const McpToolCallsPane: React.FC<McpToolCallsPaneProps> = ({
             leftIcon={<Search className="w-3.5 h-3.5" />}
             rightIcon={
               searchQuery ? (
-                <IconButton
-                  size="xs"
+                <CloseButton
+                  size="2xs"
                   onClick={() => onSearchQueryChange("")}
                   title={t("mcp.console_clear_search")}
-                  icon={<X className="w-3 h-3" />}
                 />
               ) : undefined
             }

@@ -7,13 +7,12 @@ import {
   RotateCw,
   Server,
   Settings,
-  X,
 } from "lucide-react";
 import type { TerminalTabItem } from "@/shared/types/ipc";
 import { useMcpStore } from "@/modules/mcp";
 import type { TabWidthMode } from "@/modules/settings";
 import { useI18n } from "@/shared/i18n";
-import { IconButton, ShellIcon, useTooltipSlot } from "@/shared/ui";
+import { CloseButton, IconButton, ShellIcon, useTooltipSlot } from "@/shared/ui";
 import { DEFAULT_KEYBINDINGS } from "@/shared/utils/shortcuts";
 import {
   isLocalTerminalTab,
@@ -381,13 +380,12 @@ export const TabItem: React.FC<TabItemProps> = ({
             />
           )}
 
-          <IconButton
-            size="xs"
+          <CloseButton
+            size="2xs"
             tone="danger"
             onClick={onClose}
             title={`${t("common.close")} (${closeShortcut})`}
             data-tooltip-placement="bottom"
-            icon={<X className="w-3.5 h-3.5" />}
           />
         </>
       )}

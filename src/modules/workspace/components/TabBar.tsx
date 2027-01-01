@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ArrowUpCircle, Menu, Plug, PowerOff, RefreshCw, Settings, Shield } from "lucide-react";
+import { ArrowUpCircle, Loader2, Menu, Plug, PowerOff, Settings, Shield } from "lucide-react";
 import type {
   SettingsCategoryId,
   ShellProfile,
@@ -346,7 +346,7 @@ export const TabBar: React.FC<TabBarProps> = ({
             data-tooltip-placement="bottom"
             leftIcon={
               updatePhase === "downloading" ? (
-                <RefreshCw className="w-3 h-3 animate-spin" />
+                <Loader2 className="w-3 h-3 animate-spin" />
               ) : (
                 <ArrowUpCircle className="w-3 h-3" />
               )

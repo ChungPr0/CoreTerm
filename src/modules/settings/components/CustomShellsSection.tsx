@@ -1,17 +1,16 @@
 import React, { useEffect, useState } from "react";
 import {
   FolderOpen,
-  Pencil,
-  Plus,
   Save,
   Terminal as TerminalIcon,
-  Trash2,
 } from "lucide-react";
 import type { ShellProfile } from "@/shared/types/ipc";
 import {
   ActionModal,
+  AddButton,
   Button,
-  IconButton,
+  DeleteButton,
+  EditButton,
   Input,
   PathDisplay,
   ShellIcon,
@@ -163,15 +162,9 @@ export const CustomShellsSection: React.FC<CustomShellsSectionProps> = ({
       <SettingsCard
         title={t("settings.custom_shells")}
         headerAction={
-          <Button
-            variant="outline"
-            size="xs"
-            instant
-            onClick={openAdd}
-            leftIcon={<Plus className="w-3 h-3" />}
-          >
+          <AddButton size="xs" instant onClick={openAdd}>
             {t("settings.shell_add")}
-          </Button>
+          </AddButton>
         }
       >
         {customShells.length === 0 ? (
@@ -219,21 +212,16 @@ export const CustomShellsSection: React.FC<CustomShellsSectionProps> = ({
                       {t("settings.set_as_default")}
                     </Button>
                   )}
-                  <IconButton
-                    size="sm"
+                  <EditButton
+                    iconOnly
                     instant
                     tabIndex={0}
-                    tone="accent"
-                    title={t("common.edit")}
                     onClick={() => openEdit(shell)}
-                    icon={<Pencil className="w-3 h-3" />}
                   />
-                  <IconButton
-                    size="sm"
+                  <DeleteButton
+                    iconOnly
                     instant
                     tabIndex={0}
-                    tone="danger"
-                    title={t("common.delete")}
                     onClick={() => {
                       if (onRequestDelete) {
                         onRequestDelete(shell);
@@ -242,7 +230,6 @@ export const CustomShellsSection: React.FC<CustomShellsSectionProps> = ({
                       if (editingId === shell.id) resetEditor();
                       onChange(customShells.filter((c) => c.id !== shell.id));
                     }}
-                    icon={<Trash2 className="w-3 h-3" />}
                   />
                 </div>
               </div>

@@ -27,6 +27,8 @@
     "close": "Đóng",
     "copy": "Sao chép",
     "copied": "Đã chép",
+    "show": "Hiện",
+    "hide": "Ẩn",
     "loading": "Đang xử lý...",
     "add": "Thêm",
     "delete_confirm_title": "Xác nhận xóa"

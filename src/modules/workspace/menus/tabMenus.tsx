@@ -1,7 +1,7 @@
 import {
   Copy,
   CopyPlus,
-  Edit3,
+  Pencil,
   Plug,
   RotateCw,
   Search,
@@ -232,7 +232,7 @@ export function buildTabContextItems({
       items.push({
         id: "tab-rename",
         label: t("ctx.rename_tab"),
-        icon: <Edit3 className="h-3.5 w-3.5 text-ct-accent-fg" />,
+        icon: <Pencil className="h-3.5 w-3.5 text-ct-accent-fg" />,
         onSelect: () => onRenameTab(tab.tabId),
       });
     }

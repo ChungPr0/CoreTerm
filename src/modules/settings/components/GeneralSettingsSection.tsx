@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
-import { ArrowUpCircle, RefreshCw, Sliders } from "lucide-react";
+import { ArrowUpCircle, Sliders } from "lucide-react";
 import { type LocalePreference, useI18n } from "@/shared/i18n";
-import { Button, Select, Switch, useAlert } from "@/shared/ui";
+import { Button, RefreshButton, Select, Switch, useAlert } from "@/shared/ui";
 import { formatLocalizedError } from "@/shared/utils/formatError";
 import { useUpdaterStore } from "@/modules/updater";
 import { windowApi } from "@/modules/workspace/api/windowApi";
@@ -270,16 +270,15 @@ export const GeneralSettingsSection: React.FC<GeneralSettingsSectionProps> = ({
               {t("settings.update_view_btn")}
             </Button>
           ) : (
-            <Button
+            <RefreshButton
               key="update-check"
               variant="secondary"
               size="sm"
               loading={updatePhase === "checking" || updatePhase === "downloading"}
-              leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
               onClick={() => void handleManualUpdateCheck()}
             >
               {t("settings.update_check_btn")}
-            </Button>
+            </RefreshButton>
           )}
         </SettingsRow>
 

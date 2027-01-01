@@ -10,9 +10,9 @@ import {
   ReplaceAll,
   Search,
   WholeWord,
-  X,
 } from "lucide-react";
 import { useI18n } from "@/shared/i18n";
+import { CloseButton } from "./ActionButtons";
 import { IconButton } from "./IconButton";
 
 export interface FindBarProps {
@@ -199,12 +199,7 @@ export const FindBar: React.FC<FindBarProps> = ({
           icon={<ArrowDown className="w-3.5 h-3.5" />}
         />
 
-        <IconButton
-          size="sm"
-          onClick={onClose}
-          title={t("common.close")}
-          icon={<X className="w-3.5 h-3.5" />}
-        />
+        <CloseButton onClick={onClose} />
       </div>
 
       {allowReplace && showReplace && (

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
-import { Check, RotateCcw, ShieldAlert } from "lucide-react";
+import { Check, ShieldAlert } from "lucide-react";
 import { useI18n } from "@/shared/i18n";
-import { ActionModal, Button, useAlert } from "@/shared/ui";
+import { ActionModal, Button, ResetButton, useAlert } from "@/shared/ui";
 import { formatLocalizedError } from "@/shared/utils/formatError";
 import { sftpApi, type SftpHostKeyPromptEventDto } from "@/modules/sftp";
 import { sessionApi } from "../api/sessionApi";
@@ -94,16 +94,15 @@ export const HostKeyPromptModal: React.FC<HostKeyPromptModalProps> = ({
           </Button>
 
           {isChangedWarning ? (
-            <Button
-              variant="danger"
+            <ResetButton
+              danger
               size="sm"
               disabled={submitting}
               loading={submitting}
-              leftIcon={<RotateCcw className="w-3.5 h-3.5" />}
               onClick={() => handleDecision("REMOVE_OLD_AND_ACCEPT")}
             >
               {t("hostkey.reset")}
-            </Button>
+            </ResetButton>
           ) : (
             <Button
               variant="primary"

@@ -14,7 +14,6 @@ import {
   Sliders,
   Terminal as TerminalIcon,
   TerminalSquare,
-  X,
 } from "lucide-react";
 import { useI18n } from "@/shared/i18n";
 import type {
@@ -25,7 +24,7 @@ import type {
 import {
   ActionModal,
   Button,
-  IconButton,
+  CloseButton,
   Input,
   MenuItemButton,
 } from "@/shared/ui";
@@ -211,12 +210,7 @@ export const SettingsTabPane: React.FC<SettingsTabPaneProps> = ({
             leftIcon={<Search className="w-3.5 h-3.5 text-ct-fg-subtle" />}
             rightIcon={
               searchQuery ? (
-                <IconButton
-                  size="xs"
-                  onClick={() => setSearchQuery("")}
-                  title={t("common.close")}
-                  icon={<X className="w-3 h-3" />}
-                />
+                <CloseButton size="2xs" onClick={() => setSearchQuery("")} />
               ) : undefined
             }
           />

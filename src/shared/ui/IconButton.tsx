@@ -9,7 +9,7 @@ export type IconButtonTone =
   | "success"
   | "warning";
 
-export type IconButtonSize = "xs" | "sm" | "md" | "lg";
+export type IconButtonSize = "xs" | "sm" | "md" | "lg" | "xl";
 
 export interface IconButtonProps
   extends Omit<BaseButtonProps, "reserveContent" | "spinnerClassName"> {
@@ -31,6 +31,7 @@ const SIZE_CLASSES: Record<IconButtonSize, { box: string; spinner: string }> = {
   sm: { box: "h-6 w-6 rounded-ct-sm", spinner: "w-3 h-3" },
   md: { box: "h-7 w-7 rounded-ct-md", spinner: "w-3.5 h-3.5" },
   lg: { box: "h-8 w-8 rounded-ct-md", spinner: "w-4 h-4" },
+  xl: { box: "h-9 w-9 rounded-ct-md", spinner: "w-4 h-4" },
 };
 
 export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
@@ -70,16 +71,16 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
             : "text-ct-fg-muted hover:text-ct-fg hover:bg-ct-hover",
           accent: bordered
             ? "hover:border-ct-accent-border hover:bg-ct-accent-soft hover:text-ct-accent-fg text-ct-fg-muted"
-            : "text-ct-fg-muted hover:text-ct-accent-fg hover:bg-ct-hover",
+            : "text-ct-fg-muted hover:text-ct-accent-fg hover:bg-ct-accent-soft",
           danger: bordered
             ? "hover:border-ct-danger-border hover:bg-ct-danger-soft hover:text-ct-danger-fg text-ct-fg-muted"
-            : "text-ct-fg-muted hover:text-ct-danger-fg hover:bg-ct-hover",
+            : "text-ct-fg-muted hover:text-ct-danger-fg hover:bg-ct-danger-soft",
           success: bordered
             ? "hover:border-ct-success-border hover:bg-ct-success-soft hover:text-ct-success-fg text-ct-fg-muted"
-            : "text-ct-fg-muted hover:text-ct-success-fg hover:bg-ct-hover",
+            : "text-ct-fg-muted hover:text-ct-success-fg hover:bg-ct-success-soft",
           warning: bordered
             ? "hover:border-ct-warning-border hover:bg-ct-warning-soft hover:text-ct-warning-fg text-ct-fg-muted"
-            : "text-ct-fg-muted hover:text-ct-warning-fg hover:bg-ct-hover",
+            : "text-ct-fg-muted hover:text-ct-warning-fg hover:bg-ct-warning-soft",
         }[canonicalTone];
 
     const borderClasses = active

@@ -9,7 +9,7 @@ export type ButtonVariant =
   | "outline"
   | "ghost";
 
-export type ButtonSize = "xs" | "sm" | "md" | "lg" | "icon";
+export type ButtonSize = "2xs" | "xs" | "sm" | "md" | "lg" | "icon";
 
 export interface ButtonProps
   extends Omit<BaseButtonProps, "reserveContent" | "spinnerClassName"> {
@@ -22,6 +22,11 @@ export interface ButtonProps
 }
 
 const SIZE_CLASSES: Record<ButtonSize, { box: string; gap: string; spinner: string }> = {
+  "2xs": {
+    box: "h-5 px-1.5 text-[10px] rounded-ct-xs",
+    gap: "gap-1",
+    spinner: "w-2.5 h-2.5",
+  },
   xs: {
     box: "h-6 px-2 text-[11px] rounded-ct-sm",
     gap: "gap-1",

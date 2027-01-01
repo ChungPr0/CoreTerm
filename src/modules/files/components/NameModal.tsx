@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Edit3, FilePlus, FolderPlus } from "lucide-react";
+import { FilePlus, FolderPlus, Pencil } from "lucide-react";
 import { useI18n } from "@/shared/i18n";
 import { ActionModal, Input, useAlert } from "@/shared/ui";
 import { formatLocalizedError } from "@/shared/utils/formatError";
@@ -70,14 +70,14 @@ export const NameModal: React.FC<NameModalProps> = ({
   const modalIcon = isNewFile ? (
     <FilePlus className="h-4 w-4" />
   ) : isRename ? (
-    <Edit3 className="h-4 w-4" />
+    <Pencil className="h-4 w-4" />
   ) : (
     <FolderPlus className="h-4 w-4" />
   );
   const confirmBtnIcon = isNewFile ? (
     <FilePlus className="h-3.5 w-3.5" />
   ) : isRename ? (
-    <Edit3 className="h-3.5 w-3.5" />
+    <Pencil className="h-3.5 w-3.5" />
   ) : (
     <FolderPlus className="h-3.5 w-3.5" />
   );

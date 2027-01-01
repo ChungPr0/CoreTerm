@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
-import { RotateCcw } from "lucide-react";
 import { useI18n } from "@/shared/i18n";
-import { Button, Input } from "@/shared/ui";
+import { Input, ResetButton } from "@/shared/ui";
 
 function normalizeSearchText(value: string): string {
   return value
@@ -144,24 +143,14 @@ export const SettingsSectionFooter: React.FC<SettingsSectionFooterProps> = ({
   return (
     <div className="pt-3 border-t border-ct-border-subtle flex flex-wrap items-center justify-end gap-2.5">
       {onResetSection && (
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={onResetSection}
-          leftIcon={<RotateCcw className="w-3.5 h-3.5" />}
-        >
+        <ResetButton size="sm" onClick={onResetSection}>
           {t("settings.reset_section")}
-        </Button>
+        </ResetButton>
       )}
       {onRequestResetAll && (
-        <Button
-          variant="danger"
-          size="sm"
-          onClick={onRequestResetAll}
-          leftIcon={<RotateCcw className="w-3.5 h-3.5" />}
-        >
+        <ResetButton danger size="sm" onClick={onRequestResetAll}>
           {t("settings.reset_all_btn")}
-        </Button>
+        </ResetButton>
       )}
     </div>
   );

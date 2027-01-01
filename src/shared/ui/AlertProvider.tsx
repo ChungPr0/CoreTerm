@@ -7,14 +7,13 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { AlertCircle, AlertTriangle, CheckCircle2, Info, X } from "lucide-react";
+import { AlertCircle, AlertTriangle, CheckCircle2, Info } from "lucide-react";
 import {
   ALERT_DEFAULT_DURATION_MS,
   ALERT_MAX_VISIBLE,
   UI_Z_INDEX,
 } from "@/shared/defaults";
-import { useI18n } from "@/shared/i18n";
-import { IconButton } from "./IconButton";
+import { CloseButton } from "./ActionButtons";
 
 export type AlertKind = "error" | "warn" | "info" | "success";
 
@@ -70,7 +69,6 @@ const AlertCard: React.FC<{
   item: AlertItem;
   onDismiss: (id: string) => void;
 }> = ({ item, onDismiss }) => {
-  const { t } = useI18n();
   const [paused, setPaused] = useState(false);
   const [exiting, setExiting] = useState(false);
   const remainingRef = useRef(item.duration);
@@ -135,12 +133,7 @@ const AlertCard: React.FC<{
       <p className="flex-1 min-w-0 leading-relaxed break-words select-text">
         {item.message}
       </p>
-      <IconButton
-        size="xs"
-        onClick={startDismiss}
-        title={t("common.close")}
-        icon={<X className="w-3.5 h-3.5" />}
-      />
+      <CloseButton size="2xs" onClick={startDismiss} />
       <div
         key={item.resetSeq}
         style={{

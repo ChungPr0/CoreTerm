@@ -2,7 +2,6 @@ import React from "react";
 import {
   AlertCircle,
   FolderOpen,
-  RefreshCw,
   RotateCw,
   Server,
   Settings,
@@ -11,7 +10,7 @@ import {
 import { UI_Z_INDEX } from "@/shared/defaults";
 import type { ShellProfile, TerminalTabItem } from "@/shared/types/ipc";
 import { useI18n } from "@/shared/i18n";
-import { Button } from "@/shared/ui";
+import { Button, RefreshButton } from "@/shared/ui";
 import { formatLocalizedError } from "@/shared/utils/formatError";
 
 interface ShellErrorOverlayProps {
@@ -93,14 +92,13 @@ export const ShellErrorOverlay: React.FC<ShellErrorOverlayProps> = ({
             ))}
 
           {onRescan && (
-            <Button
+            <RefreshButton
               variant="secondary"
               size="sm"
-              leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
               onClick={() => onRescan(tab.tabId)}
             >
               {t("app.rescan")}
-            </Button>
+            </RefreshButton>
           )}
 
           {onOpenSettings && (

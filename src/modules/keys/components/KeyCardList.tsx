@@ -1,8 +1,8 @@
 import React from "react";
-import { Check, Copy, Star, Trash2 } from "lucide-react";
+import { Star } from "lucide-react";
 import type { SshKeyDto } from "../types";
 import { useI18n } from "@/shared/i18n";
-import { Button, IconButton, PathDisplay } from "@/shared/ui";
+import { CopyButton, DeleteButton, IconButton, PathDisplay } from "@/shared/ui";
 
 interface KeyCardListProps {
   keys: SshKeyDto[];
@@ -68,7 +68,6 @@ export const KeyCardList: React.FC<KeyCardListProps> = ({
                   <IconButton
                     size="md"
                     tabIndex={0}
-                    bordered
                     tone="success"
                     active={k.is_default}
                     title={t("vault.set_default")}
@@ -77,22 +76,12 @@ export const KeyCardList: React.FC<KeyCardListProps> = ({
                   />
 
                   {k.public_key_content && (
-                    <Button
-                      variant="secondary"
+                    <CopyButton
                       size="sm"
-                      instant
-                      reserveLabels={[t("vault.copy_pub"), t("common.copied")]}
+                      copied={copiedId === k.id}
                       onClick={() => onCopyPub(k)}
-                      leftIcon={
-                        copiedId === k.id ? (
-                          <Check className="w-3.5 h-3.5 text-ct-success-fg" />
-                        ) : (
-                          <Copy className="w-3.5 h-3.5" />
-                        )
-                      }
-                    >
-                      {copiedId === k.id ? t("common.copied") : t("vault.copy_pub")}
-                    </Button>
+                      label={t("vault.copy_pub")}
+                    />
                   )}
                 </div>
               </div>
@@ -103,16 +92,7 @@ export const KeyCardList: React.FC<KeyCardListProps> = ({
                   className="text-[10px] text-ct-fg-subtle flex-1"
                 />
 
-                <Button
-                  variant="outline"
-                  size="xs"
-                  onClick={() => onRequestDelete(k)}
-                  title={t("common.delete")}
-                  leftIcon={<Trash2 className="w-3.5 h-3.5" />}
-                  className="hover:border-ct-danger-border hover:bg-ct-danger-soft hover:text-ct-danger-fg text-ct-fg-muted"
-                >
-                  {t("common.delete")}
-                </Button>
+                <DeleteButton size="xs" onClick={() => onRequestDelete(k)} />
               </div>
             </div>
           ))

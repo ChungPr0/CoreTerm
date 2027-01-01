@@ -1,8 +1,8 @@
 import React, { useMemo } from "react";
-import { FolderOpen, Terminal, X } from "lucide-react";
+import { FolderOpen, Terminal } from "lucide-react";
 import { isItemHidden, type FileItem } from "@/modules/files";
 import { useI18n } from "@/shared/i18n";
-import { Button, IconButton } from "@/shared/ui";
+import { Button, CloseButton, IconButton } from "@/shared/ui";
 import { fmtSize } from "@/shared/utils/formatters";
 
 interface ExplorerToolbarProps {
@@ -72,12 +72,7 @@ export const ExplorerToolbar: React.FC<ExplorerToolbarProps> = ({
         )}
 
         {mode === "split" && onCloseSplit && (
-          <IconButton
-            size="xs"
-            onClick={onCloseSplit}
-            title={t("common.close")}
-            icon={<X className="h-3.5 w-3.5" />}
-          />
+          <CloseButton size="2xs" onClick={onCloseSplit} />
         )}
       </div>
     </div>

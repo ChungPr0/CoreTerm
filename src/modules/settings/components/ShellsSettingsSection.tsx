@@ -1,9 +1,15 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { RefreshCw, Terminal as TerminalIcon } from "lucide-react";
+import { Terminal as TerminalIcon } from "lucide-react";
 import { DEFAULT_SHELL_ID } from "@/shared/defaults";
 import { useI18n } from "@/shared/i18n";
 import type { ShellProfile } from "@/shared/types/ipc";
-import { Button, ConfirmDeleteModal, PathDisplay, ShellIcon } from "@/shared/ui";
+import {
+  Button,
+  ConfirmDeleteModal,
+  PathDisplay,
+  RefreshButton,
+  ShellIcon,
+} from "@/shared/ui";
 import {
   formatShellArgs,
   mergeShells,
@@ -136,15 +142,13 @@ export const ShellsSettingsSection: React.FC<ShellsSettingsSectionProps> = ({
         <SettingsCard
           title={t("settings.detected_shells")}
           headerAction={
-            <Button
-              variant="outline"
+            <RefreshButton
               size="xs"
               loading={isScanning}
               onClick={() => void handleRescan()}
-              leftIcon={<RefreshCw className="w-3 h-3" />}
             >
               {t("app.rescan")}
-            </Button>
+            </RefreshButton>
           }
         >
           {systemShells.length === 0 ? (

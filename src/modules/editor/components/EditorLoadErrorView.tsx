@@ -1,7 +1,7 @@
 import React from "react";
-import { AlertCircle, RefreshCw, RotateCw, ShieldAlert } from "lucide-react";
+import { AlertCircle, RotateCw, ShieldAlert } from "lucide-react";
 import { useI18n } from "@/shared/i18n";
-import { ActionModal, Button } from "@/shared/ui";
+import { ActionModal, Button, CloseButton, RefreshButton } from "@/shared/ui";
 
 interface EditorLoadErrorViewProps {
   isOpen?: boolean;
@@ -48,14 +48,11 @@ export const EditorLoadErrorView: React.FC<EditorLoadErrorViewProps> = ({
       closeOnEscape={closeOnEscape}
       footer={
         <>
-          <Button
-            variant="secondary"
-            size="sm"
+          <CloseButton
+            iconOnly={false}
             disabled={blockClose}
             onClick={onForceClose}
-          >
-            {t("common.close")}
-          </Button>
+          />
           {loadErrDisconnected ? (
             <Button
               variant="primary"
@@ -77,15 +74,9 @@ export const EditorLoadErrorView: React.FC<EditorLoadErrorViewProps> = ({
               {t("sftp.retry_as_sudo")}
             </Button>
           ) : (
-            <Button
-              variant="primary"
-              size="sm"
-              loading={retrying}
-              leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
-              onClick={onRetryLoad}
-            >
+            <RefreshButton solid loading={retrying} onClick={onRetryLoad}>
               {t("editor.retry")}
-            </Button>
+            </RefreshButton>
           )}
         </>
       }

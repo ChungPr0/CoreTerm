@@ -27,6 +27,8 @@
     "close": "Close",
     "copy": "Copy",
     "copied": "Copied",
+    "show": "Show",
+    "hide": "Hide",
     "loading": "Loading...",
     "add": "Add",
     "delete_confirm_title": "Confirm Deletion"

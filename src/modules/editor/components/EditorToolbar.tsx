@@ -1,16 +1,19 @@
 import React, { useMemo } from "react";
 import {
-  Copy,
   Hash,
   Lock,
   LockOpen,
-  RefreshCw,
-  Save,
   Search,
   WrapText,
 } from "lucide-react";
 import { useI18n } from "@/shared/i18n";
-import { IconButton, PathDisplay } from "@/shared/ui";
+import {
+  CopyButton,
+  IconButton,
+  PathDisplay,
+  RefreshButton,
+  SaveButton,
+} from "@/shared/ui";
 
 interface EditorToolbarProps {
   hostLabel: string;
@@ -137,11 +140,10 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
           className="h-6 flex-1 cursor-pointer rounded-ct-sm border border-ct-border bg-ct-input px-2 text-[11px] text-ct-fg-secondary"
         />
 
-        <IconButton
-          size="sm"
-          onClick={onCopyPath}
+        <CopyButton
+          iconOnly
+          text={path}
           title={t("ctx.sftp_copy_path")}
-          icon={<Copy className="h-3.5 w-3.5" />}
         />
       </div>
 
@@ -209,28 +211,23 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
             }
           />
         </div>
-        <IconButton
-          size="sm"
+        <RefreshButton
+          iconOnly
           loading={loading || retrying || connecting}
           disabled={saving}
           onClick={onReload}
           title={t("editor.reload")}
-          icon={<RefreshCw className="h-3.5 w-3.5" />}
         />
 
         <div className="mx-1 h-4 w-px bg-ct-border" />
 
-        <IconButton
-          size="sm"
-          tone={isDirty && !effectiveReadonly && !isRemoteOffline ? "accent" : "neutral"}
+        <SaveButton
+          iconOnly
+          dirty={isDirty && !effectiveReadonly && !isRemoteOffline}
           loading={saving}
           disabled={!editorReady || effectiveReadonly || !isDirty || isRemoteOffline}
           onClick={onSave}
           title={`${t("editor.save")} (Ctrl+S)`}
-          className={
-            isDirty && !effectiveReadonly && !isRemoteOffline ? "text-ct-accent-fg" : ""
-          }
-          icon={<Save className="h-3.5 w-3.5" />}
         />
       </div>
     </div>

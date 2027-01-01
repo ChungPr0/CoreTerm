@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
-import { Keyboard, Pencil, RotateCcw } from "lucide-react";
+import { Keyboard } from "lucide-react";
 import { useI18n } from "@/shared/i18n";
-import { ActionModal, IconButton } from "@/shared/ui";
+import { ActionModal, EditButton, ResetButton } from "@/shared/ui";
 import {
   eventToShortcutChord,
   findConflictingShortcut,
@@ -162,12 +162,12 @@ export const ActionsSettingsSection: React.FC<ActionsSettingsSectionProps> = ({
       <SettingsRow key={def.id} visible={visible} title={label}>
         <div className="flex items-center gap-1.5">
           {isCustomized && (
-            <IconButton
-              size="xs"
+            <ResetButton
+              iconOnly
+              size="2xs"
               tabIndex={0}
               onClick={() => resetSingleShortcut(def)}
               title={t("settings.shortcut_reset_one", { shortcut: def.defaultChord })}
-              icon={<RotateCcw className="h-3 w-3" />}
             />
           )}
           <kbd
@@ -179,12 +179,11 @@ export const ActionsSettingsSection: React.FC<ActionsSettingsSectionProps> = ({
           >
             {activeChord}
           </kbd>
-          <IconButton
-            size="xs"
+          <EditButton
+            iconOnly
+            size="2xs"
             tabIndex={0}
             onClick={() => openEditor(def)}
-            title={t("common.edit")}
-            icon={<Pencil className="h-3 w-3" />}
           />
         </div>
       </SettingsRow>

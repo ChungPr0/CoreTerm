@@ -4,19 +4,30 @@ import { describe, expect, it, vi } from "vitest";
 import { BUTTON_MIN_SPIN_MS } from "@/shared/defaults";
 import {
   ActionModal,
+  AddButton,
   BaseButton,
   BreadcrumbItem,
   Button,
+  CancelButton,
   Checkbox,
+  CloseButton,
+  CopyButton,
+  DeleteButton,
+  EditButton,
   IconButton,
   Input,
   MenuItemButton,
   PathDisplay,
+  RefreshButton,
+  ResetButton,
   resolveButtonLockMode,
+  RevealButton,
+  SaveButton,
   SegmentedControl,
   Select,
   SplitDivider,
   Switch,
+  type ActionButtonSize,
 } from "../index";
 import { shouldDismissOnBackdropClick } from "../ModalShell";
 import {
@@ -401,6 +412,202 @@ describe("Shared UI Form Components", () => {
       expect(vertHtml).toContain("w-px self-stretch cursor-col-resize");
       expect(vertHtml).toContain("-inset-x-1 inset-y-0");
       expect(vertHtml).toContain("custom-cls");
+    });
+  });
+
+  describe("Semantic ActionButtons Suite", () => {
+    it("exports all 10 semantic action buttons with proper forwardRef displayNames", () => {
+      const components = [
+        [CopyButton, "CopyButton"],
+        [AddButton, "AddButton"],
+        [EditButton, "EditButton"],
+        [DeleteButton, "DeleteButton"],
+        [SaveButton, "SaveButton"],
+        [CancelButton, "CancelButton"],
+        [CloseButton, "CloseButton"],
+        [RefreshButton, "RefreshButton"],
+        [ResetButton, "ResetButton"],
+        [RevealButton, "RevealButton"],
+      ] as const;
+
+      for (const [Comp, name] of components) {
+        expect(Comp).toBeDefined();
+        expect(Comp.displayName).toBe(name);
+      }
+    });
+
+    it("guarantees identical height classes between labeled and iconOnly across all ActionButtonSize steps", () => {
+      const expectedHeight: Record<ActionButtonSize, string> = {
+        "2xs": "h-5",
+        xs: "h-6",
+        sm: "h-7",
+        md: "h-8",
+        lg: "h-9",
+      };
+
+      for (const [size, heightCls] of Object.entries(expectedHeight) as Array<
+        [ActionButtonSize, string]
+      >) {
+        const labeledHtml = renderToStaticMarkup(
+          React.createElement(AddButton, { size })
+        );
+        const iconOnlyHtml = renderToStaticMarkup(
+          React.createElement(AddButton, { size, iconOnly: true })
+        );
+        expect(labeledHtml).toContain(heightCls);
+        expect(iconOnlyHtml).toContain(`${heightCls} w-${heightCls.slice(2)}`);
+        expect(iconOnlyHtml).toContain("border-transparent");
+      }
+    });
+
+    it("renders CopyButton with reserveLabels width-lock and controlled copied feedback", () => {
+      const idleHtml = renderToStaticMarkup(
+        React.createElement(CopyButton, { text: "hello", label: "Copy Token" })
+      );
+      expect(idleHtml).toContain("Copy Token");
+      expect(idleHtml).toContain("[grid-area:1/1]");
+      expect(idleHtml).toContain("h-7");
+
+      const copiedHtml = renderToStaticMarkup(
+        React.createElement(CopyButton, {
+          copied: true,
+          label: "Copy Token",
+          copiedLabel: "Done!",
+        })
+      );
+      expect(copiedHtml).toContain("Done!");
+      expect(copiedHtml).toContain("text-ct-success-fg");
+
+      const iconCopiedHtml = renderToStaticMarkup(
+        React.createElement(CopyButton, { iconOnly: true, copied: true })
+      );
+      expect(iconCopiedHtml).toContain("h-6 w-6");
+      expect(iconCopiedHtml).toContain("hover:text-ct-success-fg");
+      expect(iconCopiedHtml).toContain("text-ct-success-fg");
+    });
+
+    it("renders AddButton, EditButton, SaveButton, CancelButton, RefreshButton, ResetButton variants", () => {
+      const addOutline = renderToStaticMarkup(React.createElement(AddButton, null));
+      expect(addOutline).toContain("text-ct-accent-fg");
+      expect(addOutline).toContain("bg-ct-surface");
+      const addSolid = renderToStaticMarkup(React.createElement(AddButton, { solid: true }));
+      expect(addSolid).toContain("bg-ct-accent");
+
+      const editIcon = renderToStaticMarkup(
+        React.createElement(EditButton, { iconOnly: true })
+      );
+      expect(editIcon).toContain("hover:text-ct-accent-fg");
+      expect(editIcon).toContain("hover:bg-ct-accent-soft");
+
+      const saveDirtyIcon = renderToStaticMarkup(
+        React.createElement(SaveButton, { iconOnly: true, dirty: true })
+      );
+      expect(saveDirtyIcon).toContain("bg-ct-accent-soft");
+      expect(saveDirtyIcon).toContain("text-ct-accent-fg");
+      const saveLabeled = renderToStaticMarkup(React.createElement(SaveButton, null));
+      expect(saveLabeled).toContain("bg-ct-accent");
+
+      const cancelLabeled = renderToStaticMarkup(React.createElement(CancelButton, null));
+      expect(cancelLabeled).toContain("bg-ct-subtle");
+      expect(cancelLabeled).not.toContain("<svg");
+
+      const refreshSolid = renderToStaticMarkup(
+        React.createElement(RefreshButton, { solid: true })
+      );
+      expect(refreshSolid).toContain("bg-ct-accent");
+
+      const resetDanger = renderToStaticMarkup(
+        React.createElement(ResetButton, { danger: true })
+      );
+      expect(resetDanger).toContain("bg-ct-danger");
+    });
+
+    it("renders DeleteButton in solid danger, hover-danger outline, ghost, and iconOnly modes", () => {
+      const outlineHtml = renderToStaticMarkup(React.createElement(DeleteButton, null));
+      expect(outlineHtml).toContain("hover:bg-ct-danger-soft");
+      expect(outlineHtml).toContain("hover:text-ct-danger-fg");
+      expect(outlineHtml).toContain("hover:border-ct-danger-border");
+
+      const ghostHtml = renderToStaticMarkup(
+        React.createElement(DeleteButton, { variant: "ghost", size: "xs" })
+      );
+      expect(ghostHtml).toContain("h-6");
+      expect(ghostHtml).toContain("hover:bg-ct-danger-soft");
+
+      const solidHtml = renderToStaticMarkup(
+        React.createElement(DeleteButton, { solid: true })
+      );
+      expect(solidHtml).toContain("bg-ct-danger");
+
+      const iconHtml = renderToStaticMarkup(
+        React.createElement(DeleteButton, { iconOnly: true })
+      );
+      expect(iconHtml).toContain("hover:text-ct-danger-fg");
+      expect(iconHtml).toContain("hover:bg-ct-danger-soft");
+    });
+
+    it("defaults CloseButton to iconOnly and supports labeled mode and danger tone", () => {
+      const defaultIcon = renderToStaticMarkup(React.createElement(CloseButton, null));
+      expect(defaultIcon).toContain("h-6 w-6");
+      expect(defaultIcon).toContain("<svg");
+
+      const dangerTabClose = renderToStaticMarkup(
+        React.createElement(CloseButton, { size: "2xs", tone: "danger" })
+      );
+      expect(dangerTabClose).toContain("h-5 w-5");
+      expect(dangerTabClose).toContain("hover:text-ct-danger-fg");
+
+      const labeledClose = renderToStaticMarkup(
+        React.createElement(CloseButton, { iconOnly: false })
+      );
+      expect(labeledClose).toContain("h-7");
+      expect(labeledClose).toContain("bg-ct-subtle");
+      expect(labeledClose).not.toContain("<svg");
+    });
+
+    it("defaults RevealButton to iconOnly 2xs and toggles show/hide state", () => {
+      const hiddenHtml = renderToStaticMarkup(
+        React.createElement(RevealButton, {
+          revealed: false,
+          onToggle: () => {},
+          showLabel: "Show Secret",
+          hideLabel: "Hide Secret",
+        })
+      );
+      expect(hiddenHtml).toContain("h-5 w-5");
+      expect(hiddenHtml).toContain('data-tooltip="Show Secret"');
+      expect(hiddenHtml).toContain('aria-label="Show Secret"');
+
+      const revealedHtml = renderToStaticMarkup(
+        React.createElement(RevealButton, {
+          revealed: true,
+          onToggle: () => {},
+          showLabel: "Show Secret",
+          hideLabel: "Hide Secret",
+        })
+      );
+      expect(revealedHtml).toContain('data-tooltip="Hide Secret"');
+      expect(revealedHtml).toContain('aria-label="Hide Secret"');
+
+      const labeledHtml = renderToStaticMarkup(
+        React.createElement(RevealButton, {
+          iconOnly: false,
+          revealed: true,
+          onToggle: () => {},
+          hideLabel: "Hide Token",
+        })
+      );
+      expect(labeledHtml).toContain("h-6");
+      expect(labeledHtml).toContain("Hide Token");
+
+      const stateModeVisible = renderToStaticMarkup(
+        React.createElement(RevealButton, {
+          revealed: true,
+          iconMode: "state",
+          onToggle: () => {},
+        })
+      );
+      expect(stateModeVisible).toContain("lucide-eye ");
     });
   });
 });

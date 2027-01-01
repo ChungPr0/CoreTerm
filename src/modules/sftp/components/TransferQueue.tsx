@@ -7,11 +7,9 @@ import {
   Pause,
   Play,
   ShieldAlert,
-  Trash2,
-  X,
 } from "lucide-react";
 import { useI18n } from "@/shared/i18n";
-import { Button, IconButton } from "@/shared/ui";
+import { CloseButton, DeleteButton, IconButton } from "@/shared/ui";
 import type { SftpTransferJobDto, SftpTransferStatus } from "../types";
 import {
   formatLocalizedError,
@@ -91,7 +89,7 @@ export const TransferQueue: React.FC<TransferQueueProps> = ({
         </div>
 
         {hasFinished && (
-          <Button
+          <DeleteButton
             variant="ghost"
             size="xs"
             tabIndex={-1}
@@ -99,10 +97,9 @@ export const TransferQueue: React.FC<TransferQueueProps> = ({
               e.stopPropagation();
               onClearFinished();
             }}
-            leftIcon={<Trash2 className="h-3 w-3" />}
           >
             {t("sftp.queue_clear")}
-          </Button>
+          </DeleteButton>
         )}
       </div>
 
@@ -225,12 +222,11 @@ export const TransferQueue: React.FC<TransferQueueProps> = ({
                         />
                       )}
                       {canCancel && (
-                        <IconButton
-                          size="xs"
+                        <CloseButton
+                          size="2xs"
                           tone="danger"
                           onClick={() => onCancel(job.job_id)}
                           title={t("sftp.queue_cancel")}
-                          icon={<X className="h-3 w-3" />}
                         />
                       )}
                     </div>

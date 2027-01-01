@@ -1,14 +1,7 @@
 import React, { useCallback, useMemo, useState } from "react";
-import {
-  AlertTriangle,
-  Network,
-  Pencil,
-  Plus,
-  RefreshCw,
-  Trash2,
-} from "lucide-react";
+import { AlertTriangle, Network } from "lucide-react";
 import { useI18n } from "@/shared/i18n";
-import { Button, IconButton, Switch } from "@/shared/ui";
+import { AddButton, DeleteButton, EditButton, RefreshButton, Switch } from "@/shared/ui";
 import { hostsApi } from "../api/hostsApi";
 import type { DraftPortForward, PortProbeResultDto } from "../types";
 import { buildForwardConflictMap } from "../utils/portForwardValidation";
@@ -63,30 +56,21 @@ export const HostPortForwardSection: React.FC<HostPortForwardSectionProps> = ({
 
         <div className="flex items-center gap-2 shrink-0">
           {forwards.length > 0 && (
-            <Button
+            <RefreshButton
               variant="ghost"
               size="xs"
-              type="button"
               onClick={handleProbeAll}
               loading={isProbingAll}
               title={t("forward.check_all")}
-              leftIcon={<RefreshCw className="w-3.5 h-3.5 shrink-0" />}
               className="text-ct-accent-fg hover:text-ct-accent-fg"
             >
               {t("forward.check_all")}
-            </Button>
+            </RefreshButton>
           )}
 
-          <Button
-            variant="outline"
-            size="sm"
-            type="button"
-            onClick={onOpenAddRule}
-            leftIcon={<Plus className="w-3.5 h-3.5 text-ct-success-fg" />}
-            className="text-ct-success-fg hover:text-ct-success-fg border-ct-border"
-          >
+          <AddButton size="sm" onClick={onOpenAddRule}>
             {t("forward.add")}
-          </Button>
+          </AddButton>
         </div>
       </div>
 
@@ -172,21 +156,17 @@ export const HostPortForwardSection: React.FC<HostPortForwardSectionProps> = ({
                       </span>
                     )}
 
-                    <IconButton
-                      size="sm"
+                    <EditButton
+                      iconOnly
                       tabIndex={0}
                       title={t("forward.edit")}
                       onClick={() => onOpenEditRule(idx)}
-                      icon={<Pencil className="w-3.5 h-3.5" />}
                     />
 
-                    <IconButton
-                      size="sm"
+                    <DeleteButton
+                      iconOnly
                       tabIndex={0}
-                      tone="danger"
-                      title={t("common.delete")}
                       onClick={() => onRequestDeleteRule(idx)}
-                      icon={<Trash2 className="w-3.5 h-3.5" />}
                     />
                   </div>
                 </div>

@@ -1,8 +1,15 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Check, Code2, Copy, Eye, EyeOff, Plug, RefreshCw, ShieldOff } from "lucide-react";
+import { AlertTriangle, Check, Code2, Plug, ShieldOff } from "lucide-react";
 import { useI18n } from "@/shared/i18n";
-import { Button, IconButton, Input, Switch, useAlert } from "@/shared/ui";
-import { copyText } from "@/shared/utils/clipboard";
+import {
+  Button,
+  CopyButton,
+  Input,
+  RefreshButton,
+  RevealButton,
+  Switch,
+  useAlert,
+} from "@/shared/ui";
 import { formatLocalizedError } from "@/shared/utils/formatError";
 import {
   matchesSettingsQuery,
@@ -156,18 +163,7 @@ export const McpSettingsSection: React.FC<McpSettingsSectionProps> = ({ query })
         <code className="px-2 py-1 rounded-ct-sm border border-ct-border-subtle bg-ct-panel text-[11px] font-mono text-ct-fg-secondary select-text">
           {url}
         </code>
-        <Button
-          variant="outline"
-          size="xs"
-          instant
-          leftIcon={<Copy className="w-3 h-3" />}
-          onClick={async () => {
-            await copyText(url);
-            alert.success(t("mcp.copied_url"));
-          }}
-        >
-          {t("common.copy")}
-        </Button>
+        <CopyButton size="xs" text={url} />
       </div>
     </SettingsRow>
   );
@@ -175,12 +171,11 @@ export const McpSettingsSection: React.FC<McpSettingsSectionProps> = ({ query })
   const manualCopyActions: Array<{
     kind: ConfigPreviewKind;
     labelKey: string;
-    copiedKey: string;
     tabLabel: string;
   }> = [
-    { kind: "sse", labelKey: "mcp.copy_sse_config", copiedKey: "mcp.copied_sse_config", tabLabel: "SSE" },
-    { kind: "stdio", labelKey: "mcp.copy_stdio_config", copiedKey: "mcp.copied_stdio_config", tabLabel: "Stdio" },
-    { kind: "stream", labelKey: "mcp.copy_http_stream_config", copiedKey: "mcp.copied_http_stream_config", tabLabel: "HTTP Stream" },
+    { kind: "sse", labelKey: "mcp.copy_sse_config", tabLabel: "SSE" },
+    { kind: "stdio", labelKey: "mcp.copy_stdio_config", tabLabel: "Stdio" },
+    { kind: "stream", labelKey: "mcp.copy_http_stream_config", tabLabel: "HTTP Stream" },
   ];
 
   return (
@@ -285,18 +280,16 @@ export const McpSettingsSection: React.FC<McpSettingsSectionProps> = ({ query })
                 <code className="px-2 py-1 rounded-ct-sm border border-ct-border-subtle bg-ct-panel text-[11px] font-mono text-ct-fg-secondary select-text max-w-[240px] sm:max-w-[300px] truncate">
                   {showToken ? status?.http_token || "—" : maskToken(status?.http_token || "")}
                 </code>
-                <IconButton
-                  size="xs"
-                  instant
+                <RevealButton
+                  revealed={showToken}
+                  onToggle={() => setShowToken((v) => !v)}
                   disabled={!status?.http_token}
-                  onClick={() => setShowToken((v) => !v)}
-                  title={showToken ? t("mcp.http_hide_token") : t("mcp.http_show_token")}
-                  icon={showToken ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                  showLabel={t("mcp.http_show_token")}
+                  hideLabel={t("mcp.http_hide_token")}
                 />
-                <Button
+                <RefreshButton
                   variant={confirmRegen ? "danger" : "outline"}
                   size="xs"
-                  leftIcon={<RefreshCw className="w-3 h-3" />}
                   reserveLabels={[t("mcp.http_regen_token"), t("mcp.http_regen_confirm")]}
                   title={confirmRegen ? t("mcp.http_regen_confirm_title") : t("mcp.http_regen_token")}
                   onClick={() => {
@@ -311,21 +304,12 @@ export const McpSettingsSection: React.FC<McpSettingsSectionProps> = ({ query })
                   }}
                 >
                   {confirmRegen ? t("mcp.http_regen_confirm") : t("mcp.http_regen_token")}
-                </Button>
-                <Button
-                  variant="outline"
+                </RefreshButton>
+                <CopyButton
                   size="xs"
-                  instant
+                  text={status?.http_token ?? ""}
                   disabled={!status?.http_token}
-                  leftIcon={<Copy className="w-3 h-3" />}
-                  onClick={async () => {
-                    if (!status?.http_token) return;
-                    await copyText(status.http_token);
-                    alert.success(t("mcp.copied_token"));
-                  }}
-                >
-                  {t("common.copy")}
-                </Button>
+                />
               </div>
             </SettingsRow>
           </SettingsCard>
@@ -341,19 +325,13 @@ export const McpSettingsSection: React.FC<McpSettingsSectionProps> = ({ query })
           >
             <div className="space-y-2.5">
               <div className="flex flex-wrap items-center gap-2">
-                {manualCopyActions.map(({ kind, labelKey, copiedKey }) => (
-                  <Button
+                {manualCopyActions.map(({ kind, labelKey }) => (
+                  <CopyButton
                     key={kind}
-                    variant="outline"
                     size="sm"
-                    instant
-                    onClick={async () => {
-                      await copyText(configSnippets[kind]);
-                      alert.success(t(copiedKey));
-                    }}
-                  >
-                    {t(labelKey)}
-                  </Button>
+                    text={configSnippets[kind]}
+                    label={t(labelKey)}
+                  />
                 ))}
                 <Button
                   variant="ghost"

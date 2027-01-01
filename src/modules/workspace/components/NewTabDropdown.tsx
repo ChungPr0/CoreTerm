@@ -4,17 +4,17 @@ import {
   FolderOpen,
   Plug,
   Plus,
-  RefreshCw,
   Search,
   Server,
   Settings as SettingsIcon,
 } from "lucide-react";
 import { UI_Z_INDEX } from "@/shared/defaults";
 import {
+  AddButton,
   Button,
-  IconButton,
   MenuItemButton,
   PopoverMenu,
+  RefreshButton,
   ShellIcon,
   useTooltipSlot,
 } from "@/shared/ui";
@@ -129,8 +129,10 @@ export const NewTabDropdown: React.FC<NewTabDropdownProps> = ({
       }`}
     >
       <div className="flex items-center h-6 rounded-ct-sm overflow-hidden border border-ct-border bg-ct-surface/75 hover:bg-ct-surface transition-colors">
-        <IconButton
-          size="sm"
+        <AddButton
+          iconOnly
+          size="xs"
+          tone="neutral"
           {...plusTipProps}
           onClick={(e) => {
             setIsOpen(false);
@@ -148,7 +150,6 @@ export const NewTabDropdown: React.FC<NewTabDropdownProps> = ({
               ? `${t("app.new_tab_tooltip", { name: defaultShellProfile.name })} (${newTabShortcut}) — ${adminHint}`
               : t("app.no_shell_hint")
           }
-          icon={<Plus className="w-3.5 h-3.5" />}
           className="h-6 w-6 rounded-none border-0"
         />
         <Button
@@ -181,12 +182,12 @@ export const NewTabDropdown: React.FC<NewTabDropdownProps> = ({
             {t("app.local_shells")}
           </span>
           {onRescan && (
-            <IconButton
-              size="xs"
+            <RefreshButton
+              iconOnly
+              size="2xs"
               tone="accent"
               title={t("app.rescan")}
               onClick={() => onRescan()}
-              icon={<RefreshCw className="w-3 h-3" />}
             />
           )}
         </div>

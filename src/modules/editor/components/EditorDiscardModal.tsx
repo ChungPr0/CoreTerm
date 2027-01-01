@@ -1,7 +1,7 @@
 import React from "react";
 import { AlertTriangle } from "lucide-react";
 import { useI18n } from "@/shared/i18n";
-import { ActionModal, Button } from "@/shared/ui";
+import { ActionModal, CancelButton, DeleteButton, SaveButton } from "@/shared/ui";
 import type { EditorDiscardAction } from "../types";
 
 interface EditorDiscardModalProps {
@@ -44,16 +44,14 @@ export const EditorDiscardModal: React.FC<EditorDiscardModalProps> = ({
       size="sm"
       footer={
         <>
-          <Button variant="secondary" size="sm" disabled={saving} onClick={onCancel}>
-            {t("common.cancel")}
-          </Button>
-          <Button variant="danger" size="sm" disabled={saving} onClick={onDiscard}>
+          <CancelButton disabled={saving} onClick={onCancel} />
+          <DeleteButton solid disabled={saving} onClick={onDiscard}>
             {t("editor.discard")}
-          </Button>
+          </DeleteButton>
           {confirmDiscard === "close" && canSaveAndClose && (
-            <Button variant="primary" size="sm" loading={saving} onClick={onSaveAndClose}>
+            <SaveButton loading={saving} onClick={onSaveAndClose}>
               {t("editor.save_and_close")}
-            </Button>
+            </SaveButton>
           )}
         </>
       }

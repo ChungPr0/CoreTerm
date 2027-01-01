@@ -1,8 +1,8 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { FolderOpen, KeyRound, Plus, Search, Server, Settings, Tag } from "lucide-react";
+import { FolderOpen, KeyRound, Search, Server, Settings, Tag } from "lucide-react";
 import type { HostProfileSummaryDto } from "../types";
 import { useI18n } from "@/shared/i18n";
-import { Button, IconButton, Input } from "@/shared/ui";
+import { AddButton, Button, IconButton, Input } from "@/shared/ui";
 import { getShortcutChord } from "@/shared/utils/shortcuts";
 import { useSettingsStore } from "@/modules/settings";
 import { getEditableInput } from "@/shared/utils/editableTarget";
@@ -235,14 +235,11 @@ export const HostSidebar: React.FC<HostSidebarProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5">
-            <IconButton
+            <AddButton
+              iconOnly
               tabIndex={0}
               onClick={onCreateNew}
               title={t("host.create")}
-              tone="accent"
-              size="sm"
-              bordered
-              icon={<Plus className="w-3.5 h-3.5 stroke-[2.5]" />}
             />
             {onOpenExplorer && (
               <IconButton
@@ -254,7 +251,6 @@ export const HostSidebar: React.FC<HostSidebarProps> = ({
                 title={t("explorer.nav_label")}
                 tone="accent"
                 size="sm"
-                bordered
                 icon={<FolderOpen className="w-3.5 h-3.5" />}
               />
             )}
@@ -264,7 +260,6 @@ export const HostSidebar: React.FC<HostSidebarProps> = ({
               title={t("vault.title")}
               tone="success"
               size="sm"
-              bordered
               icon={<KeyRound className="w-3.5 h-3.5" />}
             />
             <IconButton
@@ -273,7 +268,6 @@ export const HostSidebar: React.FC<HostSidebarProps> = ({
               title={`${t("settings.title")} (${settingsShortcut})`}
               tone="default"
               size="sm"
-              bordered
               icon={<Settings className="w-3.5 h-3.5" />}
             />
           </div>

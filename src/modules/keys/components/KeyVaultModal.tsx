@@ -1,9 +1,9 @@
 import React from "react";
-import { KeyRound, X } from "lucide-react";
+import { KeyRound } from "lucide-react";
 import { useI18n } from "@/shared/i18n";
 import {
+  CloseButton,
   ConfirmDeleteModal,
-  IconButton,
   ModalShell,
   PathDisplay,
 } from "@/shared/ui";
@@ -49,13 +49,7 @@ export const KeyVaultModal: React.FC<KeyVaultModalProps> = ({
               {t("vault.title")}
             </h3>
           </div>
-          <IconButton
-            size="sm"
-            instant
-            onClick={onClose}
-            title={t("common.close")}
-            icon={<X className="h-4 w-4" />}
-          />
+          <CloseButton onClick={onClose} />
         </div>
 
         <div className="py-5 pl-5 pr-[15px] space-y-4 overflow-y-auto text-xs">

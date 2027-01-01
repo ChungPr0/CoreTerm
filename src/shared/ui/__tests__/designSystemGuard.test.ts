@@ -7,12 +7,101 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SRC_ROOT = path.resolve(HERE, "../../..");
 
 const RAW_BUTTON_RE = /<button\b/;
+const BASE_BUTTON_USAGE_RE = /\bBaseButton\b/;
+const DEPRECATED_EDIT_ICON_RE = /\bEdit[23]\b/;
 const HARDCODED_COLOR_LITERAL_RE =
   /(?<!&)#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\s*\(/;
 const RAW_TAILWIND_COLOR_CLASS_RE =
   /(?<![\w-])(?:[\w-]+:)*(?:bg|text|border|ring|divide|from|via|to|shadow|stroke|fill|accent|caret|outline|placeholder|decoration)-(?:slate|gray|zinc|neutral|stone|sky|blue|indigo|violet|purple|fuchsia|pink|rose|red|emerald|green|lime|amber|yellow|orange|cyan|teal|white|black)(?:-\d+|\/\d+|(?![\w-]))/;
 const FORBIDDEN_SHARED_IMPORT_RE =
   /\bfrom\s+["'](?:@\/(?:modules|app)\/|\.\.\/(?:\.\.\/)+(?:modules|app)\/)/;
+
+const SEMANTIC_ACTION_ICON_RULES: ReadonlyArray<{
+  pattern: RegExp;
+  replacement: string;
+}> = [
+  { pattern: /<Copy\b/, replacement: "CopyButton" },
+  { pattern: /<Plus\b/, replacement: "AddButton" },
+  { pattern: /<Pencil\b/, replacement: "EditButton" },
+  { pattern: /<Trash2?\b/, replacement: "DeleteButton" },
+  { pattern: /<Save\b/, replacement: "SaveButton" },
+  { pattern: /<X\b/, replacement: "CloseButton" },
+  { pattern: /<RefreshCw\b/, replacement: "RefreshButton" },
+  { pattern: /<RotateCcw\b/, replacement: "ResetButton" },
+  {
+    pattern: /<Eye\b[\s\S]*?<EyeOff\b|<EyeOff\b[\s\S]*?<Eye\b/,
+    replacement: "RevealButton",
+  },
+];
+
+/** Extracts every `<Button ...>` and `<IconButton ...>` opening tag using brace/string-aware scanning. */
+function extractButtonOpeningTags(
+  source: string
+): Array<{ tagName: string; text: string; line: number }> {
+  const results: Array<{ tagName: string; text: string; line: number }> = [];
+  const startRe = /<(IconButton|Button)(?=[\s/>])/g;
+  let match: RegExpExecArray | null;
+
+  while ((match = startRe.exec(source)) !== null) {
+    const startIdx = match.index;
+    const tagName = match[1];
+    let i = startIdx + match[0].length;
+    let braceDepth = 0;
+    let quote: '"' | "'" | "`" | null = null;
+    let endIdx = -1;
+
+    while (i < source.length) {
+      const ch = source[i];
+      if (quote) {
+        if (ch === "\\") {
+          i += 2;
+          continue;
+        }
+        if (ch === quote) quote = null;
+        i += 1;
+        continue;
+      }
+      if (ch === '"' || ch === "'" || ch === "`") {
+        quote = ch;
+        i += 1;
+        continue;
+      }
+      if (ch === "{") {
+        braceDepth += 1;
+      } else if (ch === "}") {
+        if (braceDepth > 0) braceDepth -= 1;
+      } else if (ch === ">" && braceDepth === 0) {
+        endIdx = i + 1;
+        break;
+      }
+      i += 1;
+    }
+
+    if (endIdx !== -1) {
+      const line = source.slice(0, startIdx).split(/\r?\n/).length;
+      results.push({ tagName, text: source.slice(startIdx, endIdx), line });
+      startRe.lastIndex = endIdx;
+    }
+  }
+  return results;
+}
+
+function scanSemanticActionButtonViolations(files: string[]): string[] {
+  const violations: string[] = [];
+  for (const file of files) {
+    const source = fs.readFileSync(file, "utf8");
+    for (const tag of extractButtonOpeningTags(source)) {
+      for (const rule of SEMANTIC_ACTION_ICON_RULES) {
+        if (rule.pattern.test(tag.text)) {
+          violations.push(
+            `${relPath(file)}:${tag.line} -> <${tag.tagName}> uses raw action icon; use ${rule.replacement} from @/shared/ui`
+          );
+        }
+      }
+    }
+  }
+  return violations;
+}
 
 function collectFiles(
   dir: string,
@@ -67,6 +156,63 @@ describe("Design System & Architecture Static Guard", () => {
     expect(RAW_TAILWIND_COLOR_CLASS_RE.test("bg-white")).toBe(true);
     expect(RAW_TAILWIND_COLOR_CLASS_RE.test("bg-ct-surface text-ct-fg")).toBe(false);
     expect(RAW_TAILWIND_COLOR_CLASS_RE.test("focus-visible:ring-ct-ring-neutral")).toBe(false);
+
+    expect(BASE_BUTTON_USAGE_RE.test('import { BaseButton } from "@/shared/ui";')).toBe(true);
+    expect(BASE_BUTTON_USAGE_RE.test("<Button>Save</Button>")).toBe(false);
+
+    expect(DEPRECATED_EDIT_ICON_RE.test('import { Edit2 } from "lucide-react";')).toBe(true);
+    expect(DEPRECATED_EDIT_ICON_RE.test("<Edit3 className='w-3 h-3' />")).toBe(true);
+    expect(DEPRECATED_EDIT_ICON_RE.test("<EditButton iconOnly />")).toBe(false);
+
+    const arrowFnTag =
+      '<IconButton onClick={(e) => { e.stopPropagation(); }} icon={<Trash2 className="w-3 h-3" />} />';
+    const parsedBad = extractButtonOpeningTags(arrowFnTag);
+    expect(parsedBad).toHaveLength(1);
+    expect(SEMANTIC_ACTION_ICON_RULES.some((r) => r.pattern.test(parsedBad[0].text))).toBe(true);
+
+    const eyeToggleTag =
+      '<IconButton onClick={() => toggle()} icon={shown ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />} />';
+    const parsedEye = extractButtonOpeningTags(eyeToggleTag);
+    expect(parsedEye).toHaveLength(1);
+    expect(SEMANTIC_ACTION_ICON_RULES.some((r) => r.pattern.test(parsedEye[0].text))).toBe(true);
+
+    const safeTag =
+      '<Button onClick={() => open()} leftIcon={<FolderOpen className="w-3.5 h-3.5" />}>Open</Button>';
+    const parsedSafe = extractButtonOpeningTags(safeTag);
+    expect(parsedSafe).toHaveLength(1);
+    expect(SEMANTIC_ACTION_ICON_RULES.some((r) => r.pattern.test(parsedSafe[0].text))).toBe(false);
+
+    const singleEyeOffTag =
+      '<Button leftIcon={<EyeOff className="w-3.5 h-3.5" />}>Allow Redacted</Button>';
+    const parsedSingleEye = extractButtonOpeningTags(singleEyeOffTag);
+    expect(parsedSingleEye).toHaveLength(1);
+    expect(SEMANTIC_ACTION_ICON_RULES.some((r) => r.pattern.test(parsedSingleEye[0].text))).toBe(
+      false
+    );
+  });
+
+  it("forbids BaseButton usage outside src/shared/ui", () => {
+    const files = [
+      ...collectFiles(path.join(SRC_ROOT, "app"), new Set([".ts", ".tsx"])),
+      ...collectFiles(path.join(SRC_ROOT, "modules"), new Set([".ts", ".tsx"])),
+    ];
+    expect(files.length).toBeGreaterThan(50);
+    expect(scanViolations(files, BASE_BUTTON_USAGE_RE)).toEqual([]);
+  });
+
+  it("forbids deprecated Edit2/Edit3 icons anywhere in src (must use Pencil or EditButton)", () => {
+    const files = collectFiles(SRC_ROOT, new Set([".ts", ".tsx"]));
+    expect(files.length).toBeGreaterThan(80);
+    expect(scanViolations(files, DEPRECATED_EDIT_ICON_RE)).toEqual([]);
+  });
+
+  it("forbids hand-assembled <Button>/<IconButton> with semantic action icons in src/app and src/modules", () => {
+    const files = [
+      ...collectFiles(path.join(SRC_ROOT, "app"), new Set([".ts", ".tsx"])),
+      ...collectFiles(path.join(SRC_ROOT, "modules"), new Set([".ts", ".tsx"])),
+    ];
+    expect(files.length).toBeGreaterThan(50);
+    expect(scanSemanticActionButtonViolations(files)).toEqual([]);
   });
 
   it("forbids raw <button> HTML tags in src/app and src/modules (must use @/shared/ui primitives)", () => {

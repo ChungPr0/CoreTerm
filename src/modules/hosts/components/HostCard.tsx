@@ -1,16 +1,14 @@
 import React from "react";
 import {
-  Copy,
-  Edit2,
+  CopyPlus,
   FolderSync,
   KeyRound,
   Lock,
   Play,
-  Trash2,
 } from "lucide-react";
 import type { HostProfileSummaryDto } from "../types";
 import { useI18n } from "@/shared/i18n";
-import { IconButton } from "@/shared/ui";
+import { DeleteButton, EditButton, IconButton } from "@/shared/ui";
 
 interface HostCardProps {
   host: HostProfileSummaryDto;
@@ -100,60 +98,51 @@ export const HostCard: React.FC<HostCardProps> = ({
         >
           <IconButton
             size="sm"
-            bordered
             tone="success"
             title={t("common.connect")}
             onClick={(e) => {
               e.stopPropagation();
               onConnect(host);
             }}
-            icon={<Play className="w-3 h-3" />}
+            icon={<Play className="w-3.5 h-3.5" />}
           />
           {onOpenSftp && (
             <IconButton
               size="sm"
-              bordered
               tone="accent"
               title={t("sftp.open_sftp_tab")}
               onClick={(e) => {
                 e.stopPropagation();
                 onOpenSftp(host);
               }}
-              icon={<FolderSync className="w-3 h-3" />}
+              icon={<FolderSync className="w-3.5 h-3.5" />}
             />
           )}
           <IconButton
             size="sm"
-            bordered
-            tone="default"
+            tone="neutral"
             title={t("common.duplicate")}
             onClick={(e) => {
               e.stopPropagation();
               onDuplicate(host);
             }}
-            icon={<Copy className="w-3 h-3" />}
+            icon={<CopyPlus className="w-3.5 h-3.5" />}
           />
-          <IconButton
-            size="sm"
-            bordered
-            tone="accent"
-            title={t("common.edit")}
+          <EditButton
+            iconOnly
+            tabIndex={0}
             onClick={(e) => {
               e.stopPropagation();
               onEdit(host.id);
             }}
-            icon={<Edit2 className="w-3 h-3" />}
           />
-          <IconButton
-            size="sm"
-            bordered
-            tone="danger"
-            title={t("common.delete")}
+          <DeleteButton
+            iconOnly
+            tabIndex={0}
             onClick={(e) => {
               e.stopPropagation();
               onDelete(host);
             }}
-            icon={<Trash2 className="w-3 h-3" />}
           />
         </div>
       </div>

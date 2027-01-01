@@ -1,7 +1,7 @@
 import React from "react";
-import { Columns2, FolderSync, Server, Terminal, X } from "lucide-react";
+import { Columns2, FolderSync, Server, Terminal } from "lucide-react";
 import { useI18n } from "@/shared/i18n";
-import { Button, IconButton } from "@/shared/ui";
+import { Button, CloseButton, IconButton } from "@/shared/ui";
 import type { SftpConnectionState } from "../types";
 
 interface SftpToolbarProps {
@@ -100,12 +100,7 @@ export const SftpToolbar: React.FC<SftpToolbarProps> = ({
         )}
 
         {onCloseSplit && (
-          <IconButton
-            size="xs"
-            onClick={onCloseSplit}
-            title={t("common.close")}
-            icon={<X className="h-3.5 w-3.5" />}
-          />
+          <CloseButton size="2xs" onClick={onCloseSplit} />
         )}
       </div>
     </div>

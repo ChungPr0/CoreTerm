@@ -5,13 +5,10 @@ import {
   Check,
   ChevronDown,
   CornerLeftUp,
-  Eye,
-  EyeOff,
   FilePlus,
   FolderPlus,
   HardDrive,
   Home,
-  RefreshCw,
   Search,
 } from "lucide-react";
 import { useI18n } from "@/shared/i18n";
@@ -22,6 +19,8 @@ import {
   MenuItemButton,
   PathDisplay,
   PopoverMenu,
+  RefreshButton,
+  RevealButton,
 } from "@/shared/ui";
 import { getEditableInput } from "@/shared/utils/editableTarget";
 import type { LocalDriveDto } from "../types";
@@ -218,12 +217,11 @@ export const FileListHeader: React.FC<FileListHeaderProps> = ({
             size="sm"
             icon={<Home className="h-3.5 w-3.5" />}
           />
-          <IconButton
+          <RefreshButton
+            iconOnly
             loading={loading}
             onClick={onRefresh}
             title={t("files.refresh")}
-            size="sm"
-            icon={<RefreshCw className="h-3.5 w-3.5" />}
           />
           {onNewFile && (
             <IconButton
@@ -240,23 +238,15 @@ export const FileListHeader: React.FC<FileListHeaderProps> = ({
             icon={<FolderPlus className="h-3.5 w-3.5" />}
           />
           {onToggleHiddenFiles && (
-            <IconButton
+            <RevealButton
+              size="xs"
               tone="accent"
+              iconMode="state"
               active={showHiddenFiles}
-              onClick={onToggleHiddenFiles}
-              title={
-                showHiddenFiles
-                  ? t("files.hide_hidden_items")
-                  : t("files.show_hidden_items")
-              }
-              size="sm"
-              icon={
-                showHiddenFiles ? (
-                  <Eye className="h-3.5 w-3.5" />
-                ) : (
-                  <EyeOff className="h-3.5 w-3.5" />
-                )
-              }
+              revealed={showHiddenFiles}
+              onToggle={onToggleHiddenFiles}
+              showLabel={t("files.show_hidden_items")}
+              hideLabel={t("files.hide_hidden_items")}
             />
           )}
         </div>

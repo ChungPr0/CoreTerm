@@ -1,9 +1,9 @@
 import React, { useRef, useState } from "react";
-import { Eye, EyeOff, KeyRound, Lock } from "lucide-react";
+import { KeyRound, Lock } from "lucide-react";
 import type { AuthMethod, PasswordMode } from "../types";
 import type { SshKeyDto } from "@/modules/keys";
 import { useI18n } from "@/shared/i18n";
-import { Button, IconButton, Input, SegmentedControl, Select, Switch } from "@/shared/ui";
+import { Button, Input, RevealButton, SegmentedControl, Select, Switch } from "@/shared/ui";
 
 interface HostAuthSectionProps {
   authMethod: AuthMethod;
@@ -148,12 +148,10 @@ export const HostAuthSection: React.FC<HostAuthSectionProps> = ({
                   : t("host.password_prompt")
             }
             rightIcon={
-              <IconButton
-                size="xs"
-                tabIndex={-1}
+              <RevealButton
+                revealed={showPassword}
+                onToggle={() => setShowPassword((v) => !v)}
                 disabled={passwordMode !== "SAVED"}
-                onClick={() => setShowPassword((v) => !v)}
-                icon={showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               />
             }
           />

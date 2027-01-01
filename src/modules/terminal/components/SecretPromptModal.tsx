@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Eye, EyeOff, KeyRound } from "lucide-react";
+import { KeyRound } from "lucide-react";
 import { useI18n } from "@/shared/i18n";
-import { ActionModal, Checkbox, IconButton, Input, Switch, useAlert } from "@/shared/ui";
+import { ActionModal, Checkbox, Input, RevealButton, Switch, useAlert } from "@/shared/ui";
 import { formatLocalizedError } from "@/shared/utils/formatError";
 import { useTabsStore } from "@/modules/workspace";
 import { sftpApi, type SftpAuthPromptEventDto } from "@/modules/sftp";
@@ -155,11 +155,10 @@ export const SecretPromptModal: React.FC<SecretPromptModalProps> = ({
             }
           }}
           rightIcon={
-            <IconButton
-              size="xs"
+            <RevealButton
+              revealed={showSecret}
+              onToggle={() => setShowSecret((v) => !v)}
               tabIndex={-1}
-              onClick={() => setShowSecret((v) => !v)}
-              icon={showSecret ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
             />
           }
         />

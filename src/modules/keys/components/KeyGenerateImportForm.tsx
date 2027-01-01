@@ -1,7 +1,7 @@
 import React from "react";
 import { Plus, Upload } from "lucide-react";
 import { useI18n } from "@/shared/i18n";
-import { Button, Checkbox, Input, SegmentedControl, Select } from "@/shared/ui";
+import { AddButton, Button, Checkbox, Input, SegmentedControl, Select } from "@/shared/ui";
 import {
   MAX_KEY_NAME_LEN,
   type KeyAlgorithm,
@@ -151,22 +151,28 @@ export const KeyGenerateImportForm: React.FC<KeyGenerateImportFormProps> = ({
             />
           </div>
 
-          <Button
-            variant="primary"
-            size="sm"
-            type="submit"
-            loading={loading}
-            reserveLabels={[t("vault.generate"), t("vault.import")]}
-            leftIcon={
-              mode === "generate" ? (
-                <Plus className="w-3.5 h-3.5" />
-              ) : (
-                <Upload className="w-3.5 h-3.5" />
-              )
-            }
-          >
-            {mode === "generate" ? t("vault.generate") : t("vault.import")}
-          </Button>
+          {mode === "generate" ? (
+            <AddButton
+              solid
+              size="sm"
+              type="submit"
+              loading={loading}
+              reserveLabels={[t("vault.generate"), t("vault.import")]}
+            >
+              {t("vault.generate")}
+            </AddButton>
+          ) : (
+            <Button
+              variant="primary"
+              size="sm"
+              type="submit"
+              loading={loading}
+              reserveLabels={[t("vault.generate"), t("vault.import")]}
+              leftIcon={<Upload className="w-3.5 h-3.5" />}
+            >
+              {t("vault.import")}
+            </Button>
+          )}
         </div>
       </form>
     </>

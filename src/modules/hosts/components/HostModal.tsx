@@ -1,8 +1,15 @@
 import React, { useState } from "react";
-import { Save, Server, X } from "lucide-react";
+import { Server } from "lucide-react";
 import type { HostFullConfigDto } from "../types";
 import { useI18n } from "@/shared/i18n";
-import { Button, ConfirmDeleteModal, IconButton, Input, ModalShell } from "@/shared/ui";
+import {
+  CancelButton,
+  CloseButton,
+  ConfirmDeleteModal,
+  Input,
+  ModalShell,
+  SaveButton,
+} from "@/shared/ui";
 import { useHostForm } from "../hooks/useHostForm";
 import { GroupComboBox } from "./GroupComboBox";
 import { HostAuthSection } from "./HostAuthSection";
@@ -67,13 +74,7 @@ export const HostModal: React.FC<HostModalProps> = ({
               {editingHost ? t("host.edit") : t("host.create")}
             </h3>
           </div>
-          <IconButton
-            size="sm"
-            instant
-            onClick={onClose}
-            title={t("common.close")}
-            icon={<X className="h-4 w-4" />}
-          />
+          <CloseButton onClick={onClose} />
         </div>
 
         <form noValidate onSubmit={form.handleSubmit} className="py-5 pl-5 pr-[15px] space-y-4 overflow-y-auto text-xs">
@@ -189,18 +190,8 @@ export const HostModal: React.FC<HostModalProps> = ({
           />
 
           <div className="pt-3 flex items-center justify-end gap-2 border-t border-ct-border-subtle">
-            <Button variant="secondary" size="sm" instant onClick={onClose}>
-              {t("common.cancel")}
-            </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              type="submit"
-              loading={form.isSaving}
-              leftIcon={<Save className="w-3.5 h-3.5" />}
-            >
-              {t("common.save")}
-            </Button>
+            <CancelButton onClick={onClose} />
+            <SaveButton type="submit" loading={form.isSaving} />
           </div>
         </form>
       </ModalShell>

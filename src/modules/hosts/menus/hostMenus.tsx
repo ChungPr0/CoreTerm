@@ -2,9 +2,9 @@ import React, { useCallback } from "react";
 import {
   Copy,
   CopyPlus,
-  Edit2,
   FolderPlus,
   KeyRound,
+  Pencil,
   Play,
   Plus,
   Settings as SettingsIcon,
@@ -61,7 +61,7 @@ export function buildHostMenuItems({
     {
       id: "host-edit",
       label: t("common.edit"),
-      icon: <Edit2 className="h-3.5 w-3.5 text-ct-accent-fg" />,
+      icon: <Pencil className="h-3.5 w-3.5 text-ct-accent-fg" />,
       onSelect: () => onEditHost(host.id),
     },
     {

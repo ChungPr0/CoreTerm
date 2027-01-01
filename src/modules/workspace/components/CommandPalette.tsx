@@ -12,14 +12,13 @@ import {
   Server,
   Settings,
   Sun,
-  X,
 } from "lucide-react";
 import type { HostProfileSummaryDto } from "@/modules/hosts";
 import { useSettingsStore } from "@/modules/settings";
 import type { ThemeMode } from "@/shared/theme";
 import type { ShellProfile } from "@/shared/types/ipc";
 import { useI18n, type TranslationParams } from "@/shared/i18n";
-import { Button, IconButton, ModalShell, PathDisplay, ShellIcon } from "@/shared/ui";
+import { Button, CloseButton, ModalShell, PathDisplay, ShellIcon } from "@/shared/ui";
 import { getShortcutChord } from "@/shared/utils/shortcuts";
 
 interface CommandPaletteProps {
@@ -456,11 +455,10 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             placeholder={t("palette.search")}
             className="w-full bg-transparent text-ct-fg placeholder:text-ct-fg-subtle focus:outline-none text-xs"
           />
-          <IconButton
-            size="xs"
+          <CloseButton
+            size="2xs"
             onClick={onClose}
             title={`${t("common.close")} (Esc)`}
-            icon={<X className="w-3.5 h-3.5" />}
           />
         </div>
 

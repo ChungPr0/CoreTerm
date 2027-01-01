@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from "react";
-import { Check, Trash2, X } from "lucide-react";
+import { Check, Trash2 } from "lucide-react";
 import { UI_Z_INDEX } from "@/shared/defaults";
 import { useI18n } from "@/shared/i18n";
+import { CancelButton, CloseButton } from "./ActionButtons";
 import { Button, type ButtonVariant } from "./Button";
-import { IconButton } from "./IconButton";
 import { ModalShell } from "./ModalShell";
 import { isPromiseLike } from "./useLockedAsyncButton";
 
@@ -142,13 +142,7 @@ export const ActionModal: React.FC<ActionModalProps> = ({
       </div>
 
       {showCloseButton && (
-        <IconButton
-          disabled={isBusy}
-          onClick={onClose}
-          title={t("common.close")}
-          icon={<X className="h-4 w-4" />}
-          size="sm"
-        />
+        <CloseButton disabled={isBusy} onClick={onClose} />
       )}
     </div>
   );
@@ -164,15 +158,14 @@ export const ActionModal: React.FC<ActionModalProps> = ({
   ) : hasForm || confirmLabel ? (
     <div className="flex items-center justify-end gap-2 border-t border-ct-border-subtle px-4 py-3 shrink-0">
       {cancelLabel !== null && (
-        <Button
-          variant="secondary"
+        <CancelButton
           size="sm"
           disabled={isBusy}
           autoFocus={cancelAutoFocus}
           onClick={onClose}
         >
           {cancelLabel ?? t("common.cancel")}
-        </Button>
+        </CancelButton>
       )}
       <Button
         key={confirmLabel ?? "__default_confirm__"}
