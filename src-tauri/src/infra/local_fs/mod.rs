@@ -507,4 +507,37 @@ mod tests {
         assert!(inspect_path("C:\\bad\0path", None).is_err());
         assert!(inspect_path(r"\\attacker\share\evil.txt", None).is_err());
     }
+
+    #[cfg(windows)]
+    #[test]
+    fn inspect_path_canonicalizes_missing_child_parent_through_junction() {
+        let dir = tempdir().expect("tempdir");
+        let real_sub = dir.path().join("real_src");
+        fs::create_dir(&real_sub).unwrap();
+        let junction = dir.path().join("alias_src");
+
+        let status = std::process::Command::new("cmd")
+            .args([
+                "/c",
+                "mklink",
+                "/J",
+                &junction.to_string_lossy(),
+                &real_sub.to_string_lossy(),
+            ])
+            .status()
+            .expect("mklink /J");
+        assert!(status.success(), "mklink /J should succeed without admin");
+
+        let real_info = inspect_path(&real_sub.to_string_lossy(), None).unwrap();
+        let missing_info =
+            inspect_path("./missing.ts", Some(&junction.to_string_lossy())).unwrap();
+        assert!(!missing_info.exists);
+        assert_eq!(missing_info.parent_dir, real_info.resolved_path);
+        assert_eq!(
+            missing_info.resolved_path,
+            format!(r"{}\missing.ts", real_info.resolved_path)
+        );
+
+        let _ = fs::remove_dir(&junction);
+    }
 }

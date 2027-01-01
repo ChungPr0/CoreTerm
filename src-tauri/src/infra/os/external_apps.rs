@@ -1,3 +1,4 @@
+use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -44,7 +45,30 @@ pub fn validate_local_target_path(raw: &str) -> Result<String, String> {
     let resolved = if let Ok(canon) = fs::canonicalize(candidate) {
         clean_display_path(&canon)
     } else {
-        clean_display_path(&lexically_normalize_path(candidate))
+        let norm = lexically_normalize_path(candidate);
+        let mut tail: Vec<OsString> = Vec::new();
+        let mut cur: Option<&Path> = Some(norm.as_path());
+        let mut canon_base: Option<PathBuf> = None;
+        while let Some(ancestor) = cur {
+            if let Ok(canon) = fs::canonicalize(ancestor) {
+                canon_base = Some(canon);
+                break;
+            }
+            if let Some(name) = ancestor.file_name() {
+                tail.push(name.to_os_string());
+                cur = ancestor.parent();
+            } else {
+                break;
+            }
+        }
+        if let Some(mut base) = canon_base {
+            for seg in tail.into_iter().rev() {
+                base.push(seg);
+            }
+            clean_display_path(&base)
+        } else {
+            clean_display_path(&norm)
+        }
     };
 
     if resolved.is_empty() || resolved.starts_with('-') || resolved.starts_with(r"\\") {
@@ -95,7 +119,11 @@ pub fn plan_explorer_launch(target_path: &str) -> Result<ExplorerLaunchPlan, Str
     let mut cur = path.parent();
     while let Some(parent) = cur {
         if parent.is_dir() {
-            return Ok(ExplorerLaunchPlan::OpenDir(clean_display_path(parent)));
+            let resolved_parent =
+                fs::canonicalize(parent).unwrap_or_else(|_| parent.to_path_buf());
+            return Ok(ExplorerLaunchPlan::OpenDir(clean_display_path(
+                &resolved_parent,
+            )));
         }
         cur = parent.parent();
     }
@@ -291,5 +319,46 @@ mod tests {
             plan_explorer_launch(&missing_str).unwrap(),
             ExplorerLaunchPlan::OpenDir(dir_str)
         );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn canonicalizes_existing_ancestor_for_missing_child_through_junction() {
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let real_dir = tmp.path().join("real_target");
+        fs::create_dir(&real_dir).unwrap();
+        let junction = tmp.path().join("short_alias_junction");
+
+        let status = std::process::Command::new("cmd")
+            .args([
+                "/c",
+                "mklink",
+                "/J",
+                &junction.to_string_lossy(),
+                &real_dir.to_string_lossy(),
+            ])
+            .status()
+            .expect("mklink /J");
+        assert!(status.success(), "mklink /J should succeed without admin");
+
+        let canonical_real = validate_local_target_path(&real_dir.to_string_lossy()).unwrap();
+        let missing_via_junction = junction.join("nested").join("missing.ts");
+        let validated_missing =
+            validate_local_target_path(&missing_via_junction.to_string_lossy()).unwrap();
+        assert_eq!(
+            validated_missing,
+            format!(r"{canonical_real}\nested\missing.ts")
+        );
+
+        assert_eq!(
+            plan_explorer_launch(&validated_missing).unwrap(),
+            ExplorerLaunchPlan::OpenDir(canonical_real.clone())
+        );
+        assert_eq!(
+            plan_explorer_launch(&missing_via_junction.to_string_lossy()).unwrap(),
+            ExplorerLaunchPlan::OpenDir(canonical_real)
+        );
+
+        let _ = fs::remove_dir(&junction);
     }
 }
