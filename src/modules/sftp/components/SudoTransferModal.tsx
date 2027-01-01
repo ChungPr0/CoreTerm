@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { ShieldAlert } from "lucide-react";
 import { SudoConfirmModal } from "@/modules/files";
 import { useI18n } from "@/shared/i18n";
-import { Button, Checkbox, sanitizeTooltipText } from "@/shared/ui";
+import { Button, CancelButton, Checkbox, sanitizeTooltipText } from "@/shared/ui";
 import type { SftpTransferSudoEventDto } from "../types";
 
 export interface SftpActionSudoPrompt {
@@ -52,13 +52,12 @@ export const SudoTransferModal: React.FC<SudoTransferModalProps> = ({
       size="md"
       footer={
         <div className="flex flex-wrap items-center justify-end gap-2 w-full">
-          <Button
-            variant="secondary"
+          <CancelButton
             size="sm"
             onClick={() => onResolve(false, applyAll)}
           >
             {t("sftp.conflict_skip")}
-          </Button>
+          </CancelButton>
           <Button
             variant="primary"
             size="sm"

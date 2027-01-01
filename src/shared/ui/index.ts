@@ -5,6 +5,7 @@ export {
   CopyButton,
   DeleteButton,
   EditButton,
+  ReconnectButton,
   RefreshButton,
   ResetButton,
   RevealButton,
@@ -16,6 +17,7 @@ export {
   type CopyButtonProps,
   type DeleteButtonProps,
   type EditButtonProps,
+  type ReconnectButtonProps,
   type RefreshButtonProps,
   type ResetButtonProps,
   type RevealButtonProps,
@@ -23,6 +25,7 @@ export {
 } from "./ActionButtons";
 export {
   ActionModal,
+  type ActionModalConfirmAction,
   type ActionModalProps,
   type ActionModalTone,
   type ActionModalSize,

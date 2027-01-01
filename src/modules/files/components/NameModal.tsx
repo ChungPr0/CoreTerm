@@ -74,13 +74,6 @@ export const NameModal: React.FC<NameModalProps> = ({
   ) : (
     <FolderPlus className="h-4 w-4" />
   );
-  const confirmBtnIcon = isNewFile ? (
-    <FilePlus className="h-3.5 w-3.5" />
-  ) : isRename ? (
-    <Pencil className="h-3.5 w-3.5" />
-  ) : (
-    <FolderPlus className="h-3.5 w-3.5" />
-  );
 
   const handleSubmit = async () => {
     if (saving) return;
@@ -111,9 +104,8 @@ export const NameModal: React.FC<NameModalProps> = ({
       icon={modalIcon}
       iconTone={isRename ? "warning" : "primary"}
       size="md"
+      confirmAction={isRename ? "save" : "add"}
       confirmLabel={confirmLabel}
-      confirmVariant="primary"
-      confirmIcon={confirmBtnIcon}
       confirmDisabled={saving || !trimmed}
       onConfirm={handleSubmit}
     >

@@ -86,8 +86,7 @@ export const ChmodModal: React.FC<ChmodModalProps> = ({
       icon={<Shield className="h-4 w-4" />}
       iconTone="primary"
       size="sm"
-      confirmVariant="primary"
-      confirmIcon={<Shield className="h-3.5 w-3.5" />}
+      confirmAction="save"
       confirmDisabled={submitting || busy || octalText.length === 0}
       onConfirm={handleSubmit}
     >

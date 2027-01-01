@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { AlertTriangle, Clock, EyeOff, ShieldAlert, ShieldCheck } from "lucide-react";
 import { useI18n } from "@/shared/i18n";
-import { Button, CloseButton, CopyButton, ModalShell } from "@/shared/ui";
+import { Button, CancelButton, CloseButton, CopyButton, ModalShell } from "@/shared/ui";
 import { mcpApi, type McpApprovalDecision, type McpApprovalRequestDto } from "../api/mcpApi";
 import { useMcpEvents, useMcpStore } from "../hooks/useMcpStore";
 
@@ -220,16 +220,16 @@ const McpApprovalCard = React.forwardRef<HTMLDivElement, McpApprovalCardProps>(
         </div>
 
         <div className="px-4 py-3 border-t border-ct-border bg-ct-elevated/40 flex flex-wrap items-center justify-end gap-2">
-          <Button
+          <CancelButton
             key={`${request.request_id}:deny`}
-            variant="secondary"
             size="sm"
+            instant={false}
             disabled={actionsDisabled}
-            className="!text-ct-danger-fg hover:!text-ct-danger-fg hover:!bg-ct-danger-soft hover:!border-ct-danger-border"
+            className="text-ct-danger-fg hover:text-ct-danger-fg hover:bg-ct-danger-soft hover:border-ct-danger-border"
             onClick={() => void handleDecision("deny")}
           >
             {t("mcp.approval_deny")}
-          </Button>
+          </CancelButton>
 
           {request.can_redact ? (
             <>

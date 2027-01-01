@@ -304,7 +304,7 @@ export const SshSettingsSection: React.FC<SshSettingsSectionProps> = ({
             description={t("settings.ssh_key_vault_desc")}
           >
             <Button
-              variant="secondary"
+              variant="outline"
               size="sm"
               leftIcon={<KeyRound className="w-3.5 h-3.5 text-ct-success-fg" />}
               onClick={onOpenVault}

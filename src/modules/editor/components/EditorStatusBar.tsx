@@ -98,14 +98,14 @@ export const EditorStatusBar: React.FC<EditorStatusBarProps> = ({
             <Button
               ref={eolBtnRef}
               variant="ghost"
-              size="xs"
+              size="2xs"
               tabIndex={-1}
               disabled={!editorReady}
               aria-haspopup="menu"
               aria-expanded={eolMenuOpen}
               onClick={() => setEolMenuOpen((prev) => !prev)}
               title={t("editor.toggle_eol")}
-              className="h-5 w-[116px] shrink-0 justify-center px-1.5 font-normal"
+              className="w-[116px] shrink-0 justify-center text-[11px] font-normal"
             >
               {eol === "CRLF" ? t("editor.eol_crlf") : t("editor.eol_lf")}
             </Button>

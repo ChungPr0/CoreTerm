@@ -4,6 +4,7 @@ import { useI18n } from "@/shared/i18n";
 import {
   ActionModal,
   Button,
+  CancelButton,
   Checkbox,
   PathDisplay,
   sanitizeTooltipText,
@@ -42,13 +43,12 @@ export const ConflictModal: React.FC<ConflictModalProps> = ({ conflict, onResolv
       size="md"
       footer={
         <div className="flex flex-wrap items-center justify-end gap-2 w-full">
-          <Button
-            variant="secondary"
+          <CancelButton
             size="sm"
             onClick={() => onResolve("SKIP", applyAll)}
           >
             {t("sftp.conflict_skip")}
-          </Button>
+          </CancelButton>
           <Button
             variant="outline"
             size="sm"

@@ -248,16 +248,9 @@ export const TabBar: React.FC<TabBarProps> = ({
         />
       </div>
 
-      {(mcpStatus?.enabled || mcpPendingCount > 0) && (
-        <Button
-          key={mcpPendingCount > 0 ? "mcp-pending" : "mcp-active"}
-          variant="outline"
-          active={mcpPendingCount === 0}
-          size={mcpPendingCount > 0 ? "xs" : "icon"}
-          tabIndex={-1}
-          disabled={isModalOpen}
-          onClick={() => onOpenMcp?.()}
-          onContextMenu={(e) => {
+      {(mcpStatus?.enabled || mcpPendingCount > 0) &&
+        (() => {
+          const handleMcpContextMenu = (e: React.MouseEvent) => {
             e.preventDefault();
             e.stopPropagation();
             if (isModalOpen || !onShowMenu) return;
@@ -293,33 +286,51 @@ export const TabBar: React.FC<TabBarProps> = ({
                   ]
                 : []),
             ]);
-          }}
-          aria-label={
-            mcpPendingCount > 0
-              ? t("mcp.badge_pending", { count: mcpPendingCount })
-              : t("mcp.badge_label")
-          }
-          title={
-            mcpPendingCount > 0
-              ? t("mcp.badge_tooltip_pending", { count: mcpPendingCount })
-              : t("mcp.badge_tooltip_on", {
-                  clients: (mcpStatus?.connected_clients ?? []).filter((c) => c.connected).length,
-                  tunnels: mcpStatus?.active_tunnels.length ?? 0,
-                })
-          }
-          data-tooltip-placement="bottom"
-          className={`mr-2 text-[10px] font-semibold tabular-nums ${
-            mcpPendingCount > 0
-              ? `h-6 px-1.5 gap-1 !bg-ct-warning-soft !border-ct-warning-border !text-ct-warning-fg ${
+          };
+
+          if (mcpPendingCount > 0) {
+            return (
+              <Button
+                key="mcp-pending"
+                variant="outline"
+                size="xs"
+                tabIndex={-1}
+                disabled={isModalOpen}
+                onClick={() => onOpenMcp?.()}
+                onContextMenu={handleMcpContextMenu}
+                aria-label={t("mcp.badge_pending", { count: mcpPendingCount })}
+                title={t("mcp.badge_tooltip_pending", { count: mcpPendingCount })}
+                data-tooltip-placement="bottom"
+                leftIcon={<Plug className="w-3.5 h-3.5" />}
+                className={`mr-2 px-1.5 text-[10px] font-semibold tabular-nums bg-ct-warning-soft border-ct-warning-border text-ct-warning-fg hover:bg-ct-warning-soft-hover ${
                   isModalOpen ? "" : "animate-pulse"
-                }`
-              : "!h-6 !w-6 rounded-ct-sm"
-          }`}
-        >
-          <Plug className="w-3.5 h-3.5 shrink-0" />
-          {mcpPendingCount > 0 && <span>{mcpPendingCount}</span>}
-        </Button>
-      )}
+                }`}
+              >
+                {mcpPendingCount}
+              </Button>
+            );
+          }
+
+          return (
+            <IconButton
+              key="mcp-active"
+              size="sm"
+              tone="accent"
+              active
+              disabled={isModalOpen}
+              onClick={() => onOpenMcp?.()}
+              onContextMenu={handleMcpContextMenu}
+              aria-label={t("mcp.badge_label")}
+              title={t("mcp.badge_tooltip_on", {
+                clients: (mcpStatus?.connected_clients ?? []).filter((c) => c.connected).length,
+                tunnels: mcpStatus?.active_tunnels.length ?? 0,
+              })}
+              data-tooltip-placement="bottom"
+              icon={<Plug className="w-3.5 h-3.5" />}
+              className="mr-2"
+            />
+          );
+        })()}
 
       {(updatePhase === "available" ||
         updatePhase === "downloading" ||
@@ -329,6 +340,7 @@ export const TabBar: React.FC<TabBarProps> = ({
             key={updatePhase}
             variant="outline"
             size="xs"
+            active={updatePhase !== "ready"}
             tabIndex={-1}
             disabled={isModalOpen}
             onClick={openUpdateModal}
@@ -351,10 +363,10 @@ export const TabBar: React.FC<TabBarProps> = ({
                 <ArrowUpCircle className="w-3 h-3" />
               )
             }
-            className={`mr-2 h-6 min-w-[58px] px-2 text-[10px] font-semibold tabular-nums ${
+            className={`mr-2 min-w-[58px] text-[10px] font-semibold tabular-nums ${
               updatePhase === "ready"
                 ? "bg-ct-success-soft border-ct-success-border text-ct-success-fg hover:bg-ct-success-soft-hover"
-                : "bg-ct-accent-soft border-ct-accent-border text-ct-accent-fg hover:bg-ct-accent-soft-hover"
+                : ""
             }`}
           >
             {updatePhase === "downloading"

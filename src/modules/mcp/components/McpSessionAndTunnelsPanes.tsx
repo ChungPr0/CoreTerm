@@ -110,8 +110,8 @@ export const McpSessionDetailPane: React.FC<McpSessionDetailPaneProps> = ({
           </span>
           <Button
             variant="outline"
-            size="xs"
-            leftIcon={<ShieldOff className="w-3 h-3" />}
+            size="sm"
+            leftIcon={<ShieldOff className="w-3.5 h-3.5" />}
             onClick={onClearSessionTrust}
           >
             {t("mcp.clear_trust")}

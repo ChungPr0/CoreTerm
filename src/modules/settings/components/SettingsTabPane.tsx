@@ -8,7 +8,6 @@ import {
   Palette,
   Plug,
   Rocket,
-  RotateCcw,
   Search,
   Shield,
   Sliders,
@@ -23,10 +22,10 @@ import type {
 } from "@/shared/types/ipc";
 import {
   ActionModal,
-  Button,
   CloseButton,
   Input,
   MenuItemButton,
+  ResetButton,
 } from "@/shared/ui";
 import { McpSettingsSection } from "@/modules/mcp";
 import { mergeShells, useShellsStore } from "@/modules/terminal/hooks/useShellsStore";
@@ -295,13 +294,13 @@ export const SettingsTabPane: React.FC<SettingsTabPaneProps> = ({
             <div className="py-16 flex flex-col items-center justify-center gap-3 text-center">
               <Search className="w-7 h-7 text-ct-fg-subtle" />
               <p className="text-ct-fg-muted">{t("settings.search_empty")}</p>
-              <Button
-                variant="secondary"
+              <ResetButton
                 size="sm"
+                instant
                 onClick={() => setSearchQuery("")}
               >
                 {t("settings.search_clear")}
-              </Button>
+              </ResetButton>
             </div>
           ) : (
             <>
@@ -422,9 +421,9 @@ export const SettingsTabPane: React.FC<SettingsTabPaneProps> = ({
         icon={<AlertTriangle className="h-4 w-4" />}
         iconTone="warning"
         size="sm"
+        confirmAction="reset"
         confirmLabel={t("settings.reset_confirm_btn")}
         confirmVariant="danger"
-        confirmIcon={<RotateCcw className="h-3.5 w-3.5" />}
         onConfirm={handleConfirmReset}
       >
         <p className="text-xs text-ct-fg-secondary leading-relaxed">

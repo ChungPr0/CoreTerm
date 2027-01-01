@@ -51,9 +51,9 @@ export const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
       icon={<Trash2 className="h-4 w-4" />}
       iconTone="danger"
       size="md"
+      confirmAction="delete"
       confirmLabel={confirmLabel ?? t("common.delete")}
       confirmVariant="danger"
-      confirmIcon={<Trash2 className="h-3.5 w-3.5" />}
       cancelLabel={t("common.cancel")}
       confirmAutoFocus
       onConfirm={onConfirm}

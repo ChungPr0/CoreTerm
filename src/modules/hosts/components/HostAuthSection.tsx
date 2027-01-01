@@ -187,7 +187,6 @@ export const HostAuthSection: React.FC<HostAuthSectionProps> = ({
                   onClick={onOpenKeyVault}
                   title={t("vault.title")}
                   leftIcon={<KeyRound className="w-3.5 h-3.5 text-ct-success-fg" />}
-                  className="text-ct-success-fg hover:text-ct-success-fg border-ct-border"
                 >
                   {t("host.open_vault")}
                 </Button>

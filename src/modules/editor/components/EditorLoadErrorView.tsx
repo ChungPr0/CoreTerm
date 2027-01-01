@@ -1,7 +1,13 @@
 import React from "react";
-import { AlertCircle, RotateCw, ShieldAlert } from "lucide-react";
+import { AlertCircle, ShieldAlert } from "lucide-react";
 import { useI18n } from "@/shared/i18n";
-import { ActionModal, Button, CloseButton, RefreshButton } from "@/shared/ui";
+import {
+  ActionModal,
+  Button,
+  CloseButton,
+  ReconnectButton,
+  RefreshButton,
+} from "@/shared/ui";
 
 interface EditorLoadErrorViewProps {
   isOpen?: boolean;
@@ -54,15 +60,14 @@ export const EditorLoadErrorView: React.FC<EditorLoadErrorViewProps> = ({
             onClick={onForceClose}
           />
           {loadErrDisconnected ? (
-            <Button
-              variant="primary"
+            <ReconnectButton
+              solid
               size="sm"
               loading={connecting}
-              leftIcon={<RotateCw className="w-3.5 h-3.5" />}
               onClick={onReconnectAndReload}
             >
               {t("editor.reconnect_and_reload")}
-            </Button>
+            </ReconnectButton>
           ) : loadErrPermissionDenied && onRetryLoadWithSudo ? (
             <Button
               variant="primary"

@@ -4,7 +4,6 @@ import {
   FolderOpen,
   FolderSync,
   Plug,
-  RotateCw,
   Server,
   Settings,
 } from "lucide-react";
@@ -12,7 +11,13 @@ import type { TerminalTabItem } from "@/shared/types/ipc";
 import { useMcpStore } from "@/modules/mcp";
 import type { TabWidthMode } from "@/modules/settings";
 import { useI18n } from "@/shared/i18n";
-import { CloseButton, IconButton, ShellIcon, useTooltipSlot } from "@/shared/ui";
+import {
+  CloseButton,
+  IconButton,
+  ReconnectButton,
+  ShellIcon,
+  useTooltipSlot,
+} from "@/shared/ui";
 import { DEFAULT_KEYBINDINGS } from "@/shared/utils/shortcuts";
 import {
   isLocalTerminalTab,
@@ -369,14 +374,14 @@ export const TabItem: React.FC<TabItemProps> = ({
           )}
 
           {(isRemoteHost || isRemoteEditor) && (
-            <IconButton
-              size="xs"
+            <ReconnectButton
+              iconOnly
+              size="2xs"
               tone={isOffline ? "danger" : "neutral"}
               loading={isConnecting}
               onClick={onReconnect}
               title={isConnecting ? t("status.connecting") : t("common.reconnect")}
               data-tooltip-placement="bottom"
-              icon={<RotateCw className="w-3 h-3" />}
             />
           )}
 

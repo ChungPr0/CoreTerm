@@ -8,6 +8,7 @@ import {
   Plus,
   RefreshCw,
   RotateCcw,
+  RotateCw,
   Save,
   Trash2,
   X,
@@ -511,12 +512,13 @@ export const CloseButton = forwardRef<HTMLButtonElement, CloseButtonProps>(
     return (
       <Button
         ref={ref}
-        variant="secondary"
+        variant={tone === "danger" ? "danger" : "secondary"}
         size={spec.button}
         instant={instant}
         title={title}
         aria-label={ariaLabel}
         reserveLabels={reserveLabels}
+        leftIcon={tone === "danger" ? <X className={spec.icon} /> : undefined}
         {...rest}
       >
         {resolvedLabel}
@@ -585,6 +587,66 @@ export const RefreshButton = forwardRef<HTMLButtonElement, RefreshButtonProps>(
   }
 );
 RefreshButton.displayName = "RefreshButton";
+
+export interface ReconnectButtonProps extends ActionBaseProps {
+  solid?: boolean;
+  variant?: ButtonVariant;
+  tone?: IconButtonTone;
+}
+
+export const ReconnectButton = forwardRef<HTMLButtonElement, ReconnectButtonProps>(
+  (
+    {
+      iconOnly = false,
+      solid = false,
+      variant,
+      tone = "neutral",
+      size,
+      label,
+      children,
+      reserveLabels,
+      title,
+      "aria-label": ariaLabel,
+      ...rest
+    },
+    ref
+  ) => {
+    const { t } = useI18n();
+    const resolvedLabel = children ?? label ?? t("common.reconnect");
+    const spec = SIZE_MAP[size ?? (iconOnly ? "xs" : "sm")];
+
+    if (iconOnly) {
+      return (
+        <IconButton
+          ref={ref}
+          size={spec.iconButton}
+          tone={tone}
+          bordered={false}
+          title={resolveIconOnlyTitle(title, ariaLabel, String(resolvedLabel))}
+          aria-label={ariaLabel}
+          icon={<RotateCw className={spec.icon} />}
+          {...rest}
+        />
+      );
+    }
+
+    return (
+      <Button
+        ref={ref}
+        variant={variant ?? (solid ? "primary" : "outline")}
+        size={spec.button}
+        title={title}
+        aria-label={ariaLabel}
+        reserveLabels={reserveLabels}
+        leftIcon={<RotateCw className={spec.icon} />}
+        {...rest}
+      >
+        {resolvedLabel}
+      </Button>
+    );
+  }
+);
+ReconnectButton.displayName = "ReconnectButton";
 
 export interface ResetButtonProps extends ActionBaseProps {
   danger?: boolean;

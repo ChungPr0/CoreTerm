@@ -2,7 +2,7 @@ import React from "react";
 import { AlertCircle, RotateCw } from "lucide-react";
 import { UI_Z_INDEX } from "@/shared/defaults";
 import { useI18n } from "@/shared/i18n";
-import { Button } from "./Button";
+import { ReconnectButton } from "./ActionButtons";
 
 export interface ReconnectBannerProps {
   isDisconnected: boolean;
@@ -45,16 +45,15 @@ export const ReconnectBanner: React.FC<ReconnectBannerProps> = ({
           </div>
 
           {!isAutoReconnect && (
-            <Button
+            <ReconnectButton
               variant="ghost"
               size="md"
               tabIndex={-1}
               onClick={onReconnect}
-              leftIcon={<RotateCw className="w-3.5 h-3.5" />}
               className="rounded-none border-0 border-l border-ct-danger-border bg-ct-danger-soft hover:bg-ct-danger-soft-hover active:bg-ct-danger-soft-hover text-ct-danger-fg hover:text-ct-danger-fg"
             >
               {t("session.reconnect")}
-            </Button>
+            </ReconnectButton>
           )}
         </>
       )}

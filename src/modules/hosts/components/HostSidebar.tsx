@@ -308,12 +308,11 @@ export const HostSidebar: React.FC<HostSidebarProps> = ({
               <Tag className="w-3 h-3 text-ct-fg-subtle shrink-0 mr-0.5" />
               <Button
                 variant="outline"
-                size="xs"
+                size="2xs"
                 active={selectedTag === null}
                 data-tag-pill="all"
                 tabIndex={selectedTag === null || !allTags.includes(selectedTag) ? 0 : -1}
                 onClick={() => onSelectTag(null)}
-                className="!h-5 !px-2 !text-[10px]"
               >
                 {t("host.all_tags")}
               </Button>
@@ -321,12 +320,11 @@ export const HostSidebar: React.FC<HostSidebarProps> = ({
                 <Button
                   key={tag}
                   variant="outline"
-                  size="xs"
+                  size="2xs"
                   active={selectedTag === tag}
                   data-tag-pill={tag}
                   tabIndex={selectedTag === tag ? 0 : -1}
                   onClick={() => onSelectTag(selectedTag === tag ? null : tag)}
-                  className="!h-5 !px-2 !text-[10px]"
                 >
                   #{tag}
                 </Button>

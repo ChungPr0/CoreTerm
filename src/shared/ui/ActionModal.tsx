@@ -1,14 +1,28 @@
 import React, { useEffect, useState } from "react";
-import { Check, Trash2 } from "lucide-react";
+import { Check } from "lucide-react";
 import { UI_Z_INDEX } from "@/shared/defaults";
 import { useI18n } from "@/shared/i18n";
-import { CancelButton, CloseButton } from "./ActionButtons";
+import {
+  AddButton,
+  CancelButton,
+  CloseButton,
+  DeleteButton,
+  ResetButton,
+  SaveButton,
+} from "./ActionButtons";
 import { Button, type ButtonVariant } from "./Button";
 import { ModalShell } from "./ModalShell";
 import { isPromiseLike } from "./useLockedAsyncButton";
 
 export type ActionModalTone = "primary" | "danger" | "warning" | "success" | "neutral";
 export type ActionModalSize = "sm" | "md" | "lg";
+export type ActionModalConfirmAction =
+  | "confirm"
+  | "save"
+  | "add"
+  | "delete"
+  | "reset"
+  | "close";
 
 export interface ActionModalProps {
   isOpen: boolean;
@@ -27,6 +41,7 @@ export interface ActionModalProps {
   showCloseButton?: boolean;
   children: React.ReactNode;
   footer?: React.ReactNode;
+  confirmAction?: ActionModalConfirmAction;
   confirmLabel?: string;
   confirmVariant?: ButtonVariant;
   confirmIcon?: React.ReactNode;
@@ -70,6 +85,7 @@ export const ActionModal: React.FC<ActionModalProps> = ({
   showCloseButton = true,
   children,
   footer,
+  confirmAction,
   confirmLabel,
   confirmVariant = "primary",
   confirmIcon,
@@ -95,14 +111,89 @@ export const ActionModal: React.FC<ActionModalProps> = ({
   const isBusy = busy || confirmPending;
   const hasForm = !!(onSubmit || onConfirm);
 
-  const defaultIcon =
-    confirmVariant === "danger" ? (
-      <Trash2 className="h-3.5 w-3.5" />
-    ) : (
-      <Check className="h-3.5 w-3.5" />
-    );
+  const resolvedConfirmAction: ActionModalConfirmAction =
+    confirmAction ??
+    (confirmIcon !== undefined
+      ? "confirm"
+      : confirmLabel === t("common.save")
+        ? "save"
+        : confirmLabel === t("common.add")
+          ? "add"
+          : confirmVariant === "danger"
+            ? "delete"
+            : "confirm");
 
-  const resolvedConfirmIcon = confirmIcon === undefined ? defaultIcon : confirmIcon;
+  const confirmKey = `${resolvedConfirmAction}::${confirmLabel ?? "__default_confirm__"}`;
+  const confirmSharedProps = {
+    type: (hasForm ? "submit" : "button") as "submit" | "button",
+    size: "sm" as const,
+    disabled: isBusy || confirmDisabled,
+    loading: isBusy,
+    autoFocus: confirmAutoFocus,
+  };
+
+  const renderConfirmButton = () => {
+    if (confirmIcon === undefined) {
+      if (resolvedConfirmAction === "save") {
+        return (
+          <SaveButton key={confirmKey} {...confirmSharedProps}>
+            {confirmLabel ?? t("common.save")}
+          </SaveButton>
+        );
+      }
+      if (resolvedConfirmAction === "add") {
+        return (
+          <AddButton key={confirmKey} solid {...confirmSharedProps}>
+            {confirmLabel ?? t("common.add")}
+          </AddButton>
+        );
+      }
+      if (resolvedConfirmAction === "delete") {
+        return (
+          <DeleteButton key={confirmKey} solid {...confirmSharedProps}>
+            {confirmLabel ?? t("common.delete")}
+          </DeleteButton>
+        );
+      }
+      if (resolvedConfirmAction === "reset") {
+        return (
+          <ResetButton
+            key={confirmKey}
+            danger={confirmVariant === "danger"}
+            {...confirmSharedProps}
+          >
+            {confirmLabel ?? t("ctx.reset_split")}
+          </ResetButton>
+        );
+      }
+      if (resolvedConfirmAction === "close") {
+        return (
+          <CloseButton
+            key={confirmKey}
+            iconOnly={false}
+            tone={confirmVariant === "danger" ? "danger" : "neutral"}
+            {...confirmSharedProps}
+          >
+            {confirmLabel ?? t("common.close")}
+          </CloseButton>
+        );
+      }
+    }
+
+    const resolvedConfirmIcon =
+      confirmIcon === undefined ? <Check className="h-3.5 w-3.5" /> : confirmIcon;
+
+    return (
+      <Button
+        key={confirmKey}
+        variant={confirmVariant}
+        leftIcon={resolvedConfirmIcon ?? undefined}
+        {...confirmSharedProps}
+      >
+        {confirmLabel ?? t("common.confirm")}
+      </Button>
+    );
+  };
 
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -167,18 +258,7 @@ export const ActionModal: React.FC<ActionModalProps> = ({
           {cancelLabel ?? t("common.cancel")}
         </CancelButton>
       )}
-      <Button
-        key={confirmLabel ?? "__default_confirm__"}
-        type={hasForm ? "submit" : "button"}
-        variant={confirmVariant}
-        size="sm"
-        disabled={isBusy || confirmDisabled}
-        loading={isBusy}
-        autoFocus={confirmAutoFocus}
-        leftIcon={resolvedConfirmIcon ?? undefined}
-      >
-        {confirmLabel ?? t("common.confirm")}
-      </Button>
+      {renderConfirmButton()}
     </div>
   ) : null;
 

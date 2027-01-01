@@ -241,8 +241,8 @@ export const ActionsSettingsSection: React.FC<ActionsSettingsSectionProps> = ({
         iconTone="primary"
         size="sm"
         closeOnEscape={false}
+        confirmAction="save"
         confirmLabel={t("common.save")}
-        confirmVariant="primary"
         confirmDisabled={!canSaveDraft}
         onConfirm={commitDraft}
       >

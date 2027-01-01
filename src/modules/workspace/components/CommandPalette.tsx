@@ -415,8 +415,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         extraAction={
           onOpenSftp ? (
             <Button
-              size="xs"
+              size="2xs"
               variant="outline"
+              active
               tabIndex={-1}
               onClick={(e) => {
                 e.stopPropagation();
@@ -424,8 +425,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                 onClose();
               }}
               title={t("sftp.open_sftp_tab")}
-              leftIcon={<FolderSync className="w-3 h-3 text-ct-accent-fg" />}
-              className="h-5 px-1.5 text-[10px] border-ct-accent-border bg-ct-accent-soft text-ct-accent-fg hover:bg-ct-accent-soft-hover"
+              leftIcon={<FolderSync className="w-3 h-3" />}
             >
               {t("sftp.title")}
             </Button>

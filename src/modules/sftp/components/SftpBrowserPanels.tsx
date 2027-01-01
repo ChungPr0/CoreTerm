@@ -249,10 +249,10 @@ export const SftpBrowserPanels: React.FC<SftpBrowserPanelsProps> = ({
                 <Button
                   variant="outline"
                   size="xs"
+                  active
                   tabIndex={-1}
                   disabled={local.selected.length === 0 || !connected}
                   onClick={() => onRequestUpload(local.selected)}
-                  className="border-ct-accent-border bg-ct-accent-soft text-ct-accent-fg hover:bg-ct-accent-soft-hover"
                   leftIcon={<Upload className="h-3 w-3" />}
                 >
                   {t("sftp.upload_selected")}

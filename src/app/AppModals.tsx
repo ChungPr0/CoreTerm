@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useState } from "react";
-import { AlertTriangle, X } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import type { ShellProfile } from "@/shared/types/ipc";
 import type { DeletePromptState, HostFullConfigDto, useHostProfiles } from "@/modules/hosts";
 import type { useWorkspaceSessions } from "@/modules/terminal";
@@ -211,9 +211,9 @@ export const AppModals: React.FC<AppModalsProps> = ({
         icon={<AlertTriangle className="h-4 w-4" />}
         iconTone="warning"
         size="sm"
+        confirmAction="close"
         confirmLabel={t("window.close_all_btn")}
         confirmVariant="danger"
-        confirmIcon={<X className="h-3.5 w-3.5" />}
         confirmAutoFocus
         onConfirm={onConfirmCloseTabsPrompt}
       >

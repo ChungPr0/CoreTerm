@@ -27,6 +27,7 @@ const SEMANTIC_ACTION_ICON_RULES: ReadonlyArray<{
   { pattern: /<Save\b/, replacement: "SaveButton" },
   { pattern: /<X\b/, replacement: "CloseButton" },
   { pattern: /<RefreshCw\b/, replacement: "RefreshButton" },
+  { pattern: /<RotateCw\b/, replacement: "ReconnectButton" },
   { pattern: /<RotateCcw\b/, replacement: "ResetButton" },
   {
     pattern: /<Eye\b[\s\S]*?<EyeOff\b|<EyeOff\b[\s\S]*?<Eye\b/,
@@ -34,12 +35,13 @@ const SEMANTIC_ACTION_ICON_RULES: ReadonlyArray<{
   },
 ];
 
-/** Extracts every `<Button ...>` and `<IconButton ...>` opening tag using brace/string-aware scanning. */
-function extractButtonOpeningTags(
-  source: string
+/** Extracts every `<Button ...>`, `<IconButton ...>`, or `<ActionModal ...>` opening tag using brace/string-aware scanning. */
+function extractOpeningTags(
+  source: string,
+  tagPattern: RegExp
 ): Array<{ tagName: string; text: string; line: number }> {
   const results: Array<{ tagName: string; text: string; line: number }> = [];
-  const startRe = /<(IconButton|Button)(?=[\s/>])/g;
+  const startRe = new RegExp(tagPattern.source, "g");
   let match: RegExpExecArray | null;
 
   while ((match = startRe.exec(source)) !== null) {
@@ -86,17 +88,27 @@ function extractButtonOpeningTags(
   return results;
 }
 
+const ACTION_MODAL_RAW_CONFIRM_ICON_RE =
+  /confirmIcon=\{[\s\S]*?<(Save|Plus|Pencil|Trash2?|RotateCcw|X)\b/;
+
 function scanSemanticActionButtonViolations(files: string[]): string[] {
   const violations: string[] = [];
   for (const file of files) {
     const source = fs.readFileSync(file, "utf8");
-    for (const tag of extractButtonOpeningTags(source)) {
+    for (const tag of extractOpeningTags(source, /<(IconButton|Button)(?=[\s/>])/)) {
       for (const rule of SEMANTIC_ACTION_ICON_RULES) {
         if (rule.pattern.test(tag.text)) {
           violations.push(
             `${relPath(file)}:${tag.line} -> <${tag.tagName}> uses raw action icon; use ${rule.replacement} from @/shared/ui`
           );
         }
+      }
+    }
+    for (const tag of extractOpeningTags(source, /<(ActionModal)(?=[\s/>])/)) {
+      if (ACTION_MODAL_RAW_CONFIRM_ICON_RE.test(tag.text)) {
+        violations.push(
+          `${relPath(file)}:${tag.line} -> <ActionModal> uses raw semantic confirmIcon; use confirmAction="save" | "add" | "delete" | "reset" | "close"`
+        );
       }
     }
   }
@@ -164,31 +176,54 @@ describe("Design System & Architecture Static Guard", () => {
     expect(DEPRECATED_EDIT_ICON_RE.test("<Edit3 className='w-3 h-3' />")).toBe(true);
     expect(DEPRECATED_EDIT_ICON_RE.test("<EditButton iconOnly />")).toBe(false);
 
+    const btnRe = /<(IconButton|Button)(?=[\s/>])/;
     const arrowFnTag =
       '<IconButton onClick={(e) => { e.stopPropagation(); }} icon={<Trash2 className="w-3 h-3" />} />';
-    const parsedBad = extractButtonOpeningTags(arrowFnTag);
+    const parsedBad = extractOpeningTags(arrowFnTag, btnRe);
     expect(parsedBad).toHaveLength(1);
     expect(SEMANTIC_ACTION_ICON_RULES.some((r) => r.pattern.test(parsedBad[0].text))).toBe(true);
 
     const eyeToggleTag =
       '<IconButton onClick={() => toggle()} icon={shown ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />} />';
-    const parsedEye = extractButtonOpeningTags(eyeToggleTag);
+    const parsedEye = extractOpeningTags(eyeToggleTag, btnRe);
     expect(parsedEye).toHaveLength(1);
     expect(SEMANTIC_ACTION_ICON_RULES.some((r) => r.pattern.test(parsedEye[0].text))).toBe(true);
 
     const safeTag =
       '<Button onClick={() => open()} leftIcon={<FolderOpen className="w-3.5 h-3.5" />}>Open</Button>';
-    const parsedSafe = extractButtonOpeningTags(safeTag);
+    const parsedSafe = extractOpeningTags(safeTag, btnRe);
     expect(parsedSafe).toHaveLength(1);
     expect(SEMANTIC_ACTION_ICON_RULES.some((r) => r.pattern.test(parsedSafe[0].text))).toBe(false);
 
     const singleEyeOffTag =
       '<Button leftIcon={<EyeOff className="w-3.5 h-3.5" />}>Allow Redacted</Button>';
-    const parsedSingleEye = extractButtonOpeningTags(singleEyeOffTag);
+    const parsedSingleEye = extractOpeningTags(singleEyeOffTag, btnRe);
     expect(parsedSingleEye).toHaveLength(1);
     expect(SEMANTIC_ACTION_ICON_RULES.some((r) => r.pattern.test(parsedSingleEye[0].text))).toBe(
       false
     );
+
+    const reconnectTag =
+      '<Button variant="primary" leftIcon={<RotateCw className="w-3.5 h-3.5" />}>Reconnect</Button>';
+    const parsedReconnect = extractOpeningTags(reconnectTag, btnRe);
+    expect(parsedReconnect).toHaveLength(1);
+    expect(SEMANTIC_ACTION_ICON_RULES.some((r) => r.pattern.test(parsedReconnect[0].text))).toBe(
+      true
+    );
+
+    const badModalTag =
+      '<ActionModal isOpen title="Edit" icon={<Keyboard />} confirmIcon={<Save className="h-3.5 w-3.5" />} />';
+    expect(ACTION_MODAL_RAW_CONFIRM_ICON_RE.test(badModalTag)).toBe(true);
+    expect(
+      ACTION_MODAL_RAW_CONFIRM_ICON_RE.test(
+        '<ActionModal isOpen title="Close" confirmIcon={<X className="h-3.5 w-3.5" />} />'
+      )
+    ).toBe(true);
+    expect(
+      ACTION_MODAL_RAW_CONFIRM_ICON_RE.test(
+        '<ActionModal isOpen title="Rename" confirmIcon={<Pencil className="h-3.5 w-3.5" />} />'
+      )
+    ).toBe(true);
   });
 
   it("forbids BaseButton usage outside src/shared/ui", () => {
@@ -206,12 +241,15 @@ describe("Design System & Architecture Static Guard", () => {
     expect(scanViolations(files, DEPRECATED_EDIT_ICON_RE)).toEqual([]);
   });
 
-  it("forbids hand-assembled <Button>/<IconButton> with semantic action icons in src/app and src/modules", () => {
+  it("forbids hand-assembled <Button>/<IconButton> with semantic action icons across src", () => {
     const files = [
       ...collectFiles(path.join(SRC_ROOT, "app"), new Set([".ts", ".tsx"])),
       ...collectFiles(path.join(SRC_ROOT, "modules"), new Set([".ts", ".tsx"])),
+      ...collectFiles(path.join(SRC_ROOT, "shared", "ui"), new Set([".ts", ".tsx"])).filter(
+        (f) => relPath(f) !== "shared/ui/ActionButtons.tsx"
+      ),
     ];
-    expect(files.length).toBeGreaterThan(50);
+    expect(files.length).toBeGreaterThan(60);
     expect(scanSemanticActionButtonViolations(files)).toEqual([]);
   });
 

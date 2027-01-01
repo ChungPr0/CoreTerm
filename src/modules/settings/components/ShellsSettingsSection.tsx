@@ -189,8 +189,8 @@ export const ShellsSettingsSection: React.FC<ShellsSettingsSectionProps> = ({
                     <Button
                       variant="outline"
                       size="xs"
+                      instant
                       onClick={() => handleSelectDefaultShell(shell.id)}
-                      className="shrink-0"
                     >
                       {t("settings.set_as_default")}
                     </Button>

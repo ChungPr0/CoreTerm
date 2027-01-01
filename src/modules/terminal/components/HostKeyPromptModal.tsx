@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Check, ShieldAlert } from "lucide-react";
 import { useI18n } from "@/shared/i18n";
-import { ActionModal, Button, ResetButton, useAlert } from "@/shared/ui";
+import { ActionModal, Button, CancelButton, ResetButton, useAlert } from "@/shared/ui";
 import { formatLocalizedError } from "@/shared/utils/formatError";
 import { sftpApi, type SftpHostKeyPromptEventDto } from "@/modules/sftp";
 import { sessionApi } from "../api/sessionApi";
@@ -84,14 +84,14 @@ export const HostKeyPromptModal: React.FC<HostKeyPromptModalProps> = ({
       size="md"
       footer={
         <>
-          <Button
-            variant="secondary"
+          <CancelButton
             size="sm"
+            instant={false}
             disabled={submitting}
             onClick={() => handleDecision("REJECT")}
           >
             {t("hostkey.reject")}
-          </Button>
+          </CancelButton>
 
           {isChangedWarning ? (
             <ResetButton

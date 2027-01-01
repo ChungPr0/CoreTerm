@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from "react";
 import {
   FolderOpen,
-  Save,
   Terminal as TerminalIcon,
 } from "lucide-react";
 import type { ShellProfile } from "@/shared/types/ipc";
@@ -247,9 +246,8 @@ export const CustomShellsSection: React.FC<CustomShellsSectionProps> = ({
         icon={<TerminalIcon className="h-4 w-4" />}
         iconTone="primary"
         size="md"
+        confirmAction="save"
         confirmLabel={t("common.save")}
-        confirmVariant="primary"
-        confirmIcon={<Save className="h-3.5 w-3.5" />}
         onSubmit={(e) => {
           e.preventDefault();
           void saveShell();

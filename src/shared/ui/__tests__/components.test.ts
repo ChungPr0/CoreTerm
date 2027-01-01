@@ -18,6 +18,7 @@ import {
   Input,
   MenuItemButton,
   PathDisplay,
+  ReconnectButton,
   RefreshButton,
   ResetButton,
   resolveButtonLockMode,
@@ -416,7 +417,7 @@ describe("Shared UI Form Components", () => {
   });
 
   describe("Semantic ActionButtons Suite", () => {
-    it("exports all 10 semantic action buttons with proper forwardRef displayNames", () => {
+    it("exports all 11 semantic action buttons with proper forwardRef displayNames", () => {
       const components = [
         [CopyButton, "CopyButton"],
         [AddButton, "AddButton"],
@@ -426,6 +427,7 @@ describe("Shared UI Form Components", () => {
         [CancelButton, "CancelButton"],
         [CloseButton, "CloseButton"],
         [RefreshButton, "RefreshButton"],
+        [ReconnectButton, "ReconnectButton"],
         [ResetButton, "ResetButton"],
         [RevealButton, "RevealButton"],
       ] as const;
@@ -516,6 +518,19 @@ describe("Shared UI Form Components", () => {
       );
       expect(refreshSolid).toContain("bg-ct-accent");
 
+      const reconnectSolid = renderToStaticMarkup(
+        React.createElement(ReconnectButton, { solid: true })
+      );
+      expect(reconnectSolid).toContain("bg-ct-accent");
+      expect(reconnectSolid).toContain("lucide-rotate-cw");
+
+      const reconnectDangerIcon = renderToStaticMarkup(
+        React.createElement(ReconnectButton, { iconOnly: true, size: "2xs", tone: "danger" })
+      );
+      expect(reconnectDangerIcon).toContain("h-5 w-5");
+      expect(reconnectDangerIcon).toContain("hover:text-ct-danger-fg");
+      expect(reconnectDangerIcon).toContain("lucide-rotate-cw");
+
       const resetDanger = renderToStaticMarkup(
         React.createElement(ResetButton, { danger: true })
       );
@@ -563,6 +578,13 @@ describe("Shared UI Form Components", () => {
       expect(labeledClose).toContain("h-7");
       expect(labeledClose).toContain("bg-ct-subtle");
       expect(labeledClose).not.toContain("<svg");
+
+      const dangerLabeledClose = renderToStaticMarkup(
+        React.createElement(CloseButton, { iconOnly: false, tone: "danger" }, "Close All")
+      );
+      expect(dangerLabeledClose).toContain("bg-ct-danger");
+      expect(dangerLabeledClose).toContain("lucide-x");
+      expect(dangerLabeledClose).toContain("Close All");
     });
 
     it("defaults RevealButton to iconOnly 2xs and toggles show/hide state", () => {
@@ -608,6 +630,50 @@ describe("Shared UI Form Components", () => {
         })
       );
       expect(stateModeVisible).toContain("lucide-eye ");
+    });
+
+    it("renders SaveButton, AddButton, DeleteButton, ResetButton, and CloseButton automatically inside ActionModal", () => {
+      const autoSaveModalHtml = renderToStaticMarkup(
+        React.createElement(ActionModal, {
+          isOpen: true,
+          onClose: () => {},
+          title: "Edit Shortcut",
+          confirmLabel: "Save",
+          onConfirm: () => {},
+          children: "Body",
+        })
+      );
+      expect(autoSaveModalHtml).toContain("lucide-save");
+      expect(autoSaveModalHtml).not.toContain("lucide-check");
+
+      const explicitSaveModalHtml = renderToStaticMarkup(
+        React.createElement(ActionModal, {
+          isOpen: true,
+          onClose: () => {},
+          title: "Edit Rule",
+          confirmAction: "save",
+          confirmLabel: "Update Rule",
+          onConfirm: () => {},
+          children: "Body",
+        })
+      );
+      expect(explicitSaveModalHtml).toContain("lucide-save");
+
+      const closeDangerModalHtml = renderToStaticMarkup(
+        React.createElement(ActionModal, {
+          isOpen: true,
+          onClose: () => {},
+          title: "Close Tabs",
+          confirmAction: "close",
+          confirmVariant: "danger",
+          confirmLabel: "Close All",
+          onConfirm: () => {},
+          children: "Body",
+        })
+      );
+      expect(closeDangerModalHtml).toContain("bg-ct-danger");
+      expect(closeDangerModalHtml).toContain("lucide-x");
+      expect(closeDangerModalHtml).not.toContain("lucide-trash");
     });
   });
 });

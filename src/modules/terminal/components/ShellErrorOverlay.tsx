@@ -2,7 +2,6 @@ import React from "react";
 import {
   AlertCircle,
   FolderOpen,
-  RotateCw,
   Server,
   Settings,
   Terminal as TerminalIcon,
@@ -10,7 +9,7 @@ import {
 import { UI_Z_INDEX } from "@/shared/defaults";
 import type { ShellProfile, TerminalTabItem } from "@/shared/types/ipc";
 import { useI18n } from "@/shared/i18n";
-import { Button, RefreshButton } from "@/shared/ui";
+import { Button, ReconnectButton, RefreshButton } from "@/shared/ui";
 import { formatLocalizedError } from "@/shared/utils/formatError";
 
 interface ShellErrorOverlayProps {
@@ -124,14 +123,13 @@ export const ShellErrorOverlay: React.FC<ShellErrorOverlayProps> = ({
           )}
 
           {tab.shellProfile && (
-            <Button
+            <ReconnectButton
               variant="secondary"
               size="sm"
-              leftIcon={<RotateCw className="w-3.5 h-3.5" />}
               onClick={onReconnect}
             >
               {t("session.reconnect")}
-            </Button>
+            </ReconnectButton>
           )}
         </div>
       </div>
