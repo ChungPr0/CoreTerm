@@ -220,7 +220,6 @@ export const WorkspacePanes: React.FC<WorkspacePanesProps> = ({
           conflictPolicy={settings.sftpConflictPolicy}
           pauseAutoReconnect={pauseAutoReconnect}
           terminal={terminalNode}
-          onStartSplitResize={sessions.startSplitResize}
           onToggleSftpSplit={sessions.toggleSftpSplit}
           onOpenInTerminal={sessions.openSftpInTerminal}
           onOpenLocalInTerminalTab={(dir) => {

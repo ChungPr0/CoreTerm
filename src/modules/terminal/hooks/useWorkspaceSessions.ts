@@ -96,7 +96,6 @@ export function useWorkspaceSessions(opts: UseWorkspaceSessionsOpts) {
     openSftpInTerminal: controller.openSftpInTerminal,
     handleSftpModalChange: setSftpModalOpen,
     handleSftpState: setSftpState,
-    startSplitResize: controller.startSplitResize,
     handleSessionAck: controller.handleSessionAck,
     handleElevationCancelled: removeTabIfMultiple,
     toggleAutoReconnect,

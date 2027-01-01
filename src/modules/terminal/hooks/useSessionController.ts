@@ -3,7 +3,6 @@ import { EVENT_HOST_UPDATED } from "@/shared/api/ipcEvents";
 import { listenEvent } from "@/shared/api/tauriClient";
 import { localCdCmd, posixCdCmd } from "@/shared/utils/path";
 import { formatLocalizedError } from "@/shared/utils/formatError";
-import { useWindowMouseDrag } from "@/shared/hooks/useWindowMouseDrag";
 import type {
   SettingsCategoryId,
   ShellProfile,
@@ -50,7 +49,6 @@ export function useSessionController({
   onHostUpdated,
   onExitWindow,
 }: UseSessionControllerOpts) {
-  const startMouseDrag = useWindowMouseDrag();
   const onHostUpdatedRef = useRef(onHostUpdated);
   onHostUpdatedRef.current = onHostUpdated;
   const onExitWindowRef = useRef(onExitWindow);
@@ -323,24 +321,6 @@ export function useSessionController({
     [onError, onFocusTerminal, t]
   );
 
-  const startSplitResize = useCallback(
-    (tabId: string, e: React.MouseEvent<HTMLDivElement>) => {
-      e.preventDefault();
-      const rect = e.currentTarget.parentElement?.getBoundingClientRect();
-      if (!rect || rect.height <= 0) return;
-
-      startMouseDrag({
-        cursor: "row-resize",
-        lockUserSelect: true,
-        onMove: (ev) => {
-          const clamped = Math.min(0.75, Math.max(0.25, (rect.bottom - ev.clientY) / rect.height));
-          useTabsStore.getState().resizeSftpSplit(tabId, clamped);
-        },
-      });
-    },
-    [startMouseDrag]
-  );
-
   const handleSessionAck = useCallback((tabId: string, ack: SessionConnectAckDto) => {
     useTabsStore.getState().updateSessionAck(tabId, ack.is_admin, ack.shell_profile);
   }, []);
@@ -394,7 +374,6 @@ export function useSessionController({
     switchTabShell,
     toggleSftpSplit,
     openSftpInTerminal,
-    startSplitResize,
     handleSessionAck,
     syncHostConfigInTabs,
     duplicateTab,

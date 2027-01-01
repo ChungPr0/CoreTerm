@@ -5,6 +5,7 @@ import {
   ExternalLink,
   Filter,
   Plug,
+  RotateCcw,
   Search,
   Settings,
   ShieldOff,
@@ -272,5 +273,47 @@ export function buildMcpSessionsMenu({
       onSelect: onOpenSettings,
     }
   );
+  return items;
+}
+
+export interface BuildMcpSplitDividerMenuOpts {
+  t: TranslateFn;
+  onResetSplit: () => void;
+  splitSideBySide?: boolean;
+  onToggleSplit?: () => void;
+}
+
+export function buildMcpSplitDividerMenu({
+  t,
+  onResetSplit,
+  splitSideBySide,
+  onToggleSplit,
+}: BuildMcpSplitDividerMenuOpts): ContextMenuEntry[] {
+  const items: ContextMenuEntry[] = [
+    {
+      id: "mcp-split-reset",
+      label: t("ctx.reset_split"),
+      icon: <RotateCcw className="w-3.5 h-3.5 text-ct-accent-fg" />,
+      onSelect: onResetSplit,
+    },
+  ];
+
+  if (onToggleSplit) {
+    items.push({
+      id: "mcp-split-toggle",
+      label: t("mcp.console_toggle_split"),
+      icon: <Columns2 className="w-3.5 h-3.5" />,
+      ...(typeof splitSideBySide === "boolean"
+        ? {
+            badge: {
+              text: splitSideBySide ? t("ctx.state_on") : t("ctx.state_off"),
+              active: splitSideBySide,
+            },
+          }
+        : {}),
+      onSelect: onToggleSplit,
+    });
+  }
+
   return items;
 }

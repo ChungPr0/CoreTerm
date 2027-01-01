@@ -1,18 +1,44 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { Copy } from "lucide-react";
 import { useI18n } from "@/shared/i18n";
 import {
   SegmentedControl,
   Select,
+  SplitDivider,
   useAlert,
   type ContextMenuEntry,
 } from "@/shared/ui";
 import { copyText } from "@/shared/utils/clipboard";
 import type { McpActivityEntryDto } from "../api/mcpApi";
+import { buildMcpSplitDividerMenu } from "../menus/mcpMenus";
+
+const MIN_PAYLOAD_SPLIT_RATIO = 0.2;
+const DEFAULT_PAYLOAD_SPLIT_RATIO = 0.5;
+const MAX_PAYLOAD_SPLIT_RATIO = 0.8;
+const STORAGE_PAYLOAD_SPLIT_RATIO = "coreterm.mcp.payloadSplitRatio";
+
+function readStoredPayloadSplitRatio(): number {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_PAYLOAD_SPLIT_RATIO);
+    if (!raw) return DEFAULT_PAYLOAD_SPLIT_RATIO;
+    const parsed = Number.parseFloat(raw);
+    if (!Number.isFinite(parsed)) return DEFAULT_PAYLOAD_SPLIT_RATIO;
+    return Math.min(MAX_PAYLOAD_SPLIT_RATIO, Math.max(MIN_PAYLOAD_SPLIT_RATIO, parsed));
+  } catch {
+    return DEFAULT_PAYLOAD_SPLIT_RATIO;
+  }
+}
+
+function writeStoredPayloadSplitRatio(value: number): void {
+  try {
+    window.localStorage.setItem(STORAGE_PAYLOAD_SPLIT_RATIO, String(Math.round(value * 1000) / 1000));
+  } catch {}
+}
 
 interface McpPayloadInspectorProps {
   entry: McpActivityEntryDto | null;
   splitSideBySide: boolean;
+  onToggleSplit?: () => void;
   onShowMenu?: (x: number, y: number, items: ContextMenuEntry[]) => void;
 }
 
@@ -92,12 +118,20 @@ export function formatRequestPayload(raw: string, mode: ViewMode): string {
 export const McpPayloadInspector: React.FC<McpPayloadInspectorProps> = ({
   entry,
   splitSideBySide,
+  onToggleSplit,
   onShowMenu,
 }) => {
   const { t } = useI18n();
   const alert = useAlert();
   const [viewMode, setViewMode] = useState<ViewMode>("json");
   const [activePane, setActivePane] = useState<SinglePaneTab>("request");
+  const [payloadSplitRatio, setPayloadSplitRatio] = useState(readStoredPayloadSplitRatio);
+  const splitBoxRef = useRef<HTMLDivElement | null>(null);
+
+  const resetPayloadSplit = () => {
+    setPayloadSplitRatio(DEFAULT_PAYLOAD_SPLIT_RATIO);
+    writeStoredPayloadSplitRatio(DEFAULT_PAYLOAD_SPLIT_RATIO);
+  };
 
   const formattedResponse = useMemo(
     () => (entry ? formatResponsePayload(entry, viewMode) : ""),
@@ -168,59 +202,114 @@ export const McpPayloadInspector: React.FC<McpPayloadInspectorProps> = ({
     />
   );
 
-  return (
-    <div className="h-full flex flex-col min-h-0">
-      {splitSideBySide ? (
-        <div className="h-8 pb-1 grid grid-cols-2 items-center shrink-0 text-xs font-medium text-ct-fg-secondary">
-          <div className="pr-2 flex items-center min-w-0">
+  const splitPct = Math.round(payloadSplitRatio * 1000) / 10;
+
+  if (splitSideBySide) {
+    return (
+      <div ref={splitBoxRef} className="h-full flex min-h-0 bg-ct-panel">
+        <div
+          style={{ width: `${splitPct}%` }}
+          className="flex min-h-0 min-w-0 shrink-0 flex-col overflow-hidden"
+        >
+          <div className="h-8 px-2.5 border-b border-ct-border bg-ct-panel/40 flex items-center shrink-0 text-xs font-medium text-ct-fg-secondary">
             <span className="truncate">{t("mcp.console_request")}</span>
           </div>
-          <div className="pl-2.5 flex items-center justify-between gap-2 min-w-0">
+          {entry ? (
+            <pre
+              onContextMenu={(e) => openPayloadMenu(e, requestText)}
+              className="flex-1 min-h-0 overflow-auto p-2.5 text-[11px] font-mono text-ct-fg whitespace-pre-wrap break-words select-text"
+            >
+              {requestText}
+            </pre>
+          ) : (
+            <div className="flex-1 min-h-0 flex items-center justify-center px-3 text-xs text-ct-fg-muted">
+              {t("mcp.console_select_row_hint")}
+            </div>
+          )}
+        </div>
+
+        <SplitDivider
+          orientation="vertical"
+          onDragStart={() => {
+            const box = splitBoxRef.current;
+            if (!box) return;
+            return (ev) => {
+              const rect = box.getBoundingClientRect();
+              if (rect.width <= 0) return;
+              const clamped = Math.min(
+                MAX_PAYLOAD_SPLIT_RATIO,
+                Math.max(MIN_PAYLOAD_SPLIT_RATIO, (ev.clientX - rect.left) / rect.width)
+              );
+              setPayloadSplitRatio(clamped);
+              writeStoredPayloadSplitRatio(clamped);
+            };
+          }}
+          onReset={resetPayloadSplit}
+          onContextMenu={
+            onShowMenu
+              ? (e) =>
+                  onShowMenu(
+                    e.clientX,
+                    e.clientY,
+                    buildMcpSplitDividerMenu({
+                      t,
+                      onResetSplit: resetPayloadSplit,
+                      splitSideBySide,
+                      onToggleSplit,
+                    })
+                  )
+              : undefined
+          }
+        />
+
+        <div className="flex flex-1 min-h-0 min-w-0 flex-col overflow-hidden">
+          <div className="h-8 px-2.5 border-b border-ct-border bg-ct-panel/40 flex items-center justify-between gap-2 shrink-0 text-xs font-medium text-ct-fg-secondary">
             <span className="truncate">{t("mcp.console_response")}</span>
             <div className="flex items-center gap-1.5 shrink-0">{viewSelect}</div>
           </div>
+          {entry ? (
+            <pre
+              onContextMenu={(e) => openPayloadMenu(e, formattedResponse)}
+              className="flex-1 min-h-0 overflow-auto p-2.5 text-[11px] font-mono text-ct-fg whitespace-pre-wrap break-words select-text"
+            >
+              {formattedResponse}
+            </pre>
+          ) : (
+            <div className="flex-1 min-h-0 flex items-center justify-center px-3 text-xs text-ct-fg-muted">
+              {t("mcp.console_select_row_hint")}
+            </div>
+          )}
         </div>
-      ) : (
-        <div className="h-8 pb-1 flex items-center justify-between gap-2 shrink-0">
-          <SegmentedControl
-            size="sm"
-            fullWidth={false}
-            value={activePane}
-            onChange={(v) => setActivePane(v as SinglePaneTab)}
-            options={[
-              { value: "request", label: t("mcp.console_request") },
-              { value: "response", label: t("mcp.console_response") },
-            ]}
-          />
-          <div className="flex items-center gap-1.5 shrink-0">{viewSelect}</div>
-        </div>
-      )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="h-full flex flex-col min-h-0 bg-ct-panel">
+      <div className="h-8 px-2.5 border-b border-ct-border bg-ct-panel/40 flex items-center justify-between gap-2 shrink-0">
+        <SegmentedControl
+          size="sm"
+          fullWidth={false}
+          value={activePane}
+          onChange={(v) => setActivePane(v as SinglePaneTab)}
+          options={[
+            { value: "request", label: t("mcp.console_request") },
+            { value: "response", label: t("mcp.console_response") },
+          ]}
+        />
+        <div className="flex items-center gap-1.5 shrink-0">{viewSelect}</div>
+      </div>
 
       {!entry ? (
-        <div className="flex-1 min-h-0 flex items-center justify-center rounded-ct-sm border border-ct-border bg-ct-panel px-3 text-xs text-ct-fg-muted">
+        <div className="flex-1 min-h-0 flex items-center justify-center px-3 text-xs text-ct-fg-muted">
           {t("mcp.console_select_row_hint")}
-        </div>
-      ) : splitSideBySide ? (
-        <div className="flex-1 min-h-0 grid grid-cols-2 divide-x divide-ct-border overflow-hidden rounded-ct-sm border border-ct-border bg-ct-panel">
-          <pre
-            onContextMenu={(e) => openPayloadMenu(e, requestText)}
-            className="h-full min-h-0 overflow-auto p-2.5 text-[11px] font-mono text-ct-fg whitespace-pre-wrap break-words select-text"
-          >
-            {requestText}
-          </pre>
-          <pre
-            onContextMenu={(e) => openPayloadMenu(e, formattedResponse)}
-            className="h-full min-h-0 overflow-auto p-2.5 text-[11px] font-mono text-ct-fg whitespace-pre-wrap break-words select-text"
-          >
-            {formattedResponse}
-          </pre>
         </div>
       ) : (
         <pre
           onContextMenu={(e) =>
             openPayloadMenu(e, activePane === "request" ? requestText : formattedResponse)
           }
-          className="flex-1 min-h-0 overflow-auto p-2.5 text-[11px] font-mono text-ct-fg whitespace-pre-wrap break-words select-text rounded-ct-sm border border-ct-border bg-ct-panel"
+          className="flex-1 min-h-0 overflow-auto p-2.5 text-[11px] font-mono text-ct-fg whitespace-pre-wrap break-words select-text"
         >
           {activePane === "request" ? requestText : formattedResponse}
         </pre>

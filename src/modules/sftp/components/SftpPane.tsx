@@ -8,7 +8,6 @@ import {
   useAlert,
   type ContextMenuEntry,
 } from "@/shared/ui";
-import { useWindowMouseDrag } from "@/shared/hooks/useWindowMouseDrag";
 import { copyText } from "@/shared/utils/clipboard";
 import { getEditableInput } from "@/shared/utils/editableTarget";
 import { formatLocalizedError } from "@/shared/utils/formatError";
@@ -241,24 +240,6 @@ export const SftpPane: React.FC<SftpPaneProps> = ({
     },
   });
 
-  const startMouseDrag = useWindowMouseDrag();
-
-  const startSplitDrag = (e: React.MouseEvent) => {
-    e.preventDefault();
-    const box = containerRef.current;
-    if (!box) return;
-    startMouseDrag({
-      cursor: "col-resize",
-      lockUserSelect: true,
-      onMove: (ev) => {
-        const rect = box.getBoundingClientRect();
-        if (rect.width > 0) {
-          setSplitRatio(Math.min(0.82, Math.max(0.18, (ev.clientX - rect.left) / rect.width)));
-        }
-      },
-    });
-  };
-
   const reconnectSftp = useCallback(() => {
     if (!canConnect) return;
     conn.setAuthBlocked(false);
@@ -367,7 +348,7 @@ export const SftpPane: React.FC<SftpPaneProps> = ({
         remoteDrives={conn.remoteDrives}
         fileDrag={fileDrag}
         onResetSplit={() => setSplitRatio(SFTP_PANE_SPLIT_DEFAULT)}
-        onStartSplitDrag={startSplitDrag}
+        onSplitRatioChange={setSplitRatio}
         onToggleLocalPane={() => setShowLocal((v) => !v)}
         onToggleHiddenFiles={toggleHiddenFiles}
         onOpenInTerminal={onOpenInTerminal}

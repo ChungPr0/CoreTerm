@@ -1,13 +1,14 @@
 import React, { useRef, useState } from "react";
 import { ArrowDownToLine, Columns2, Search, X } from "lucide-react";
 import { useI18n } from "@/shared/i18n";
-import { useWindowMouseDrag } from "@/shared/hooks/useWindowMouseDrag";
 import {
   IconButton,
   Input,
   Select,
+  SplitDivider,
   type ContextMenuEntry,
 } from "@/shared/ui";
+import { buildMcpSplitDividerMenu } from "../menus/mcpMenus";
 import type { McpActivityEntryDto } from "../types";
 import { McpPayloadInspector } from "./McpPayloadInspector";
 
@@ -98,12 +99,17 @@ export const McpToolCallsPane: React.FC<McpToolCallsPaneProps> = ({
   onShowMenu,
 }) => {
   const { t } = useI18n();
-  const startMouseDrag = useWindowMouseDrag();
   const toolCallsAreaRef = useRef<HTMLDivElement | null>(null);
   const tableContainerRef = useRef<HTMLDivElement | null>(null);
+  const inspectorWrapRef = useRef<HTMLDivElement | null>(null);
   const [inspectorHeight, setInspectorHeight] = useState(() =>
     readStoredHeight(STORAGE_INSPECTOR_HEIGHT, DEFAULT_INSPECTOR_HEIGHT, MIN_INSPECTOR_HEIGHT)
   );
+
+  const resetInspectorHeight = () => {
+    setInspectorHeight(DEFAULT_INSPECTOR_HEIGHT);
+    writeStoredHeight(STORAGE_INSPECTOR_HEIGHT, DEFAULT_INSPECTOR_HEIGHT);
+  };
 
   const handleTableKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (filteredActivity.length === 0) return;
@@ -197,7 +203,7 @@ export const McpToolCallsPane: React.FC<McpToolCallsPaneProps> = ({
         ref={tableContainerRef}
         tabIndex={0}
         onKeyDown={handleTableKeyDown}
-        className="flex-1 min-h-0 overflow-auto outline-none focus-visible:ring-1 focus-visible:ring-ct-accent mx-2.5 mt-2 rounded-ct-sm border border-ct-border bg-ct-app"
+        className="flex-1 min-h-0 overflow-auto outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ct-accent bg-ct-app"
       >
         <table className="w-full border-separate border-spacing-0 text-left text-xs">
           <thead className="text-[11px] font-medium text-ct-fg-muted">
@@ -291,40 +297,47 @@ export const McpToolCallsPane: React.FC<McpToolCallsPaneProps> = ({
         </table>
       </div>
 
-      <div
-        role="separator"
-        aria-orientation="horizontal"
-        onMouseDown={(e) => {
-          e.preventDefault();
+      <SplitDivider
+        orientation="horizontal"
+        onDragStart={(e) => {
           const startY = e.clientY;
-          const startHeight = inspectorHeight;
-          startMouseDrag({
-            cursor: "row-resize",
-            lockUserSelect: true,
-            onMove: (ev) => {
-              const areaH = toolCallsAreaRef.current?.clientHeight ?? 500;
-              const maxInsp = Math.max(MIN_INSPECTOR_HEIGHT, areaH - 80);
-              const nextInsp = Math.max(
-                MIN_INSPECTOR_HEIGHT,
-                Math.min(maxInsp, startHeight + (startY - ev.clientY))
-              );
-              setInspectorHeight(nextInsp);
-              writeStoredHeight(STORAGE_INSPECTOR_HEIGHT, nextInsp);
-            },
-          });
+          const startHeight =
+            inspectorWrapRef.current?.clientHeight ?? inspectorHeight;
+          return (ev) => {
+            const areaH = toolCallsAreaRef.current?.clientHeight ?? 500;
+            const maxInsp = Math.max(MIN_INSPECTOR_HEIGHT, areaH - 80);
+            const nextInsp = Math.max(
+              MIN_INSPECTOR_HEIGHT,
+              Math.min(maxInsp, startHeight + (startY - ev.clientY))
+            );
+            setInspectorHeight(nextInsp);
+            writeStoredHeight(STORAGE_INSPECTOR_HEIGHT, nextInsp);
+          };
         }}
-        className="h-2.5 w-full cursor-row-resize flex items-center justify-center group shrink-0"
-      >
-        <div className="h-[2px] w-10 rounded-full bg-ct-border group-hover:bg-ct-accent transition-colors" />
-      </div>
+        onReset={resetInspectorHeight}
+        onContextMenu={(e) =>
+          onShowMenu(
+            e.clientX,
+            e.clientY,
+            buildMcpSplitDividerMenu({
+              t,
+              onResetSplit: resetInspectorHeight,
+              splitSideBySide,
+              onToggleSplit,
+            })
+          )
+        }
+      />
 
       <div
+        ref={inspectorWrapRef}
         style={{ height: `${inspectorHeight}px` }}
-        className="shrink-0 min-h-[80px] overflow-hidden px-2.5 pb-2.5"
+        className="shrink-0 min-h-[80px] max-h-[calc(100%-80px)] overflow-hidden"
       >
         <McpPayloadInspector
           entry={selectedEntry}
           splitSideBySide={splitSideBySide}
+          onToggleSplit={onToggleSplit}
           onShowMenu={onShowMenu}
         />
       </div>

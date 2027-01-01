@@ -8,7 +8,7 @@ import {
   type FilePaneContextMeta,
 } from "@/modules/files";
 import { useI18n } from "@/shared/i18n";
-import { Button, type ContextMenuEntry } from "@/shared/ui";
+import { Button, SplitDivider, type ContextMenuEntry } from "@/shared/ui";
 import type { useSftpFileDrag } from "../hooks/useSftpFileDrag";
 import { buildSftpPaneMenu, buildSftpSplitDividerMenu } from "../menus/sftpMenus";
 import type { FileItem, LocalDriveDto, SftpConnectionState } from "../types";
@@ -34,7 +34,7 @@ interface SftpBrowserPanelsProps {
   remoteDrives: LocalDriveDto[];
   fileDrag: ReturnType<typeof useSftpFileDrag>;
   onResetSplit: () => void;
-  onStartSplitDrag: (e: React.MouseEvent) => void;
+  onSplitRatioChange: (ratio: number) => void;
   onToggleLocalPane: () => void;
   onToggleHiddenFiles?: () => void;
   onOpenInTerminal?: (remotePath: string) => void;
@@ -74,7 +74,7 @@ export const SftpBrowserPanels: React.FC<SftpBrowserPanelsProps> = ({
   remoteDrives,
   fileDrag,
   onResetSplit,
-  onStartSplitDrag,
+  onSplitRatioChange,
   onToggleLocalPane,
   onToggleHiddenFiles,
   onOpenInTerminal,
@@ -261,12 +261,22 @@ export const SftpBrowserPanels: React.FC<SftpBrowserPanelsProps> = ({
             />
           </div>
 
-          <div
-            onMouseDown={onStartSplitDrag}
-            onDoubleClick={onResetSplit}
+          <SplitDivider
+            orientation="vertical"
+            onDragStart={() => {
+              const box = containerRef.current;
+              if (!box) return;
+              return (ev) => {
+                const rect = box.getBoundingClientRect();
+                if (rect.width > 0) {
+                  onSplitRatioChange(
+                    Math.min(0.82, Math.max(0.18, (ev.clientX - rect.left) / rect.width))
+                  );
+                }
+              };
+            }}
+            onReset={onResetSplit}
             onContextMenu={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
               onShowMenu(
                 e.clientX,
                 e.clientY,
@@ -278,10 +288,7 @@ export const SftpBrowserPanels: React.FC<SftpBrowserPanelsProps> = ({
                 })
               );
             }}
-            className="group flex w-1.5 shrink-0 cursor-col-resize items-center justify-center border-x border-ct-border bg-ct-panel transition-colors hover:border-ct-accent hover:bg-ct-accent-soft"
-          >
-            <div className="h-8 w-0.5 rounded-full bg-ct-border-strong transition-colors group-hover:bg-ct-accent" />
-          </div>
+          />
         </>
       )}
 

@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { buildMcpSplitDividerMenu } from "../../menus/mcpMenus";
 import { formatRequestPayload } from "../McpPayloadInspector";
 
 describe("formatRequestPayload", () => {
@@ -59,5 +60,44 @@ describe("formatRequestPayload", () => {
     expect(formatRequestPayload(raw, "formatted")).toBe(
       'alias: web\nport: 22\ntags: ["prod","eu"]'
     );
+  });
+});
+
+describe("buildMcpSplitDividerMenu", () => {
+  const t = (key: string) => key;
+
+  it("returns reset split action alone when toggle callback is omitted", () => {
+    const onResetSplit = vi.fn();
+    const items = buildMcpSplitDividerMenu({ t, onResetSplit });
+    expect(items).toHaveLength(1);
+    const resetItem = items[0];
+    expect(resetItem.type).not.toBe("separator");
+    if (resetItem.type !== "separator") {
+      expect(resetItem.id).toBe("mcp-split-reset");
+      expect(resetItem.label).toBe("ctx.reset_split");
+      resetItem.onSelect?.();
+      expect(onResetSplit).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it("includes side-by-side toggle with state badge when onToggleSplit is provided", () => {
+    const onResetSplit = vi.fn();
+    const onToggleSplit = vi.fn();
+    const items = buildMcpSplitDividerMenu({
+      t,
+      onResetSplit,
+      splitSideBySide: true,
+      onToggleSplit,
+    });
+    expect(items).toHaveLength(2);
+    const toggleItem = items[1];
+    expect(toggleItem.type).not.toBe("separator");
+    if (toggleItem.type !== "separator") {
+      expect(toggleItem.id).toBe("mcp-split-toggle");
+      expect(toggleItem.label).toBe("mcp.console_toggle_split");
+      expect(toggleItem.badge).toEqual({ text: "ctx.state_on", active: true });
+      toggleItem.onSelect?.();
+      expect(onToggleSplit).toHaveBeenCalledTimes(1);
+    }
   });
 });

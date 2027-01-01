@@ -1,4 +1,4 @@
-import React, { Suspense, lazy } from "react";
+import React, { Suspense, lazy, useRef } from "react";
 import { LOCAL_HOST_ID, SFTP_SPLIT_RATIO_DEFAULT } from "@/shared/defaults";
 import { useI18n } from "@/shared/i18n";
 import type {
@@ -6,7 +6,7 @@ import type {
   SftpConnectionState,
   TerminalTabItem,
 } from "@/shared/types/ipc";
-import type { ContextMenuEntry } from "@/shared/ui";
+import { SplitDivider, type ContextMenuEntry } from "@/shared/ui";
 import { useTabsStore } from "@/modules/workspace";
 import { buildSftpSplitDividerMenu } from "../menus/sftpMenus";
 
@@ -26,7 +26,6 @@ interface SftpSplitContainerProps {
   conflictPolicy: SftpConflictPolicy;
   pauseAutoReconnect?: boolean;
   terminal?: React.ReactNode;
-  onStartSplitResize: (tabId: string, e: React.MouseEvent<HTMLDivElement>) => void;
   onToggleSftpSplit: (tabId: string) => void;
   onOpenInTerminal: (tabId: string, targetPath: string) => void;
   onOpenLocalInTerminalTab?: (localPath: string) => void;
@@ -52,7 +51,6 @@ export const SftpSplitContainer: React.FC<SftpSplitContainerProps> = ({
   conflictPolicy,
   pauseAutoReconnect = false,
   terminal,
-  onStartSplitResize,
   onToggleSftpSplit,
   onOpenInTerminal,
   onOpenLocalInTerminalTab,
@@ -67,6 +65,7 @@ export const SftpSplitContainer: React.FC<SftpSplitContainerProps> = ({
   onCloseTab,
 }) => {
   const { t } = useI18n();
+  const splitContainerRef = useRef<HTMLDivElement>(null);
   const isLocal = tab.hostId === LOCAL_HOST_ID;
 
   if (tab.tabKind === "explorer") {
@@ -129,23 +128,30 @@ export const SftpSplitContainer: React.FC<SftpSplitContainerProps> = ({
 
   return (
     <div
+      ref={splitContainerRef}
       style={{ display: isActive ? "flex" : "none" }}
       className="flex min-h-0 flex-1 flex-col overflow-hidden bg-ct-app"
     >
-      <div
-        className="flex min-h-0 flex-col overflow-hidden"
-        style={sftpOpen ? { height: `calc(${Math.round((1 - ratio) * 1000) / 10}% - 3px)` } : { flex: 1 }}
-      >
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
         {terminal}
       </div>
 
       {sftpOpen && (
-        <div
-          onMouseDown={(e) => onStartSplitResize(tab.tabId, e)}
-          onDoubleClick={resetSplitRatio}
+        <SplitDivider
+          orientation="horizontal"
+          onDragStart={() => {
+            const rect = splitContainerRef.current?.getBoundingClientRect();
+            if (!rect || rect.height <= 0) return;
+            return (ev) => {
+              const clamped = Math.min(
+                0.75,
+                Math.max(0.25, (rect.bottom - ev.clientY) / rect.height)
+              );
+              useTabsStore.getState().resizeSftpSplit(tab.tabId, clamped);
+            };
+          }}
+          onReset={resetSplitRatio}
           onContextMenu={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
             onShowMenu(
               e.clientX,
               e.clientY,
@@ -161,18 +167,15 @@ export const SftpSplitContainer: React.FC<SftpSplitContainerProps> = ({
               })
             );
           }}
-          className="group flex h-1.5 shrink-0 cursor-row-resize items-center justify-center border-y border-ct-border bg-ct-panel transition-colors hover:border-ct-accent hover:bg-ct-accent-soft"
-        >
-          <div className="h-0.5 w-8 rounded-full bg-ct-border-strong group-hover:bg-ct-accent transition-colors" />
-        </div>
+        />
       )}
 
       {sftpOpen && (
         <div
           style={{
-            height: `calc(${Math.round(ratio * 1000) / 10}% - 3px)`,
+            height: `${Math.round(ratio * 1000) / 10}%`,
           }}
-          className="flex min-h-0 flex-col overflow-hidden"
+          className="flex min-h-0 shrink-0 flex-col overflow-hidden"
         >
           <Suspense fallback={null}>
             {isLocal ? (

@@ -48,6 +48,7 @@ export {
 } from "./SegmentedControl";
 export { Select, type SelectProps, type SelectOption } from "./Select";
 export { ShellIcon, type ShellIconProps } from "./ShellIcon";
+export { SplitDivider, type SplitDividerProps } from "./SplitDivider";
 export { Switch, type SwitchProps, type SwitchTone } from "./Switch";
 export {
   useLockedAsyncButton,

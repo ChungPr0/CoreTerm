@@ -15,6 +15,7 @@ import {
   resolveButtonLockMode,
   SegmentedControl,
   Select,
+  SplitDivider,
   Switch,
 } from "../index";
 import { shouldDismissOnBackdropClick } from "../ModalShell";
@@ -376,6 +377,30 @@ describe("Shared UI Form Components", () => {
       expect(interactiveHtml).toContain("core_term");
       expect(interactiveHtml).toContain("<button");
       expect(interactiveHtml).toContain("min-w-[28px]");
+    });
+  });
+
+  describe("SplitDivider Component", () => {
+    it("renders 1px horizontal and vertical separators with accessible ARIA attributes and 9px hit zones", () => {
+      expect(SplitDivider.displayName).toBe("SplitDivider");
+
+      const horizHtml = renderToStaticMarkup(
+        React.createElement(SplitDivider, { orientation: "horizontal" })
+      );
+      expect(horizHtml).toContain('role="separator"');
+      expect(horizHtml).toContain('aria-orientation="horizontal"');
+      expect(horizHtml).toContain("h-px w-full cursor-row-resize");
+      expect(horizHtml).toContain("-inset-y-1 inset-x-0");
+      expect(horizHtml).toContain("bg-ct-accent");
+
+      const vertHtml = renderToStaticMarkup(
+        React.createElement(SplitDivider, { orientation: "vertical", className: "custom-cls" })
+      );
+      expect(vertHtml).toContain('role="separator"');
+      expect(vertHtml).toContain('aria-orientation="vertical"');
+      expect(vertHtml).toContain("w-px self-stretch cursor-col-resize");
+      expect(vertHtml).toContain("-inset-x-1 inset-y-0");
+      expect(vertHtml).toContain("custom-cls");
     });
   });
 });

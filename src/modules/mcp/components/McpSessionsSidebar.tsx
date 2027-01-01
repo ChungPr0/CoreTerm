@@ -11,6 +11,7 @@ export function formatMcpVersion(version: string): string {
 }
 
 interface McpSessionsSidebarProps {
+  widthPx: number;
   clients: McpClientInfoDto[];
   selectedClientId: string | null;
   totalActivityCount: number;
@@ -19,6 +20,7 @@ interface McpSessionsSidebarProps {
 }
 
 export const McpSessionsSidebar: React.FC<McpSessionsSidebarProps> = ({
+  widthPx,
   clients,
   selectedClientId,
   totalActivityCount,
@@ -29,8 +31,9 @@ export const McpSessionsSidebar: React.FC<McpSessionsSidebarProps> = ({
 
   return (
     <aside
+      style={{ width: `${widthPx}px` }}
       onContextMenu={(e) => onContextMenu(e)}
-      className="w-56 sm:w-60 shrink-0 border-r border-ct-border bg-ct-panel flex flex-col min-h-0"
+      className="shrink-0 min-w-[160px] max-w-[calc(100%-260px)] bg-ct-panel flex flex-col min-h-0"
     >
       <div className="h-9 px-3 border-b border-ct-border flex items-center justify-between shrink-0">
         <span className="text-[10px] font-semibold uppercase tracking-wider text-ct-fg-muted">

@@ -4,6 +4,7 @@ import { useI18n } from "@/shared/i18n";
 import {
   IconButton,
   SegmentedControl,
+  SplitDivider,
   useAlert,
   type ContextMenuEntry,
 } from "@/shared/ui";
@@ -15,6 +16,7 @@ import {
   buildMcpGeneralPaneMenu,
   buildMcpRowMenu,
   buildMcpSessionsMenu,
+  buildMcpSplitDividerMenu,
   buildMcpTunnelMenu,
   type McpConsoleTab,
 } from "../menus/mcpMenus";
@@ -22,6 +24,29 @@ import type { McpActivityEntryDto, McpClientInfoDto, McpTunnelDto } from "../typ
 import { McpSessionDetailPane, McpTunnelsPane } from "./McpSessionAndTunnelsPanes";
 import { McpSessionsSidebar } from "./McpSessionsSidebar";
 import { McpToolCallsPane, type McpStatusFilter } from "./McpToolCallsPane";
+
+const MIN_SIDEBAR_WIDTH = 160;
+const DEFAULT_SIDEBAR_WIDTH = 228;
+const MAX_SIDEBAR_WIDTH = 420;
+const STORAGE_SIDEBAR_WIDTH = "coreterm.mcp.sidebarWidth";
+
+function readStoredSidebarWidth(): number {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_SIDEBAR_WIDTH);
+    if (!raw) return DEFAULT_SIDEBAR_WIDTH;
+    const parsed = Number.parseInt(raw, 10);
+    if (!Number.isFinite(parsed)) return DEFAULT_SIDEBAR_WIDTH;
+    return Math.min(MAX_SIDEBAR_WIDTH, Math.max(MIN_SIDEBAR_WIDTH, parsed));
+  } catch {
+    return DEFAULT_SIDEBAR_WIDTH;
+  }
+}
+
+function writeStoredSidebarWidth(value: number): void {
+  try {
+    window.localStorage.setItem(STORAGE_SIDEBAR_WIDTH, String(Math.round(value)));
+  } catch {}
+}
 
 interface McpServicesConsoleProps {
   isActive?: boolean;
@@ -54,8 +79,15 @@ export const McpServicesConsole: React.FC<McpServicesConsoleProps> = ({
   const [statusFilter, setStatusFilter] = useState<McpStatusFilter>("ALL");
   const [splitSideBySide, setSplitSideBySide] = useState(false);
   const [autoSelectLatest, setAutoSelectLatest] = useState(true);
+  const [sidebarWidth, setSidebarWidth] = useState(readStoredSidebarWidth);
+  const consoleSectionRef = useRef<HTMLElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const prevFindTokenRef = useRef(findToken);
+
+  const resetSidebarWidth = () => {
+    setSidebarWidth(DEFAULT_SIDEBAR_WIDTH);
+    writeStoredSidebarWidth(DEFAULT_SIDEBAR_WIDTH);
+  };
 
   const focusFilterSearch = () => {
     setActiveTab("tool_calls");
@@ -217,6 +249,7 @@ export const McpServicesConsole: React.FC<McpServicesConsoleProps> = ({
 
   return (
     <section
+      ref={consoleSectionRef}
       onContextMenu={(e) => {
         if (getEditableInput(e.target)) return;
         openGeneralPaneMenu(e);
@@ -224,11 +257,42 @@ export const McpServicesConsole: React.FC<McpServicesConsoleProps> = ({
       className="flex h-full min-h-0 flex-1 overflow-hidden bg-ct-app text-xs text-ct-fg select-none"
     >
       <McpSessionsSidebar
+        widthPx={sidebarWidth}
         clients={clients}
         selectedClientId={selectedClientId}
         totalActivityCount={activity.length}
         onSelectClient={setSelectedClientId}
         onContextMenu={openSessionsContextMenu}
+      />
+
+      <SplitDivider
+        orientation="vertical"
+        onDragStart={(e) => {
+          const startX = e.clientX;
+          const asideEl = e.currentTarget.previousElementSibling as HTMLElement | null;
+          const startWidth = asideEl?.clientWidth ?? sidebarWidth;
+          return (ev) => {
+            const sectionW = consoleSectionRef.current?.clientWidth ?? 900;
+            const maxW = Math.max(
+              MIN_SIDEBAR_WIDTH,
+              Math.min(MAX_SIDEBAR_WIDTH, sectionW - 260)
+            );
+            const next = Math.max(
+              MIN_SIDEBAR_WIDTH,
+              Math.min(maxW, startWidth + (ev.clientX - startX))
+            );
+            setSidebarWidth(next);
+            writeStoredSidebarWidth(next);
+          };
+        }}
+        onReset={resetSidebarWidth}
+        onContextMenu={(e) =>
+          onShowMenu(
+            e.clientX,
+            e.clientY,
+            buildMcpSplitDividerMenu({ t, onResetSplit: resetSidebarWidth })
+          )
+        }
       />
 
       <div className="flex-1 min-w-0 flex flex-col bg-ct-app min-h-0">
