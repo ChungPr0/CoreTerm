@@ -256,17 +256,13 @@ mod tests {
         for allowed in ["App.tsx", "main.rs", "README.md", "config.json", "notes.txt", "doc.pdf", "Makefile"] {
             let p = tmp.path().join(allowed);
             fs::write(&p, b"safe").unwrap();
-            assert_eq!(
-                validate_default_app_target(&p.to_string_lossy()).unwrap(),
-                false,
+            assert!(
+                !validate_default_app_target(&p.to_string_lossy()).unwrap(),
                 "{allowed} should be allowed"
             );
         }
 
-        assert_eq!(
-            validate_default_app_target(&tmp.path().to_string_lossy()).unwrap(),
-            true
-        );
+        assert!(validate_default_app_target(&tmp.path().to_string_lossy()).unwrap());
 
         let missing = tmp.path().join("missing.md");
         assert!(validate_default_app_target(&missing.to_string_lossy()).is_err());
