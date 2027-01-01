@@ -10,7 +10,7 @@ interface SettingsSearchOptions {
   activeCategory: SettingsCategoryId;
   availableShells: ShellProfile[];
   keybindings: KeybindingOverrides;
-  t: (key: string) => string;
+  t: (key: string, params?: Record<string, string | number>) => string;
 }
 
 export function getMatchingSettingsCategories(
@@ -19,6 +19,9 @@ export function getMatchingSettingsCategories(
 ): Set<SettingsCategoryId> {
   const q = searchQuery.trim();
   if (!q) return new Set<SettingsCategoryId>([activeCategory]);
+
+  const fullscreenShortcut = getShortcutChord("toggleFullscreen", keybindings);
+  const openLinkShortcut = getShortcutChord("termOpenLink", keybindings);
 
   const matched = new Set<SettingsCategoryId>();
   if (
@@ -102,7 +105,8 @@ export function getMatchingSettingsCategories(
       t("settings.tab_width_title"),
       t("settings.tab_width_compact"),
       t("settings.show_tabs_fullscreen"),
-      t("settings.show_tabs_fullscreen_desc"),
+      t("settings.show_tabs_fullscreen_desc", { shortcut: fullscreenShortcut }),
+      fullscreenShortcut,
       "appearance theme dark light system mode window title always on top pin admin shield tab width compact fullscreen"
     )
   ) {
@@ -125,6 +129,16 @@ export function getMatchingSettingsCategories(
       t("settings.term_ctrl_scroll_zoom_desc"),
       t("settings.term_detect_urls"),
       t("settings.term_detect_urls_desc"),
+      t("settings.group_link_clicking"),
+      t("settings.term_link_plain_click"),
+      t("settings.term_link_plain_click_desc", { shortcut: openLinkShortcut }),
+      t("settings.term_link_mode_menu"),
+      t("settings.term_link_mode_open"),
+      t("settings.term_link_mode_ctrl_only", { shortcut: openLinkShortcut }),
+      openLinkShortcut,
+      t("settings.term_link_middle_click"),
+      t("settings.term_link_middle_click_desc"),
+      t("settings.term_link_middle_default"),
       t("settings.warn_close_multi_tabs"),
       t("settings.warn_close_multi_tabs_desc"),
       t("settings.warn_paste_large"),

@@ -2,10 +2,15 @@ import React, { useEffect } from "react";
 import type { Terminal } from "@xterm/xterm";
 import { TERM_RESIZE_DEBOUNCE_MS } from "@/shared/defaults";
 import { XTERM_PALETTES, useTheme } from "@/shared/theme";
+import { getShortcutChord } from "@/shared/utils/shortcuts";
 import { useSettingsStore } from "@/modules/settings";
 import { windowApi } from "@/modules/workspace";
 import { loadWebgl } from "../utils/terminalHelpers";
-import { createTerminalUrlLinkProvider } from "../utils/terminalInteraction";
+import {
+  createTerminalLinkProvider,
+  type DetectedTerminalLink,
+  type TerminalLinkActivation,
+} from "../utils/terminalInteraction";
 
 interface UseTerminalRuntimeEffectsOpts {
   tabId: string;
@@ -21,7 +26,8 @@ interface UseTerminalRuntimeEffectsOpts {
   webglAddonRef: React.MutableRefObject<{ dispose: () => void } | null>;
   zoomFontSize: number;
   fitNow: (sync?: boolean) => void;
-  setHoveredUrl: React.Dispatch<React.SetStateAction<string | null>>;
+  onActivateLinkRef: React.MutableRefObject<(activation: TerminalLinkActivation) => void>;
+  hoveredLinkRef: React.MutableRefObject<DetectedTerminalLink | null>;
 }
 
 export function useTerminalRuntimeEffects({
@@ -38,7 +44,8 @@ export function useTerminalRuntimeEffects({
   webglAddonRef,
   zoomFontSize,
   fitNow,
-  setHoveredUrl,
+  onActivateLinkRef,
+  hoveredLinkRef,
 }: UseTerminalRuntimeEffectsOpts): void {
   const { resolvedTheme } = useTheme();
   const terminalFontFamily = useSettingsStore((s) => s.settings.terminalFontFamily);
@@ -76,41 +83,50 @@ export function useTerminalRuntimeEffects({
   useEffect(() => {
     const term = terminalRef.current;
     if (!term || !terminalDetectUrls) {
-      setHoveredUrl(null);
+      hoveredLinkRef.current = null;
       return;
     }
     let disposed = false;
-    let currentHoveredUrl: string | null = null;
+    let currentHovered: DetectedTerminalLink | null = null;
     const registerProvider = () =>
       term.registerLinkProvider(
-        createTerminalUrlLinkProvider(term, {
-          onOpenUrl: (url) => {
-            windowApi.windowOpenUrl(url).catch(() => {});
+        createTerminalLinkProvider(term, {
+          getClickSettings: () => {
+            const s = useSettingsStore.getState().settings;
+            return {
+              clickMode: s.terminalLinkClickMode,
+              middleClickMode: s.terminalLinkMiddleClickMode,
+              openLinkChord: getShortcutChord("termOpenLink", s.keybindings),
+              openLinkExternalChord: getShortcutChord("termOpenLinkExternal", s.keybindings),
+            };
           },
-          onHoverChange: (url) => {
+          onActivateLink: (activation) => {
+            onActivateLinkRef.current(activation);
+          },
+          onHoverChange: (link) => {
             if (disposed) return;
-            currentHoveredUrl = url;
-            setHoveredUrl(url);
+            currentHovered = link;
+            hoveredLinkRef.current = link;
           },
         })
       );
     let disposable = registerProvider();
     // xterm's Linkifier caches the hovered link/underline across buffer edits; re-register when a hovered line's buffer updates.
     const writeDisposable = term.onWriteParsed(() => {
-      if (disposed || !currentHoveredUrl) return;
-      currentHoveredUrl = null;
-      setHoveredUrl(null);
+      if (disposed || !currentHovered) return;
+      currentHovered = null;
+      hoveredLinkRef.current = null;
       disposable.dispose();
       disposable = registerProvider();
     });
     return () => {
       disposed = true;
-      currentHoveredUrl = null;
-      setHoveredUrl(null);
+      currentHovered = null;
+      hoveredLinkRef.current = null;
       writeDisposable.dispose();
       disposable.dispose();
     };
-  }, [terminalDetectUrls, tabId, hostId, setHoveredUrl, terminalRef]);
+  }, [terminalDetectUrls, tabId, hostId, onActivateLinkRef, hoveredLinkRef, terminalRef]);
 
   useEffect(() => {
     const term = terminalRef.current;

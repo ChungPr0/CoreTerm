@@ -129,6 +129,7 @@ pub(super) fn prepare_ssh_launch(
     tab_id: &str,
     host_id: &str,
     conflict_strategy: Option<&str>,
+    initial_cwd: Option<&str>,
 ) -> CoreResult<SshLaunchPlan> {
     let config = match hosts.get_detail(host_id) {
         Ok(cfg) => cfg,
@@ -167,8 +168,11 @@ pub(super) fn prepare_ssh_launch(
         }
     }
 
-    let args = match SshCommandCompiler::compile_args_with_skipped_rules(&config, &skipped_rule_ids)
-    {
+    let args = match SshCommandCompiler::compile_args_with_options(
+        &config,
+        &skipped_rule_ids,
+        initial_cwd,
+    ) {
         Ok(a) => a,
         Err(err) => {
             emit_status(app, tab_id, host_id, "ERROR", vec![], Some(err.to_string()));

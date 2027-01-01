@@ -1,4 +1,7 @@
-import { describe, expect, it } from "vitest";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import en from "@/shared/i18n/locales/en.json";
 import {
   clampTermFontSize,
   clampTermLineHeight,
@@ -10,11 +13,16 @@ import {
   TERM_SCROLLBACK_MAX,
   TERM_SCROLLBACK_MIN,
 } from "@/shared/defaults";
+import { ActionsSettingsSection } from "../components/ActionsSettingsSection";
+import { AppearanceSettingsSection } from "../components/AppearanceSettingsSection";
+import { InteractionSettingsSection } from "../components/InteractionSettingsSection";
 import {
   commitNumberDraft,
   liveCommitNumberDraft,
   matchesSettingsQuery,
 } from "../components/SettingsPrimitives";
+import { getMatchingSettingsCategories } from "../utils/settingsSearch";
+import { DEFAULT_SETTINGS } from "../utils/settingsStorage";
 
 describe("SettingsPrimitives helpers", () => {
   it("matchesSettingsQuery supports multi-token diacritic-insensitive Vietnamese (including đ/Đ) & English search", () => {
@@ -90,5 +98,86 @@ describe("SettingsPrimitives helpers", () => {
         clampTermLineHeight
       )
     ).toBe(1.25);
+  });
+
+  it("dynamically reflects custom shortcuts across Appearance, Interaction, and settings search", () => {
+    const customSettings = {
+      ...DEFAULT_SETTINGS,
+      keybindings: {
+        toggleFullscreen: "Alt+Enter",
+        termOpenLink: "Alt+Click",
+        termOpenLinkExternal: "Ctrl+Alt+Click",
+      },
+    };
+
+    const appearanceHtml = renderToStaticMarkup(
+      React.createElement(AppearanceSettingsSection, {
+        settings: customSettings,
+        query: "",
+        onPatch: vi.fn(),
+      })
+    );
+    expect(appearanceHtml).toContain("(Alt+Enter)");
+    expect(appearanceHtml).not.toContain("(F11)");
+
+    const interactionHtml = renderToStaticMarkup(
+      React.createElement(InteractionSettingsSection, {
+        settings: customSettings,
+        query: "",
+        onPatch: vi.fn(),
+      })
+    );
+    expect(interactionHtml).toContain("Alt+Click");
+    expect(interactionHtml).not.toContain("Ctrl+Click");
+
+    const actionsHtml = renderToStaticMarkup(
+      React.createElement(ActionsSettingsSection, {
+        settings: customSettings,
+        query: "",
+        onPatch: vi.fn(),
+      })
+    );
+    expect(actionsHtml).toContain(">Alt+Click</kbd>");
+    expect(actionsHtml).toContain(">Ctrl+Alt+Click</kbd>");
+
+    const translateEn = (key: string, params?: Record<string, string | number>) => {
+      const parts = key.split(".");
+      let cur: unknown = en;
+      for (const p of parts) {
+        cur = cur && typeof cur === "object" ? (cur as Record<string, unknown>)[p] : undefined;
+      }
+      if (typeof cur !== "string") return key;
+      if (!params) return cur;
+      return cur.replace(/\{\{(\w+)\}\}/g, (_, tok: string) =>
+        tok in params ? String(params[tok]) : ""
+      );
+    };
+
+    const fullscreenMatches = getMatchingSettingsCategories("Alt+Enter", {
+      activeCategory: "general",
+      availableShells: [],
+      keybindings: customSettings.keybindings,
+      t: translateEn,
+    });
+    expect(fullscreenMatches.has("appearance")).toBe(true);
+    expect(fullscreenMatches.has("actions")).toBe(true);
+
+    const openLinkMatches = getMatchingSettingsCategories("Alt+Click", {
+      activeCategory: "general",
+      availableShells: [],
+      keybindings: customSettings.keybindings,
+      t: translateEn,
+    });
+    expect(openLinkMatches.has("interaction")).toBe(true);
+    expect(openLinkMatches.has("actions")).toBe(true);
+
+    const oldFullscreenMatches = getMatchingSettingsCategories("F11", {
+      activeCategory: "general",
+      availableShells: [],
+      keybindings: customSettings.keybindings,
+      t: translateEn,
+    });
+    expect(oldFullscreenMatches.has("appearance")).toBe(false);
+    expect(oldFullscreenMatches.has("actions")).toBe(true);
   });
 });

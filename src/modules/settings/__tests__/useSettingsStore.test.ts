@@ -271,6 +271,8 @@ describe("useSettingsStore", () => {
       terminalTrimPasteWhitespace: "invalid",
       terminalCtrlScrollZoom: 0,
       terminalDetectUrls: null,
+      terminalLinkClickMode: "invalid_mode",
+      terminalLinkMiddleClickMode: "invalid_middle",
       warnCloseMultiTabs: "no",
       warnPasteLarge: 42,
       warnPasteMultiline: "invalid_mode",
@@ -305,6 +307,8 @@ describe("useSettingsStore", () => {
     expect(clamped.terminalTrimPasteWhitespace).toBe(true);
     expect(clamped.terminalCtrlScrollZoom).toBe(true);
     expect(clamped.terminalDetectUrls).toBe(true);
+    expect(clamped.terminalLinkClickMode).toBe("menu");
+    expect(clamped.terminalLinkMiddleClickMode).toBe("open");
     expect(clamped.warnCloseMultiTabs).toBe(true);
     expect(clamped.warnPasteLarge).toBe(true);
     expect(clamped.warnPasteMultiline).toBe("bracketed_disabled");
@@ -334,6 +338,8 @@ describe("useSettingsStore", () => {
       terminalTrimPasteWhitespace: false,
       terminalCtrlScrollZoom: false,
       terminalDetectUrls: false,
+      terminalLinkClickMode: "ctrl_only",
+      terminalLinkMiddleClickMode: "menu",
       warnCloseMultiTabs: false,
       warnPasteLarge: false,
       warnPasteMultiline: "always",
@@ -355,6 +361,8 @@ describe("useSettingsStore", () => {
     expect(useSettingsStore.getState().settings.terminalTrimPasteWhitespace).toBe(false);
     expect(useSettingsStore.getState().settings.terminalCtrlScrollZoom).toBe(false);
     expect(useSettingsStore.getState().settings.terminalDetectUrls).toBe(false);
+    expect(useSettingsStore.getState().settings.terminalLinkClickMode).toBe("ctrl_only");
+    expect(useSettingsStore.getState().settings.terminalLinkMiddleClickMode).toBe("menu");
     expect(useSettingsStore.getState().settings.warnCloseMultiTabs).toBe(false);
     expect(useSettingsStore.getState().settings.warnPasteLarge).toBe(false);
     expect(useSettingsStore.getState().settings.warnPasteMultiline).toBe("always");
@@ -402,6 +410,8 @@ describe("useSettingsStore", () => {
     expect(useSettingsStore.getState().settings.terminalTrimPasteWhitespace).toBe(true);
     expect(useSettingsStore.getState().settings.terminalCtrlScrollZoom).toBe(true);
     expect(useSettingsStore.getState().settings.terminalDetectUrls).toBe(true);
+    expect(useSettingsStore.getState().settings.terminalLinkClickMode).toBe("menu");
+    expect(useSettingsStore.getState().settings.terminalLinkMiddleClickMode).toBe("open");
     expect(useSettingsStore.getState().settings.warnCloseMultiTabs).toBe(true);
     expect(useSettingsStore.getState().settings.warnPasteLarge).toBe(true);
     expect(useSettingsStore.getState().settings.warnPasteMultiline).toBe("bracketed_disabled");

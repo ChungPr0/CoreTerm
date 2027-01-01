@@ -1,5 +1,6 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useIsomorphicLayoutEffect } from "./useIsomorphicLayoutEffect";
 
 interface PopoverMenuProps {
   isOpen: boolean;
@@ -29,7 +30,7 @@ export const PopoverMenu: React.FC<PopoverMenuProps> = ({
   const menuRef = useRef<HTMLDivElement | null>(null);
   const [portalStyle, setPortalStyle] = useState<React.CSSProperties>({});
 
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     if (!isOpen || !portal || !anchorRef) return;
 
     const updatePosition = () => {

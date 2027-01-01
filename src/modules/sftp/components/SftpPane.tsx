@@ -156,6 +156,7 @@ export const SftpPane: React.FC<SftpPaneProps> = ({
   const conn = useSftpConnection({
     tabId: tab.tabId,
     hostId: tab.hostId,
+    initialCwd: tab.initialCwd,
     reconnectToken: tab.reconnectToken,
     reconnectSource: tab.reconnectSource,
     isSplit,
@@ -173,6 +174,18 @@ export const SftpPane: React.FC<SftpPaneProps> = ({
 
   connStateRef.current = conn.connState;
   markDisconnectRef.current = conn.markDisconnectedOnError;
+
+  const pendingRemoteNav = useTabsStore((s) => s.pendingRemoteNavByTab[tab.tabId]);
+  useEffect(() => {
+    if (!pendingRemoteNav || conn.connState !== "CONNECTED") return;
+    useTabsStore.getState().consumePendingRemoteNav(tab.tabId, pendingRemoteNav.seq);
+    void remote.loadDir(pendingRemoteNav.path);
+  }, [conn.connState, pendingRemoteNav, remote, tab.tabId]);
+
+  useEffect(() => {
+    if (mode !== "full" || !remote.cwd) return;
+    useTabsStore.getState().setSftpTabCwd(tab.tabId, remote.cwd);
+  }, [mode, remote.cwd, tab.tabId]);
 
   const hostLabel = tab.title.replace(/^SFTP:\s*/i, "");
   const entryActions = useSftpEntryActions({

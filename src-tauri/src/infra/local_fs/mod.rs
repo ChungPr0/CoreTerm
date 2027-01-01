@@ -7,11 +7,13 @@ use std::path::{Path, PathBuf};
 use crate::core::error::{CoreError, CoreResult};
 pub use crate::core::path_utils::clean_display_path;
 use crate::core::path_utils::{
-    sort_entries_dir_first, validate_single_entry_name, validate_windows_file_name,
+    lexically_normalize_path, sort_entries_dir_first, validate_single_entry_name,
+    validate_windows_file_name,
 };
 use crate::core::system_time_to_ms;
+use crate::infra::os::external_apps::validate_local_target_path;
 use crate::infra::os::user_home_dir;
-use crate::ipc::dto::{LocalDriveDto, LocalFsEntryDto};
+use crate::ipc::dto::{LocalDriveDto, LocalFsEntryDto, LocalPathInfoDto};
 
 pub use path_guard::{
     validate_delete_path, validate_local_download_root, validate_local_write_path,
@@ -65,6 +67,71 @@ fn normalize_input_dir(raw: &str) -> PathBuf {
         return PathBuf::from(format!("{trimmed}\\"));
     }
     PathBuf::from(trimmed)
+}
+
+pub fn inspect_path(raw_path: &str, cwd: Option<&str>) -> CoreResult<LocalPathInfoDto> {
+    let trimmed = raw_path.trim();
+    if trimmed.is_empty() {
+        return Err(CoreError::Validation("Path cannot be empty".to_string()));
+    }
+    if trimmed.bytes().any(|b| b < 0x20 || b == 0x7f || b == b'"') {
+        return Err(CoreError::Validation(
+            "Path contains invalid control characters".to_string(),
+        ));
+    }
+
+    let expanded = if trimmed == "~" {
+        default_home_dir()
+    } else if let Some(rest) = trimmed.strip_prefix("~/").or_else(|| trimmed.strip_prefix(r"~\")) {
+        let home = default_home_dir();
+        PathBuf::from(home).join(rest).to_string_lossy().into_owned()
+    } else {
+        trimmed.to_string()
+    };
+
+    #[cfg(windows)]
+    let expanded_norm = expanded.replace('/', "\\");
+    #[cfg(not(windows))]
+    let expanded_norm = expanded;
+
+    let candidate_raw = PathBuf::from(&expanded_norm);
+    let combined = if candidate_raw.is_absolute() {
+        candidate_raw
+    } else if let Some(base) = cwd.map(str::trim).filter(|s| !s.is_empty()) {
+        #[cfg(windows)]
+        let base_norm = base.replace('/', "\\");
+        #[cfg(not(windows))]
+        let base_norm = base.to_string();
+        PathBuf::from(base_norm).join(&candidate_raw)
+    } else {
+        PathBuf::from(default_home_dir()).join(&candidate_raw)
+    };
+
+    let normalized_str = clean_display_path(&lexically_normalize_path(&combined));
+    let safe_path = validate_local_target_path(&normalized_str).map_err(CoreError::Validation)?;
+    let target = Path::new(&safe_path);
+
+    let meta = fs::metadata(target).ok();
+    let exists = meta.is_some();
+    let is_dir = meta.as_ref().is_some_and(|m| m.is_dir());
+    let is_file = meta.as_ref().is_some_and(|m| m.is_file());
+    let parent_dir = if is_dir {
+        safe_path.clone()
+    } else {
+        target
+            .parent()
+            .map(clean_display_path)
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| safe_path.clone())
+    };
+
+    Ok(LocalPathInfoDto {
+        exists,
+        is_dir,
+        is_file,
+        resolved_path: safe_path,
+        parent_dir,
+    })
 }
 
 pub fn list_dir(raw_path: &str) -> CoreResult<(String, Vec<LocalFsEntryDto>)> {
@@ -408,5 +475,36 @@ mod tests {
         assert!(set_hidden(&["".to_string()], true).is_err());
         #[cfg(windows)]
         assert!(set_hidden(&["C:\\".to_string()], true).is_err());
+    }
+
+    #[test]
+    fn inspects_existing_and_relative_local_paths() {
+        let dir = tempdir().expect("tempdir");
+        let sub = dir.path().join("src");
+        fs::create_dir(&sub).unwrap();
+        let file = sub.join("app.ts");
+        fs::write(&file, b"export {};").unwrap();
+
+        let dir_info = inspect_path("src", Some(&dir.path().to_string_lossy())).unwrap();
+        assert!(dir_info.exists);
+        assert!(dir_info.is_dir);
+        assert!(!dir_info.is_file);
+        assert_eq!(dir_info.resolved_path, dir_info.parent_dir);
+
+        let file_info = inspect_path("src/app.ts", Some(&dir.path().to_string_lossy())).unwrap();
+        assert!(file_info.exists);
+        assert!(!file_info.is_dir);
+        assert!(file_info.is_file);
+        assert_eq!(file_info.parent_dir, dir_info.resolved_path);
+
+        let missing_info =
+            inspect_path("./src/missing.ts", Some(&dir.path().to_string_lossy())).unwrap();
+        assert!(!missing_info.exists);
+        assert!(!missing_info.is_dir);
+        assert!(!missing_info.is_file);
+        assert_eq!(missing_info.parent_dir, dir_info.resolved_path);
+
+        assert!(inspect_path("C:\\bad\0path", None).is_err());
+        assert!(inspect_path(r"\\attacker\share\evil.txt", None).is_err());
     }
 }

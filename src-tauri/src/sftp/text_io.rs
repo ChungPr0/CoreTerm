@@ -3,7 +3,6 @@ use russh_sftp::protocol::{OpenFlags, StatusCode};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 use crate::core::error::{CoreError, CoreResult};
-use crate::core::remote_path::normalize_remote_path;
 use crate::core::text_guard::{
     decode_editable_utf8, validate_editable_size, MAX_EDITABLE_FILE_BYTES,
 };
@@ -15,7 +14,7 @@ use super::sudo::{sudo_shell_read_file, sudo_shell_write_file, SudoBackendState}
 
 impl RemoteSftpClient {
     pub async fn read_text_file(&self, path: &str, use_sudo: bool) -> CoreResult<FileContentDto> {
-        let normalized = normalize_remote_path(path);
+        let normalized = self.resolve_remote_path(path);
         if use_sudo {
             if let SudoBackendState::ShellOnly = self.ensure_sudo_backend().await? {
                 let _auth_guard = self.sudo_auth_gate.lock().await;
@@ -107,7 +106,7 @@ impl RemoteSftpClient {
         content: &str,
         use_sudo: bool,
     ) -> CoreResult<FileWriteResultDto> {
-        let normalized = normalize_remote_path(path);
+        let normalized = self.resolve_remote_path(path);
         let raw_bytes = content.as_bytes();
         validate_editable_size(raw_bytes.len() as u64)?;
 

@@ -88,6 +88,13 @@ export const ModalShell: React.FC<ModalShellProps> = ({
       if (!panel || !isTopmostModalPanel(panel)) return;
       const active = document.activeElement as HTMLElement | null;
       if (active && panel.contains(active) && active !== panel) return;
+      const preferred = panel.querySelector<HTMLElement>(
+        '[data-autofocus="true"]:not(:disabled)'
+      );
+      if (preferred) {
+        preferred.focus();
+        return;
+      }
       const tabbables = getTabbableElements(panel);
       if (tabbables.length > 0) {
         tabbables[0].focus();

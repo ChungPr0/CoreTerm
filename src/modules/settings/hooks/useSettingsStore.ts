@@ -34,6 +34,8 @@ const CATEGORY_KEYS: Record<SettingsCategoryId, Array<keyof AppSettingsValues>> 
     "terminalTrimPasteWhitespace",
     "terminalCtrlScrollZoom",
     "terminalDetectUrls",
+    "terminalLinkClickMode",
+    "terminalLinkMiddleClickMode",
     "warnCloseMultiTabs",
     "warnPasteLarge",
     "warnPasteMultiline",

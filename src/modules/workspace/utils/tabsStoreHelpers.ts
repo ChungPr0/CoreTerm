@@ -77,7 +77,11 @@ export function buildNewEditorTab(
     autoReconnect,
     reconnectIntervalSec: isRemote ? (reconnectConfig?.reconnectIntervalSec ?? 2) : 2,
     tabKind: "editor",
-    editorFile: { ...meta, dirty: false },
+    editorFile: {
+      ...meta,
+      dirty: false,
+      ...(meta.targetLine !== undefined ? { jumpSeq: meta.jumpSeq ?? 1 } : {}),
+    },
   };
 }
 
@@ -305,6 +309,44 @@ export function applyOpenLaunchFiles(
     : { validFiles };
 }
 
+export function applyOpenSftpSplitAtDir(
+  tabs: TerminalTabItem[],
+  openedSftpTabs: Record<string, boolean>,
+  pendingRemoteNavByTab: Record<string, { path: string; seq: number }>,
+  tabId: string,
+  remoteDir: string
+): {
+  tabs: TerminalTabItem[];
+  openedSftpTabs: Record<string, boolean>;
+  pendingRemoteNavByTab: Record<string, { path: string; seq: number }>;
+} | null {
+  const target = tabs.find((t) => t.tabId === tabId);
+  if (!target || !isTerminalTab(target) || isLocalTerminalTab(target)) {
+    return null;
+  }
+  const cleanDir = remoteDir.trim();
+  if (!cleanDir) return null;
+  const prevSeq = pendingRemoteNavByTab[tabId]?.seq ?? 0;
+  return {
+    openedSftpTabs: openedSftpTabs[tabId]
+      ? openedSftpTabs
+      : { ...openedSftpTabs, [tabId]: true },
+    pendingRemoteNavByTab: {
+      ...pendingRemoteNavByTab,
+      [tabId]: { path: cleanDir, seq: prevSeq + 1 },
+    },
+    tabs: tabs.map((tab) =>
+      tab.tabId === tabId
+        ? {
+            ...tab,
+            sftpOpen: true,
+            sftpSplitRatio: tab.sftpSplitRatio ?? SFTP_SPLIT_RATIO_DEFAULT,
+          }
+        : tab
+    ),
+  };
+}
+
 export function applyToggleSftpSplit(
   tabs: TerminalTabItem[],
   openedSftpTabs: Record<string, boolean>,
@@ -421,6 +463,29 @@ export function applyOpenEditorTab(
   const resolvedHostId = meta.kind === "local" ? LOCAL_HOST_ID : hostId;
   const existing = findExistingEditorTab(state.tabs, meta, resolvedHostId);
   if (existing) {
+    if (meta.targetLine !== undefined || meta.targetCol !== undefined) {
+      const nextJumpSeq = (existing.editorFile?.jumpSeq ?? 0) + 1;
+      return {
+        tabId: existing.tabId,
+        patch: {
+          activeTabId: existing.tabId,
+          renamingTabId: null,
+          tabs: state.tabs.map((t) =>
+            t.tabId === existing.tabId && t.editorFile
+              ? {
+                  ...t,
+                  editorFile: {
+                    ...t.editorFile,
+                    targetLine: meta.targetLine,
+                    targetCol: meta.targetCol,
+                    jumpSeq: nextJumpSeq,
+                  },
+                }
+              : t
+          ),
+        },
+      };
+    }
     return {
       tabId: existing.tabId,
       patch: { activeTabId: existing.tabId, renamingTabId: null },

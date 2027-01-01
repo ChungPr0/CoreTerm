@@ -2,7 +2,13 @@ import React from "react";
 import { MousePointerClick } from "lucide-react";
 import { useI18n } from "@/shared/i18n";
 import { Select, Switch } from "@/shared/ui";
-import type { AppSettingsValues, WarnPasteMultilineMode } from "../types";
+import { getShortcutChord } from "@/shared/utils/shortcuts";
+import type {
+  AppSettingsValues,
+  TerminalLinkClickMode,
+  TerminalLinkMiddleClickMode,
+  WarnPasteMultilineMode,
+} from "../types";
 import {
   matchesSettingsQuery,
   SettingsCard,
@@ -25,6 +31,13 @@ export const InteractionSettingsSection: React.FC<InteractionSettingsSectionProp
   onResetSection,
 }) => {
   const { t } = useI18n();
+  const openLinkShortcut = getShortcutChord("termOpenLink", settings.keybindings);
+  const linkPlainClickDesc = t("settings.term_link_plain_click_desc", {
+    shortcut: openLinkShortcut,
+  });
+  const linkModeCtrlOnlyLabel = t("settings.term_link_mode_ctrl_only", {
+    shortcut: openLinkShortcut,
+  });
 
   const showCopyOnSelect = matchesSettingsQuery(
     query,
@@ -61,10 +74,33 @@ export const InteractionSettingsSection: React.FC<InteractionSettingsSectionProp
   const showDetectUrls = matchesSettingsQuery(
     query,
     t("settings.cat_interaction"),
-    t("settings.group_clipboard_mouse"),
+    t("settings.group_link_clicking"),
     t("settings.term_detect_urls"),
     t("settings.term_detect_urls_desc"),
-    "url link clickable browser http"
+    "url link clickable browser http file path"
+  );
+  const showLinkPlainClick = matchesSettingsQuery(
+    query,
+    t("settings.cat_interaction"),
+    t("settings.group_link_clicking"),
+    t("settings.term_link_plain_click"),
+    linkPlainClickDesc,
+    t("settings.term_link_mode_menu"),
+    t("settings.term_link_mode_open"),
+    linkModeCtrlOnlyLabel,
+    openLinkShortcut,
+    "url link click open menu file"
+  );
+  const showLinkMiddleClick = matchesSettingsQuery(
+    query,
+    t("settings.cat_interaction"),
+    t("settings.group_link_clicking"),
+    t("settings.term_link_middle_click"),
+    t("settings.term_link_middle_click_desc"),
+    t("settings.term_link_mode_menu"),
+    t("settings.term_link_mode_open"),
+    t("settings.term_link_middle_default"),
+    "url link middle click mouse"
   );
   const showWarnCloseTabs = matchesSettingsQuery(
     query,
@@ -100,6 +136,8 @@ export const InteractionSettingsSection: React.FC<InteractionSettingsSectionProp
     showTrimPaste ||
     showCtrlScrollZoom ||
     showDetectUrls ||
+    showLinkPlainClick ||
+    showLinkMiddleClick ||
     showWarnCloseTabs ||
     showWarnPasteLarge ||
     showWarnPasteMultiline;
@@ -162,7 +200,9 @@ export const InteractionSettingsSection: React.FC<InteractionSettingsSectionProp
             aria-label={t("settings.term_ctrl_scroll_zoom")}
           />
         </SettingsRow>
+      </SettingsCard>
 
+      <SettingsCard title={t("settings.group_link_clicking")}>
         <SettingsRow
           visible={showDetectUrls}
           title={t("settings.term_detect_urls")}
@@ -173,6 +213,53 @@ export const InteractionSettingsSection: React.FC<InteractionSettingsSectionProp
             onChange={(checked) => onPatch({ terminalDetectUrls: checked })}
             aria-label={t("settings.term_detect_urls")}
           />
+        </SettingsRow>
+
+        <SettingsRow
+          visible={showLinkPlainClick}
+          disabled={!settings.terminalDetectUrls}
+          title={t("settings.term_link_plain_click")}
+          description={linkPlainClickDesc}
+        >
+          <Select
+            value={settings.terminalLinkClickMode}
+            onChange={(e) =>
+              onPatch({
+                terminalLinkClickMode: e.target.value as TerminalLinkClickMode,
+              })
+            }
+            disabled={!settings.terminalDetectUrls}
+            aria-label={t("settings.term_link_plain_click")}
+            containerClassName="w-64"
+          >
+            <option value="menu">{t("settings.term_link_mode_menu")}</option>
+            <option value="open">{t("settings.term_link_mode_open")}</option>
+            <option value="ctrl_only">{linkModeCtrlOnlyLabel}</option>
+          </Select>
+        </SettingsRow>
+
+        <SettingsRow
+          visible={showLinkMiddleClick}
+          disabled={!settings.terminalDetectUrls}
+          title={t("settings.term_link_middle_click")}
+          description={t("settings.term_link_middle_click_desc")}
+        >
+          <Select
+            value={settings.terminalLinkMiddleClickMode}
+            onChange={(e) =>
+              onPatch({
+                terminalLinkMiddleClickMode: e.target
+                  .value as TerminalLinkMiddleClickMode,
+              })
+            }
+            disabled={!settings.terminalDetectUrls}
+            aria-label={t("settings.term_link_middle_click")}
+            containerClassName="w-64"
+          >
+            <option value="menu">{t("settings.term_link_mode_menu")}</option>
+            <option value="open">{t("settings.term_link_mode_open")}</option>
+            <option value="default">{t("settings.term_link_middle_default")}</option>
+          </Select>
         </SettingsRow>
       </SettingsCard>
 

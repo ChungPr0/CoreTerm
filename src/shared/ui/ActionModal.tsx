@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import { UI_Z_INDEX } from "@/shared/defaults";
 import { useI18n } from "@/shared/i18n";
@@ -11,7 +11,7 @@ import {
   SaveButton,
 } from "./ActionButtons";
 import { Button, type ButtonVariant } from "./Button";
-import { ModalShell } from "./ModalShell";
+import { isTopmostModalPanel, ModalShell } from "./ModalShell";
 import { isPromiseLike } from "./useLockedAsyncButton";
 
 export type ActionModalTone = "primary" | "danger" | "warning" | "success" | "neutral";
@@ -52,6 +52,45 @@ export interface ActionModalProps {
   confirmAutoFocus?: boolean;
   cancelAutoFocus?: boolean;
   formId?: string;
+}
+
+const INTERACTIVE_ENTER_TARGET_SELECTOR =
+  "button, textarea, select, input, a, [role='button'], [contenteditable='true']";
+
+export interface ActionModalEnterEventLike {
+  key: string;
+  shiftKey: boolean;
+  ctrlKey: boolean;
+  altKey: boolean;
+  metaKey: boolean;
+  defaultPrevented?: boolean;
+  isComposing?: boolean;
+  nativeEvent?: { isComposing?: boolean };
+  target: EventTarget | null;
+}
+
+export function shouldActionModalEnterSubmit(
+  e: ActionModalEnterEventLike,
+  blocked: boolean
+): boolean {
+  if (
+    blocked ||
+    e.defaultPrevented ||
+    e.key !== "Enter" ||
+    e.shiftKey ||
+    e.ctrlKey ||
+    e.altKey ||
+    e.metaKey ||
+    e.isComposing ||
+    e.nativeEvent?.isComposing
+  ) {
+    return false;
+  }
+  const target = e.target as { closest?: (selector: string) => unknown } | null;
+  if (target?.closest?.(INTERACTIVE_ENTER_TARGET_SELECTOR)) {
+    return false;
+  }
+  return true;
 }
 
 const TONE_CLASSES: Record<ActionModalTone, string> = {
@@ -99,6 +138,32 @@ export const ActionModal: React.FC<ActionModalProps> = ({
 }) => {
   const { t } = useI18n();
   const [confirmPending, setConfirmPending] = useState(false);
+  const formRef = useRef<HTMLFormElement | null>(null);
+
+  const isBusy = busy || confirmPending;
+  const hasForm = !!(onSubmit || onConfirm);
+
+  const triggerConfirm = useCallback(
+    (syntheticEvent?: React.FormEvent) => {
+      if (isBusy || confirmDisabled) return;
+      if (onSubmit) {
+        if (syntheticEvent) {
+          onSubmit(syntheticEvent);
+        } else {
+          formRef.current?.requestSubmit();
+        }
+        return;
+      }
+      if (onConfirm) {
+        const res = onConfirm();
+        if (isPromiseLike(res)) {
+          setConfirmPending(true);
+          Promise.resolve(res).finally(() => setConfirmPending(false));
+        }
+      }
+    },
+    [isBusy, confirmDisabled, onSubmit, onConfirm]
+  );
 
   useEffect(() => {
     if (!isOpen) {
@@ -106,10 +171,44 @@ export const ActionModal: React.FC<ActionModalProps> = ({
     }
   }, [isOpen]);
 
-  if (!isOpen) return null;
+  useEffect(() => {
+    if (!isOpen || !hasForm) return;
+    const onWindowKeyDown = (e: KeyboardEvent) => {
+      const panel = formRef.current?.closest(
+        '[data-modal-panel="true"]'
+      ) as HTMLElement | null;
+      if (!isTopmostModalPanel(panel)) return;
+      if (document.querySelector('[data-popover-menu="true"]')) return;
+      if (
+        e.key !== "Enter" ||
+        e.shiftKey ||
+        e.ctrlKey ||
+        e.altKey ||
+        e.metaKey ||
+        e.isComposing
+      ) {
+        return;
+      }
+      const target = e.target as Node | null;
+      if (!panel || !target || !panel.contains(target)) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!isBusy && !confirmDisabled) {
+          triggerConfirm();
+        }
+        return;
+      }
+      if (shouldActionModalEnterSubmit(e, isBusy || confirmDisabled)) {
+        e.preventDefault();
+        e.stopPropagation();
+        triggerConfirm();
+      }
+    };
+    window.addEventListener("keydown", onWindowKeyDown, true);
+    return () => window.removeEventListener("keydown", onWindowKeyDown, true);
+  }, [isOpen, hasForm, isBusy, confirmDisabled, triggerConfirm]);
 
-  const isBusy = busy || confirmPending;
-  const hasForm = !!(onSubmit || onConfirm);
+  if (!isOpen) return null;
 
   const resolvedConfirmAction: ActionModalConfirmAction =
     confirmAction ??
@@ -130,6 +229,7 @@ export const ActionModal: React.FC<ActionModalProps> = ({
     disabled: isBusy || confirmDisabled,
     loading: isBusy,
     autoFocus: confirmAutoFocus,
+    "data-autofocus": confirmAutoFocus ? "true" : undefined,
   };
 
   const renderConfirmButton = () => {
@@ -197,17 +297,13 @@ export const ActionModal: React.FC<ActionModalProps> = ({
 
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (isBusy || confirmDisabled) return;
-    if (onSubmit) {
-      onSubmit(e);
-      return;
-    }
-    if (onConfirm) {
-      const res = onConfirm();
-      if (isPromiseLike(res)) {
-        setConfirmPending(true);
-        Promise.resolve(res).finally(() => setConfirmPending(false));
-      }
+    triggerConfirm(e);
+  };
+
+  const handleFormKeyDown = (e: React.KeyboardEvent<HTMLFormElement>) => {
+    if (shouldActionModalEnterSubmit(e, isBusy || confirmDisabled)) {
+      e.preventDefault();
+      handleFormSubmit(e);
     }
   };
 
@@ -253,6 +349,7 @@ export const ActionModal: React.FC<ActionModalProps> = ({
           size="sm"
           disabled={isBusy}
           autoFocus={cancelAutoFocus}
+          data-autofocus={cancelAutoFocus ? "true" : undefined}
           onClick={onClose}
         >
           {cancelLabel ?? t("common.cancel")}
@@ -285,11 +382,13 @@ export const ActionModal: React.FC<ActionModalProps> = ({
     >
       {hasForm ? (
         <form
+          ref={formRef}
           id={formId}
           noValidate
           role="dialog"
           aria-modal="true"
           onSubmit={handleFormSubmit}
+          onKeyDown={handleFormKeyDown}
           className="flex flex-col min-h-0"
         >
           {innerContent}

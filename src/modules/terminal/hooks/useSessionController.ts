@@ -19,11 +19,13 @@ import {
 } from "@/modules/workspace";
 import { sessionApi } from "../api/sessionApi";
 import type { ConflictStrategy, SessionConnectAckDto } from "../types";
+import { resolveLiveTerminalCwd } from "../utils/terminalCwd";
 import { resolveDefaultShell, useShellsStore } from "./useShellsStore";
 
 export interface NewLocalTabOpts {
   profile?: ShellProfile;
   asAdmin?: boolean;
+  initialCwd?: string;
 }
 
 interface UseSessionControllerOpts {
@@ -139,6 +141,10 @@ export function useSessionController({
       const asAdmin =
         typeof opts?.asAdmin === "boolean" ? opts.asAdmin : isAppElevated;
       const tab = createLocalTab(profile, asAdmin);
+      const initialCwd = opts?.initialCwd?.trim();
+      if (initialCwd) {
+        tab.initialCwd = initialCwd;
+      }
       useTabsStore.getState().addTab(tab);
       onDismissSidebar();
       onFocusTerminal();
@@ -147,8 +153,9 @@ export function useSessionController({
   );
 
   const spawnHostTab = useCallback(
-    (host: HostProfileSummaryDto, strategy: ConflictStrategy) => {
+    (host: HostProfileSummaryDto, strategy: ConflictStrategy, initialCwd?: string) => {
       const canAuto = isAutoReconnectAllowed(host.auth_method, host.password_mode);
+      const trimmedCwd = initialCwd?.trim();
       useTabsStore.getState().addTab({
         tabId: crypto.randomUUID(),
         hostId: host.id,
@@ -161,6 +168,7 @@ export function useSessionController({
         canAutoReconnect: canAuto,
         autoReconnect: canAuto ? host.auto_reconnect : false,
         reconnectIntervalSec: host.reconnect_interval_sec,
+        ...(trimmedCwd ? { initialCwd: trimmedCwd } : {}),
       });
       onDismissSidebar();
       onFocusTerminal();
@@ -169,8 +177,9 @@ export function useSessionController({
   );
 
   const openSftpTab = useCallback(
-    (host: HostProfileSummaryDto) => {
+    (host: HostProfileSummaryDto, initialCwd?: string) => {
       const canAuto = isAutoReconnectAllowed(host.auth_method, host.password_mode);
+      const trimmedCwd = initialCwd?.trim();
       useTabsStore.getState().addTab({
         tabId: crypto.randomUUID(),
         hostId: host.id,
@@ -184,6 +193,7 @@ export function useSessionController({
         canAutoReconnect: canAuto,
         autoReconnect: canAuto ? host.auto_reconnect : false,
         reconnectIntervalSec: host.reconnect_interval_sec,
+        ...(trimmedCwd ? { initialCwd: trimmedCwd } : {}),
       });
       onDismissSidebar();
     },
@@ -337,20 +347,30 @@ export function useSessionController({
   }, []);
 
   const duplicateTab = useCallback(
-    (tab: TerminalTabItem, connectHostFn: (host: HostProfileSummaryDto) => Promise<void>) => {
+    (
+      tab: TerminalTabItem,
+      connectHostFn: (host: HostProfileSummaryDto, initialCwd?: string) => Promise<void>
+    ) => {
       if (tab.tabKind === "editor" || tab.tabKind === "settings" || tab.tabKind === "mcp") return;
       if (tab.tabKind === "explorer") {
         openExplorerTab(tab.initialCwd);
         return;
       }
       if (tab.hostId === "local") {
-        newLocalTab({ profile: tab.shellProfile, asAdmin: !!tab.isAdmin });
+        newLocalTab({
+          profile: tab.shellProfile,
+          asAdmin: !!tab.isAdmin,
+          initialCwd: resolveLiveTerminalCwd(tab),
+        });
         return;
       }
       const profile = allProfiles.find((p) => p.id === tab.hostId);
       if (!profile) return;
-      if (tab.tabKind === "sftp") openSftpTab(profile);
-      else void connectHostFn(profile);
+      if (tab.tabKind === "sftp") {
+        openSftpTab(profile, tab.initialCwd);
+      } else {
+        void connectHostFn(profile, resolveLiveTerminalCwd(tab));
+      }
     },
     [allProfiles, newLocalTab, openExplorerTab, openSftpTab]
   );

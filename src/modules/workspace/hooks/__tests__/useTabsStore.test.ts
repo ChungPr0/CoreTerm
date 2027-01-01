@@ -135,6 +135,11 @@ describe("useTabsStore", () => {
     const tab = useTabsStore.getState().tabs[0];
     expect(tab.sftpState).toBe("CONNECTED");
     expect(tab.state).toBe("ONLINE");
+
+    // setSftpTabCwd tracks live remote folder on standalone SFTP tabs without changing title
+    useTabsStore.getState().setSftpTabCwd("sftp-1", "/var/www/app");
+    expect(useTabsStore.getState().tabs[0].initialCwd).toBe("/var/www/app");
+    expect(useTabsStore.getState().tabs[0].title).toBe("prod-1");
   });
 
   it("creates local tabs preserving ShellProfile metadata", () => {
@@ -734,5 +739,71 @@ describe("useTabsStore", () => {
     expect(planWindowClose([cleanMultiTabs[0]], true)).toEqual({
       action: "close_now",
     });
+  });
+
+  it("updates targetLine, targetCol, and increments jumpSeq when opening an existing editor tab", () => {
+    const id = useTabsStore.getState().openEditorTab(
+      {
+        kind: "local",
+        path: "D:\\Workspace\\src\\App.tsx",
+        name: "App.tsx",
+        hostLabel: "Local",
+        targetLine: 15,
+        targetCol: 4,
+      },
+      "local"
+    );
+    let tab = useTabsStore.getState().tabs.find((t) => t.tabId === id);
+    expect(tab?.editorFile?.targetLine).toBe(15);
+    expect(tab?.editorFile?.targetCol).toBe(4);
+    expect(tab?.editorFile?.jumpSeq).toBe(1);
+
+    useTabsStore.getState().setActiveTabId("t1");
+    const sameId = useTabsStore.getState().openEditorTab(
+      {
+        kind: "local",
+        path: "d:/workspace/src/app.tsx",
+        name: "App.tsx",
+        hostLabel: "Local",
+        targetLine: 88,
+        targetCol: 12,
+      },
+      "local"
+    );
+    expect(sameId).toBe(id);
+    expect(useTabsStore.getState().activeTabId).toBe(id);
+    tab = useTabsStore.getState().tabs.find((t) => t.tabId === id);
+    expect(tab?.editorFile?.targetLine).toBe(88);
+    expect(tab?.editorFile?.targetCol).toBe(12);
+    expect(tab?.editorFile?.jumpSeq).toBe(2);
+  });
+
+  it("opens SFTP split at target remote directory and consumes pending navigation cleanly", () => {
+    useTabsStore.setState({
+      tabs: [
+        makeTab({ tabId: "local-1", hostId: "local" }),
+        makeTab({ tabId: "ssh-1", hostId: "h1", sftpOpen: false }),
+      ],
+      activeTabId: "ssh-1",
+      openedSftpTabs: {},
+      sftpModalByTab: {},
+      pendingRemoteNavByTab: {},
+    });
+
+    // Ignored for local tabs
+    useTabsStore.getState().openSftpSplitAtDir("local-1", "/tmp");
+    expect(useTabsStore.getState().pendingRemoteNavByTab["local-1"]).toBeUndefined();
+
+    useTabsStore.getState().openSftpSplitAtDir("ssh-1", "/etc/nginx");
+    const ssh = useTabsStore.getState().tabs.find((t) => t.tabId === "ssh-1");
+    expect(ssh?.sftpOpen).toBe(true);
+    expect(useTabsStore.getState().openedSftpTabs["ssh-1"]).toBe(true);
+    expect(useTabsStore.getState().pendingRemoteNavByTab["ssh-1"]).toEqual({
+      path: "/etc/nginx",
+      seq: 1,
+    });
+
+    useTabsStore.getState().consumePendingRemoteNav("ssh-1", 1);
+    expect(useTabsStore.getState().pendingRemoteNavByTab["ssh-1"]).toBeUndefined();
   });
 });

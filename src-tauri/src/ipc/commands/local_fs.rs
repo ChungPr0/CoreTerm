@@ -1,6 +1,6 @@
 use crate::infra::local_fs;
 use crate::ipc::dto::{
-    FileContentDto, FileWriteResultDto, LocalDriveDto, LocalListDirResultDto,
+    FileContentDto, FileWriteResultDto, LocalDriveDto, LocalListDirResultDto, LocalPathInfoDto,
 };
 use crate::ipc::error::{AppError, AppResult};
 
@@ -69,4 +69,12 @@ pub async fn local_delete(paths: Vec<String>) -> AppResult<()> {
 #[tauri::command(rename_all = "snake_case")]
 pub async fn local_set_hidden(paths: Vec<String>, hidden: bool) -> AppResult<Vec<String>> {
     spawn_fs(move || local_fs::set_hidden(&paths, hidden)).await
+}
+
+#[tauri::command(rename_all = "snake_case")]
+pub async fn local_inspect_path(
+    path: String,
+    cwd: Option<String>,
+) -> AppResult<LocalPathInfoDto> {
+    spawn_fs(move || local_fs::inspect_path(&path, cwd.as_deref())).await
 }

@@ -11,23 +11,54 @@ use crate::core::remote_path::{
     is_win_drive_root, join_remote_path, normalize_remote_path, parent_remote_path,
     validate_octal_mode,
 };
-use crate::ipc::dto::SftpEntryDto;
+use crate::ipc::dto::{SftpEntryDto, SftpPathInfoDto};
 
 use super::error_map::map_sftp_error;
 use super::session::RemoteSftpClient;
 
 impl RemoteSftpClient {
+    pub(crate) fn resolve_remote_path(&self, path: &str) -> String {
+        let trimmed = path.trim();
+        if trimmed.is_empty() || trimmed == "~" {
+            return self.home_path.clone();
+        }
+        if let Some(rest) = trimmed
+            .strip_prefix("~/")
+            .or_else(|| trimmed.strip_prefix(r"~\"))
+        {
+            let home = self.home_path.trim_end_matches('/');
+            return normalize_remote_path(&format!("{home}/{rest}"));
+        }
+        normalize_remote_path(trimmed)
+    }
+
+    pub async fn inspect_remote_path(&self, path: &str) -> CoreResult<SftpPathInfoDto> {
+        let resolved = self.resolve_remote_path(path);
+        let attrs = self.try_stat(&resolved, false).await?;
+        let exists = attrs.is_some();
+        let is_dir = attrs.as_ref().is_some_and(|a| a.file_type().is_dir());
+        let is_file = attrs.as_ref().is_some_and(|a| a.file_type().is_file());
+        let parent_dir = if is_dir {
+            resolved.clone()
+        } else {
+            parent_remote_path(&resolved)
+        };
+        Ok(SftpPathInfoDto {
+            exists,
+            is_dir,
+            is_file,
+            resolved_path: resolved,
+            parent_dir,
+        })
+    }
+
     pub async fn list_dir(
         &self,
         path: &str,
         use_sudo: bool,
     ) -> CoreResult<(String, Vec<SftpEntryDto>)> {
         let sftp = self.session_for(use_sudo).await?;
-        let normalized = if path.trim().is_empty() || path.trim() == "~" {
-            self.home_path.clone()
-        } else {
-            normalize_remote_path(path)
-        };
+        let normalized = self.resolve_remote_path(path);
 
         let read_dir = sftp
             .read_dir(&normalized)

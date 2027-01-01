@@ -21,6 +21,8 @@ export type {
   StartupBehavior,
   TabWidthMode,
   TerminalCursorStyle,
+  TerminalLinkClickMode,
+  TerminalLinkMiddleClickMode,
   ThemeMode,
   WarnPasteMultilineMode,
 } from "./types";

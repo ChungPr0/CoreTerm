@@ -165,15 +165,12 @@ impl PtySessionManager {
         let is_local = req.host_id == LOCAL_HOST_ID;
         let app_elevated = is_process_elevated();
         let is_admin = is_local && (app_elevated || req.as_admin.unwrap_or(false));
-        let remembered_cwd = if is_local {
-            req.initial_cwd
-                .as_deref()
-                .map(str::trim)
-                .filter(|d| !d.is_empty())
-                .map(str::to_string)
-        } else {
-            None
-        };
+        let remembered_cwd = req
+            .initial_cwd
+            .as_deref()
+            .map(str::trim)
+            .filter(|d| !d.is_empty())
+            .map(str::to_string);
 
         let mut local_profile = if is_local {
             let profile = req
@@ -266,6 +263,7 @@ impl PtySessionManager {
                 &req.tab_id,
                 &req.host_id,
                 req.conflict_strategy.as_deref(),
+                req.initial_cwd.as_deref(),
             )?)
         };
 

@@ -209,6 +209,22 @@ pub async fn window_open_url(url: String) -> AppResult<()> {
     os::browser::open_external_url(&url).map_err(AppError::Os)
 }
 
+#[tauri::command(rename_all = "snake_case")]
+pub async fn window_open_with_default_app(path: String) -> AppResult<()> {
+    tokio::task::spawn_blocking(move || os::external_apps::open_with_default_app(&path))
+        .await
+        .map_err(|e| AppError::Internal(format!("Task join error: {e}")))?
+        .map_err(AppError::Os)
+}
+
+#[tauri::command(rename_all = "snake_case")]
+pub async fn window_reveal_in_explorer(path: String) -> AppResult<()> {
+    tokio::task::spawn_blocking(move || os::external_apps::reveal_in_file_explorer(&path))
+        .await
+        .map_err(|e| AppError::Internal(format!("Task join error: {e}")))?
+        .map_err(AppError::Os)
+}
+
 #[tauri::command]
 pub async fn window_is_maximized(window: tauri::WebviewWindow) -> AppResult<bool> {
     Ok(!window.is_fullscreen().unwrap_or(false) && window.is_maximized().unwrap_or(false))

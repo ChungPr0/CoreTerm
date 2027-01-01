@@ -2,7 +2,7 @@ use tauri::{AppHandle, State};
 
 use crate::ipc::commands::AppState;
 use crate::ipc::dto::{
-    FileContentDto, FileWriteResultDto, SftpConnectAckDto, SftpListDirResultDto,
+    FileContentDto, FileWriteResultDto, SftpConnectAckDto, SftpListDirResultDto, SftpPathInfoDto,
     SftpTransferJobDto,
 };
 use crate::ipc::error::AppResult;
@@ -82,6 +82,16 @@ pub async fn sftp_list_dir(
         path: resolved,
         entries,
     })
+}
+
+#[tauri::command(rename_all = "snake_case")]
+pub async fn sftp_stat(
+    state: State<'_, AppState>,
+    tab_id: String,
+    path: String,
+) -> AppResult<SftpPathInfoDto> {
+    let client = state.sftp_manager.client(&tab_id)?;
+    client.inspect_remote_path(&path).await
 }
 
 #[tauri::command(rename_all = "snake_case")]

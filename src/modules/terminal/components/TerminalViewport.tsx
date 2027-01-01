@@ -1,10 +1,16 @@
 import React, { useEffect, useRef } from "react";
 import "@xterm/xterm/css/xterm.css";
-import { AlertTriangle, Clipboard, ExternalLink } from "lucide-react";
+import { AlertTriangle, Clipboard } from "lucide-react";
 import type { ShellProfile, TerminalTabItem } from "@/shared/types/ipc";
 import { useI18n } from "@/shared/i18n";
 import { useAutoReconnect } from "@/shared/hooks/useAutoReconnect";
-import { ActionModal, ConnectingBar, FindBar, ReconnectBanner, useAlert } from "@/shared/ui";
+import {
+  ActionModal,
+  ConnectingBar,
+  FindBar,
+  ReconnectBanner,
+  useAlert,
+} from "@/shared/ui";
 import { formatLocalizedError } from "@/shared/utils/formatError";
 import { fmtSize } from "@/shared/utils/formatters";
 import { useSettingsStore } from "@/modules/settings";
@@ -22,6 +28,7 @@ import {
 } from "../hooks/useTerminalSession";
 import { useTerminalFind } from "../hooks/useTerminalFind";
 import { ShellErrorOverlay } from "./ShellErrorOverlay";
+import { TerminalLinkPopover } from "./TerminalLinkPopover";
 
 export type { LaunchWinSize, TerminalContextActions };
 
@@ -88,7 +95,8 @@ export const TerminalViewport: React.FC<TerminalViewportProps> = ({
     pendingPaste,
     confirmPendingPaste,
     cancelPendingPaste,
-    hoveredUrl,
+    linkPopover,
+    closeLinkPopover,
     focus,
     getContextActions,
   } = useTerminalSession({
@@ -250,15 +258,12 @@ export const TerminalViewport: React.FC<TerminalViewportProps> = ({
           className="w-full h-full overflow-hidden xterm-no-scrollback bg-ct-app"
         />
 
-        {hoveredUrl && (
-          <div className="pointer-events-none absolute bottom-2 left-2.5 z-20 max-w-[75%] rounded-ct-sm border border-ct-border bg-ct-elevated/95 px-2 py-1 text-[11px] text-ct-fg shadow-ct-popover flex items-center gap-1.5">
-            <ExternalLink className="h-3 w-3 shrink-0 text-ct-accent-fg" />
-            <span className="shrink-0 font-medium text-ct-accent-fg">
-              {t("terminal.ctrl_click_open_url")}
-            </span>
-            <span className="text-ct-fg-subtle">·</span>
-            <span className="truncate font-mono text-ct-fg-muted">{hoveredUrl}</span>
-          </div>
+        {isActive && linkPopover && (
+          <TerminalLinkPopover
+            popover={linkPopover}
+            onClose={closeLinkPopover}
+            onOpenSettings={() => useTabsStore.getState().openSettingsTab("interaction")}
+          />
         )}
       </div>
 
@@ -272,7 +277,7 @@ export const TerminalViewport: React.FC<TerminalViewportProps> = ({
         confirmLabel={t("terminal.paste_anyway")}
         confirmVariant="primary"
         confirmIcon={<Clipboard className="h-3.5 w-3.5" />}
-        cancelAutoFocus
+        confirmAutoFocus
         onConfirm={confirmPendingPaste}
       >
         {pendingPaste && (

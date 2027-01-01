@@ -21,16 +21,38 @@ export interface TerminalRenderedOutput {
   total_lines: number;
 }
 
+export interface TerminalOscCwdEntry {
+  cwd: string;
+  bufferLine: number;
+}
+
 const registry = new Map<string, Terminal>();
+const oscCwdRegistry = new Map<string, TerminalOscCwdEntry>();
 
 export function registerTerminalInstance(tabId: string, term: Terminal): void {
   registry.set(tabId, term);
+  oscCwdRegistry.delete(tabId);
 }
 
 export function unregisterTerminalInstance(tabId: string, term: Terminal): void {
   if (registry.get(tabId) === term) {
     registry.delete(tabId);
+    oscCwdRegistry.delete(tabId);
   }
+}
+
+export function getTerminalInstance(tabId: string): Terminal | undefined {
+  return registry.get(tabId);
+}
+
+export function setTerminalOscCwd(tabId: string, cwd: string, bufferLine: number): void {
+  const trimmed = cwd.trim();
+  if (!trimmed) return;
+  oscCwdRegistry.set(tabId, { cwd: trimmed, bufferLine });
+}
+
+export function getTerminalOscCwd(tabId: string): TerminalOscCwdEntry | undefined {
+  return oscCwdRegistry.get(tabId);
 }
 
 export function hasTerminalSelection(tabId: string): boolean {

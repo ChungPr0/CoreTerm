@@ -3,16 +3,22 @@ import type { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { SearchAddon } from "@xterm/addon-search";
 import type { TerminalTabItem } from "@/shared/types/ipc";
-import { clampTermFontSize, DEFAULT_CONFLICT_STRATEGY, TERM_RESIZE_DEBOUNCE_MS } from "@/shared/defaults";
+import { clampTermFontSize, DEFAULT_CONFLICT_STRATEGY, LOCAL_HOST_ID, TERM_RESIZE_DEBOUNCE_MS } from "@/shared/defaults";
 import { useI18n } from "@/shared/i18n";
 import { useTheme } from "@/shared/theme";
 import { copyText, readText } from "@/shared/utils/clipboard";
 import { extractRawErrorMessage, formatLocalizedError } from "@/shared/utils/formatError";
+import { getShortcutChord } from "@/shared/utils/shortcuts";
 import { useSettingsStore } from "@/modules/settings";
-import { useTabsStore, windowApi } from "@/modules/workspace";
+import { useTabsStore } from "@/modules/workspace";
 import { sessionApi } from "../api/sessionApi";
 import type { SessionConnectAckDto } from "../types";
-import { registerTerminalInstance, unregisterTerminalInstance } from "../utils/terminalBufferRegistry";
+import {
+  registerTerminalInstance,
+  setTerminalOscCwd,
+  unregisterTerminalInstance,
+} from "../utils/terminalBufferRegistry";
+import { parseOsc7Cwd, parseOsc9Cwd } from "../utils/terminalCwd";
 import {
   bindScrollbackSync,
   bindTerminalShortcuts,
@@ -26,7 +32,13 @@ import {
   TERM_MIN_ROWS,
   waitNextFrame,
 } from "../utils/terminalHelpers";
-import { createOsc8LinkHandler } from "../utils/terminalInteraction";
+import {
+  createOsc8LinkHandler,
+  shouldResetSelectionAnchorOnLinkMouseDown,
+  type DetectedTerminalLink,
+  type TerminalLinkActivation,
+} from "../utils/terminalInteraction";
+import { useTerminalLinkController } from "./useTerminalLinkController";
 import { useTerminalPaste } from "./useTerminalPaste";
 import { useTerminalRuntimeEffects } from "./useTerminalRuntimeEffects";
 
@@ -111,7 +123,19 @@ export function useTerminalSession({
 
   const terminalFontSize = useSettingsStore((s) => s.settings.terminalFontSize);
   const [zoomFontSize, setZoomFontSize] = useState(terminalFontSize);
-  const [hoveredUrl, setHoveredUrl] = useState<string | null>(null);
+  const hoveredLinkRef = useRef<DetectedTerminalLink | null>(null);
+  const oscCwdRef = useRef<string | null>(null);
+
+  const { linkPopover, closeLinkPopover, handleActivateLink } = useTerminalLinkController({
+    tab,
+    isActive,
+    terminalRef,
+    oscCwdRef,
+  });
+  const onActivateLinkRef = useRef<(activation: TerminalLinkActivation) => void>(() => {});
+  onActivateLinkRef.current = (activation) => {
+    void handleActivateLink(activation);
+  };
 
   const prevDefaultFontRef = useRef(terminalFontSize);
   useEffect(() => {
@@ -210,12 +234,49 @@ export function useTerminalSession({
 
     let cancelled = false;
     const isCancelled = () => cancelled || terminalRef.current !== term;
+    const isLocalTab = tab.hostId === LOCAL_HOST_ID;
+    oscCwdRef.current = null;
+    const osc7Disposable = term.parser.registerOscHandler(7, (data) => {
+      const parsed = parseOsc7Cwd(data, isLocalTab);
+      if (parsed) {
+        oscCwdRef.current = parsed;
+        setTerminalOscCwd(tab.tabId, parsed, term.buffer.active.baseY + term.buffer.active.cursorY);
+      }
+      return true;
+    });
+    const osc9Disposable = term.parser.registerOscHandler(9, (data) => {
+      const parsed = parseOsc9Cwd(data, isLocalTab);
+      if (parsed) {
+        oscCwdRef.current = parsed;
+        setTerminalOscCwd(tab.tabId, parsed, term.buffer.active.baseY + term.buffer.active.cursorY);
+        return true;
+      }
+      return false;
+    });
     const disposeScrollback = bindScrollbackSync(term, container);
     term.options.linkHandler = createOsc8LinkHandler({
       enabled: () => useSettingsStore.getState().settings.terminalDetectUrls,
-      onOpenUrl: (url) => windowApi.windowOpenUrl(url).catch(() => {}),
-      onHoverChange: (url) => {
-        if (!isCancelled()) setHoveredUrl(url);
+      hasSelection: () => term.hasSelection(),
+      clearSelection: () => term.clearSelection(),
+      getClickSettings: () => {
+        const s = useSettingsStore.getState().settings;
+        return {
+          clickMode: s.terminalLinkClickMode,
+          middleClickMode: s.terminalLinkMiddleClickMode,
+          openLinkChord: getShortcutChord("termOpenLink", s.keybindings),
+          openLinkExternalChord: getShortcutChord("termOpenLinkExternal", s.keybindings),
+        };
+      },
+      onActivateUrl: (url, event, action) => {
+        onActivateLinkRef.current({
+          link: { kind: "url", raw: url, url, startIndex: 0, endIndex: url.length },
+          event,
+          bufferLineNumber: term.buffer.active.baseY + term.buffer.active.cursorY + 1,
+          action,
+        });
+      },
+      onHoverChange: (link) => {
+        if (!isCancelled()) hoveredLinkRef.current = link;
       },
     });
     bindTerminalShortcuts(term, () => cancelled, () => suppressAutoFocusRef.current, {
@@ -236,6 +297,36 @@ export function useTerminalSession({
         }
       }
     };
+    const onMouseDown = (e: MouseEvent) => {
+      const s = useSettingsStore.getState().settings;
+      if (
+        e.button === 1 &&
+        hoveredLinkRef.current !== null &&
+        s.terminalDetectUrls &&
+        s.terminalLinkMiddleClickMode !== "default"
+      ) {
+        // Prevent browser auto-scroll circle while middle-clicking a terminal link.
+        e.preventDefault();
+        return;
+      }
+      if (
+        shouldResetSelectionAnchorOnLinkMouseDown({
+          event: e,
+          hasSelection: term.hasSelection(),
+          hasHoveredLink: hoveredLinkRef.current !== null,
+          detectUrls: s.terminalDetectUrls,
+          settings: {
+            clickMode: s.terminalLinkClickMode,
+            middleClickMode: s.terminalLinkMiddleClickMode,
+            openLinkChord: getShortcutChord("termOpenLink", s.keybindings),
+            openLinkExternalChord: getShortcutChord("termOpenLinkExternal", s.keybindings),
+          },
+        })
+      ) {
+        term.clearSelection();
+      }
+    };
+    container.addEventListener("mousedown", onMouseDown, true);
     container.addEventListener("wheel", onWheel, { passive: false });
     container.addEventListener("paste", paste.handleNativePaste, true);
 
@@ -352,10 +443,15 @@ export function useTerminalSession({
       cancelled = true;
       connectedRef.current = false;
       readyRef.current = false;
+      oscCwdRef.current = null;
+      osc7Disposable.dispose();
+      osc9Disposable.dispose();
       disposeScrollback();
+      container.removeEventListener("mousedown", onMouseDown, true);
       container.removeEventListener("wheel", onWheel);
       container.removeEventListener("paste", paste.handleNativePaste, true);
-      setHoveredUrl(null);
+      hoveredLinkRef.current = null;
+      closeLinkPopover();
       paste.resetPendingPaste();
       clearTimeout(connectTimer);
       if (fitRafId !== null) cancelAnimationFrame(fitRafId);
@@ -389,7 +485,8 @@ export function useTerminalSession({
     webglAddonRef,
     zoomFontSize,
     fitNow,
-    setHoveredUrl,
+    onActivateLinkRef,
+    hoveredLinkRef,
   });
 
   useEffect(() => {
@@ -464,7 +561,8 @@ export function useTerminalSession({
     pendingPaste: paste.pendingPaste,
     confirmPendingPaste: paste.confirmPendingPaste,
     cancelPendingPaste: paste.cancelPendingPaste,
-    hoveredUrl,
+    linkPopover,
+    closeLinkPopover,
     focus: () => terminalRef.current?.focus(),
     getContextActions,
   };

@@ -25,6 +25,7 @@ export interface SelectProps {
   disabled?: boolean;
   name?: string;
   id?: string;
+  "aria-label"?: string;
   className?: string;
   containerClassName?: string;
   selectClassName?: string;
@@ -48,6 +49,7 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(
       disabled = false,
       name,
       id,
+      "aria-label": ariaLabel,
       className = "",
       containerClassName = "",
       selectClassName = "",
@@ -177,6 +179,7 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(
           id={id}
           type="button"
           disabled={disabled}
+          aria-label={ariaLabel}
           onClick={() => !disabled && setIsOpen((prev) => !prev)}
           onKeyDown={handleKeyDown}
           className={`w-full rounded-ct-md border text-ct-fg transition-colors focus:outline-none flex items-center justify-between gap-2 text-left select-none ${

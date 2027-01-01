@@ -3,10 +3,13 @@ import { Keyboard } from "lucide-react";
 import { useI18n } from "@/shared/i18n";
 import { ActionModal, EditButton, ResetButton } from "@/shared/ui";
 import {
+  eventToMouseClickChord,
   eventToShortcutChord,
   findConflictingShortcut,
   getShortcutChord,
+  isValidMouseClickChord,
   isValidShortcutChord,
+  isValidShortcutForDef,
   SHORTCUT_DEFINITIONS,
   type ShortcutActionId,
   type ShortcutDefinition,
@@ -42,6 +45,8 @@ const TERMINAL_ACTION_IDS: readonly ShortcutActionId[] = [
   "termZoomIn",
   "termZoomOut",
   "termZoomReset",
+  "termOpenLink",
+  "termOpenLinkExternal",
 ];
 
 interface ActionsSettingsSectionProps {
@@ -83,16 +88,18 @@ export const ActionsSettingsSection: React.FC<ActionsSettingsSectionProps> = ({
     setInvalidAttempt(false);
   };
 
+  const isMouseClickEditing = editingDef?.inputKind === "mouse_click";
+
+  const isDraftValid = Boolean(
+    editingDef && draftChord && isValidShortcutForDef(editingDef, draftChord)
+  );
+
   const conflictDef =
-    editingDef && draftChord && isValidShortcutChord(draftChord)
+    isDraftValid && editingDef
       ? findConflictingShortcut(draftChord, settings.keybindings, editingDef.id)
       : null;
 
-  const canSaveDraft =
-    Boolean(editingDef) &&
-    Boolean(draftChord) &&
-    isValidShortcutChord(draftChord) &&
-    !conflictDef;
+  const canSaveDraft = isDraftValid && !conflictDef;
 
   const commitDraft = () => {
     if (!editingDef || !canSaveDraft) return;
@@ -115,6 +122,7 @@ export const ActionsSettingsSection: React.FC<ActionsSettingsSectionProps> = ({
 
   useEffect(() => {
     if (!editingDef) return;
+    const isMouseClick = editingDef.inputKind === "mouse_click";
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey) {
         e.preventDefault();
@@ -123,6 +131,25 @@ export const ActionsSettingsSection: React.FC<ActionsSettingsSectionProps> = ({
         return;
       }
       if (e.key === "Enter" && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey) {
+        return;
+      }
+      if (isMouseClick) {
+        if (e.key === "Tab" && !e.ctrlKey && !e.altKey && !e.metaKey) {
+          return;
+        }
+        if (
+          e.key === "Control" ||
+          e.key === "Alt" ||
+          e.key === "Shift" ||
+          e.key === "Meta" ||
+          e.key === "OS" ||
+          e.key === "AltGraph"
+        ) {
+          return;
+        }
+        e.preventDefault();
+        e.stopPropagation();
+        setInvalidAttempt(true);
         return;
       }
       const chord = eventToShortcutChord(e);
@@ -247,21 +274,51 @@ export const ActionsSettingsSection: React.FC<ActionsSettingsSectionProps> = ({
         onConfirm={commitDraft}
       >
         <div data-shortcut-recorder="true" className="space-y-2.5">
-          <div className="flex h-12 items-center justify-center rounded-ct-lg border border-ct-accent-border bg-ct-input px-3">
+          <div
+            tabIndex={0}
+            data-autofocus="true"
+            onMouseDown={(e) => {
+              if (!isMouseClickEditing || e.button !== 0) return;
+              e.preventDefault();
+              e.stopPropagation();
+              e.currentTarget.focus();
+              const chord = eventToMouseClickChord(e);
+              if (chord && isValidMouseClickChord(chord)) {
+                setInvalidAttempt(false);
+                setDraftChord(chord);
+              } else {
+                setInvalidAttempt(true);
+              }
+            }}
+            onContextMenu={(e) => {
+              if (isMouseClickEditing) e.preventDefault();
+            }}
+            className={`flex h-12 items-center justify-center rounded-ct-lg border border-ct-accent-border bg-ct-input px-3 outline-none focus-visible:ring-2 focus-visible:ring-ct-accent-border ${
+              isMouseClickEditing ? "cursor-pointer select-none" : ""
+            }`}
+          >
             {draftChord ? (
               <kbd className="font-mono text-sm font-semibold text-ct-accent-fg">
                 {draftChord}
               </kbd>
             ) : (
               <span className="text-xs text-ct-fg-subtle">
-                {t("settings.shortcut_press_keys")}
+                {t(
+                  isMouseClickEditing
+                    ? "settings.shortcut_press_click"
+                    : "settings.shortcut_press_keys"
+                )}
               </span>
             )}
           </div>
 
           {invalidAttempt ? (
             <p className="text-[11px] text-ct-warning-fg leading-relaxed">
-              {t("settings.shortcut_invalid")}
+              {t(
+                isMouseClickEditing
+                  ? "settings.shortcut_click_invalid"
+                  : "settings.shortcut_invalid"
+              )}
             </p>
           ) : conflictDef ? (
             <p className="text-[11px] text-ct-danger-fg leading-relaxed">
@@ -271,7 +328,11 @@ export const ActionsSettingsSection: React.FC<ActionsSettingsSectionProps> = ({
             </p>
           ) : (
             <p className="text-[11px] text-ct-fg-muted leading-relaxed">
-              {t("settings.shortcut_hint")}
+              {t(
+                isMouseClickEditing
+                  ? "settings.shortcut_click_hint"
+                  : "settings.shortcut_hint"
+              )}
             </p>
           )}
         </div>

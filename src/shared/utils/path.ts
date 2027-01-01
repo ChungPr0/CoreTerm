@@ -17,6 +17,62 @@ export function normPosix(raw: string): string {
   return s.length > 1 && s.endsWith("/") ? s.slice(0, -1) : s;
 }
 
+/** Lexically resolves `.` and `..` segments in POSIX or `~`-prefixed paths. */
+export function normalizePosixPath(rawPath: string): string {
+  const unified = rawPath.trim().replace(/\\/g, "/");
+  if (!unified) return "";
+  if (unified === "~") return "~";
+  const isTilde = unified.startsWith("~/");
+  const isAbs = unified.startsWith("/");
+  const body = isTilde ? unified.slice(2) : unified;
+  const stack: string[] = [];
+  for (const seg of body.split("/")) {
+    if (!seg || seg === ".") continue;
+    if (seg === "..") {
+      if (stack.length > 0 && stack[stack.length - 1] !== "..") {
+        stack.pop();
+      } else if (!isAbs && !isTilde) {
+        stack.push("..");
+      }
+    } else {
+      stack.push(seg);
+    }
+  }
+  if (isTilde) {
+    return stack.length === 0 ? "~" : `~/${stack.join("/")}`;
+  }
+  if (isAbs) {
+    return normPosix(stack.length === 0 ? "/" : `/${stack.join("/")}`);
+  }
+  return stack.join("/") || ".";
+}
+
+/** Lexically resolves `.` and `..` segments in local Windows drive or POSIX paths. */
+export function normalizeLocalPath(rawPath: string): string {
+  const trimmed = rawPath.trim();
+  const unified = trimmed.replace(/\//g, "\\");
+  const driveMatch = unified.match(/^([A-Za-z]:)(?:\\(.*))?$/);
+  if (driveMatch) {
+    const drive = driveMatch[1].toUpperCase();
+    const rest = driveMatch[2] ?? "";
+    const stack: string[] = [];
+    for (const seg of rest.split("\\")) {
+      if (!seg || seg === ".") continue;
+      if (seg === "..") {
+        stack.pop();
+      } else {
+        stack.push(seg);
+      }
+    }
+    return stack.length === 0 ? `${drive}\\` : `${drive}\\${stack.join("\\")}`;
+  }
+
+  if (trimmed.startsWith("/")) {
+    return normalizePosixPath(trimmed);
+  }
+  return unified;
+}
+
 export function posixParent(raw: string): string {
   const win = parseWinSftpPath(raw);
   if (win) {

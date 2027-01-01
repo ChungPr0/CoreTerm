@@ -1,5 +1,5 @@
 use std::cmp::Ordering;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use crate::core::error::{CoreError, CoreResult};
 
@@ -22,6 +22,23 @@ pub fn clean_display_path_str(raw: &str) -> String {
     } else {
         raw.to_string()
     }
+}
+
+/// Lexically resolves `.` and `..` components without touching the filesystem.
+pub fn lexically_normalize_path(path: &Path) -> PathBuf {
+    let mut out = PathBuf::new();
+    for comp in path.components() {
+        match comp {
+            Component::Prefix(p) => out.push(p.as_os_str()),
+            Component::RootDir => out.push(comp.as_os_str()),
+            Component::CurDir => {}
+            Component::ParentDir => {
+                out.pop();
+            }
+            Component::Normal(seg) => out.push(seg),
+        }
+    }
+    out
 }
 
 pub fn normalized_path_components(path: &Path) -> Vec<String> {
@@ -231,5 +248,24 @@ mod tests {
         assert_eq!(next_numbered_name(".env", 2), ".env (2)");
         assert_eq!(next_numbered_name("README", 3), "README (3)");
         assert_eq!(next_numbered_name(".gitignore", 1), ".gitignore (1)");
+    }
+
+    #[test]
+    fn lexically_normalizes_dot_and_parent_segments() {
+        assert_eq!(
+            lexically_normalize_path(Path::new("/var/www/../log/./nginx.conf")),
+            PathBuf::from("/var/log/nginx.conf")
+        );
+        #[cfg(windows)]
+        {
+            assert_eq!(
+                lexically_normalize_path(Path::new(r"D:\Workspace\core_term\src\..\README.md")),
+                PathBuf::from(r"D:\Workspace\core_term\README.md")
+            );
+            assert_eq!(
+                lexically_normalize_path(Path::new(r"C:\.\a\b\..\..\..")),
+                PathBuf::from(r"C:\")
+            );
+        }
     }
 }

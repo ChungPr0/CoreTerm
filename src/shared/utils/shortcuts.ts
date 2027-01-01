@@ -16,13 +16,17 @@ export type ShortcutActionId =
   | "termFind"
   | "termZoomIn"
   | "termZoomOut"
-  | "termZoomReset";
+  | "termZoomReset"
+  | "termOpenLink"
+  | "termOpenLinkExternal";
 
 export type ShortcutScope = "global" | "terminal";
+export type ShortcutInputKind = "keyboard" | "mouse_click";
 
 export interface ShortcutDefinition {
   id: ShortcutActionId;
   scope: ShortcutScope;
+  inputKind?: ShortcutInputKind;
   defaultChord: string;
   labelKey: string;
 }
@@ -48,7 +52,25 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   { id: "termZoomIn", scope: "terminal", defaultChord: "Ctrl+=", labelKey: "settings.action_term_zoom_in" },
   { id: "termZoomOut", scope: "terminal", defaultChord: "Ctrl+-", labelKey: "settings.action_term_zoom_out" },
   { id: "termZoomReset", scope: "terminal", defaultChord: "Ctrl+0", labelKey: "settings.action_term_zoom_reset" },
+  {
+    id: "termOpenLink",
+    scope: "terminal",
+    inputKind: "mouse_click",
+    defaultChord: "Ctrl+Click",
+    labelKey: "settings.action_term_open_link",
+  },
+  {
+    id: "termOpenLinkExternal",
+    scope: "terminal",
+    inputKind: "mouse_click",
+    defaultChord: "Ctrl+Shift+Click",
+    labelKey: "settings.action_term_open_link_external",
+  },
 ] as const;
+
+const SHORTCUT_DEFS_BY_ID: ReadonlyMap<ShortcutActionId, ShortcutDefinition> = new Map(
+  SHORTCUT_DEFINITIONS.map((def) => [def.id, def])
+);
 
 export const DEFAULT_KEYBINDINGS: Record<ShortcutActionId, string> = SHORTCUT_DEFINITIONS.reduce(
   (acc, item) => {
@@ -195,12 +217,102 @@ export function eventToShortcutChord(e: KeyboardEvent): string | null {
   return out.join("+");
 }
 
+export function normalizeMouseClickChord(raw: string): string | null {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const rawTokens = trimmed.split("+");
+  if (rawTokens.some((tok) => !tok.trim())) return null;
+  const tokens = rawTokens.map((tok) => tok.trim());
+
+  let ctrl = false;
+  let alt = false;
+  let shift = false;
+  let hasClick = false;
+
+  for (let i = 0; i < tokens.length; i++) {
+    const lower = tokens[i].toLowerCase();
+    if (lower === "ctrl" || lower === "control" || lower === "cmd" || lower === "meta") {
+      ctrl = true;
+    } else if (lower === "alt" || lower === "option") {
+      alt = true;
+    } else if (lower === "shift") {
+      shift = true;
+    } else if (lower === "click" && i === tokens.length - 1 && !hasClick) {
+      hasClick = true;
+    } else {
+      return null;
+    }
+  }
+
+  if (!hasClick || (!ctrl && !alt && !shift)) return null;
+  const out: string[] = [];
+  if (ctrl) out.push("Ctrl");
+  if (alt) out.push("Alt");
+  if (shift) out.push("Shift");
+  out.push("Click");
+  return out.join("+");
+}
+
+export function isValidMouseClickChord(chord: string): boolean {
+  const normalized = normalizeMouseClickChord(chord);
+  if (!normalized || normalized !== chord) return false;
+  const parts = normalized.split("+");
+  return parts.includes("Ctrl") || parts.includes("Alt");
+}
+
+export function eventToMouseClickChord(
+  e: Pick<MouseEvent, "ctrlKey" | "metaKey" | "altKey" | "shiftKey">
+): string | null {
+  const ctrl = e.ctrlKey || e.metaKey;
+  const alt = e.altKey;
+  const shift = e.shiftKey;
+  if (!ctrl && !alt && !shift) return null;
+  const out: string[] = [];
+  if (ctrl) out.push("Ctrl");
+  if (alt) out.push("Alt");
+  if (shift) out.push("Shift");
+  out.push("Click");
+  return out.join("+");
+}
+
+export function splitShortcutChord(chord: string): string[] {
+  const trimmed = chord.trim();
+  if (!trimmed) return [];
+  const hasTrailingPlus = /\+\s*\+$/.test(trimmed);
+  const tokens = trimmed
+    .split("+")
+    .map((t) => t.trim())
+    .filter(Boolean);
+  if (hasTrailingPlus) tokens.push("+");
+  return tokens;
+}
+
+export function normalizeShortcutForDef(
+  def: ShortcutDefinition,
+  raw: string
+): string | null {
+  return def.inputKind === "mouse_click"
+    ? normalizeMouseClickChord(raw)
+    : normalizeShortcutChord(raw);
+}
+
+export function isValidShortcutForDef(
+  def: ShortcutDefinition,
+  chord: string
+): boolean {
+  return def.inputKind === "mouse_click"
+    ? isValidMouseClickChord(chord)
+    : isValidShortcutChord(chord);
+}
+
 export function getShortcutChord(
   actionId: ShortcutActionId,
   overrides?: KeybindingOverrides
 ): string {
+  const def = SHORTCUT_DEFS_BY_ID.get(actionId);
   const custom = overrides?.[actionId];
-  if (custom && isValidShortcutChord(custom)) {
+  if (def && custom && isValidShortcutForDef(def, custom)) {
     return custom;
   }
   return DEFAULT_KEYBINDINGS[actionId];
@@ -211,14 +323,21 @@ export function findConflictingShortcut(
   overrides: KeybindingOverrides | undefined,
   ignoreActionId?: ShortcutActionId
 ): ShortcutDefinition | null {
+  const targetKind: ShortcutInputKind = ignoreActionId
+    ? (SHORTCUT_DEFS_BY_ID.get(ignoreActionId)?.inputKind ?? "keyboard")
+    : isValidMouseClickChord(chord)
+      ? "mouse_click"
+      : "keyboard";
+
   for (const def of SHORTCUT_DEFINITIONS) {
     if (def.id === ignoreActionId) continue;
+    if ((def.inputKind ?? "keyboard") !== targetKind) continue;
     if (getShortcutChord(def.id, overrides) === chord) {
       return def;
     }
   }
-  if (chord === "Ctrl+F" && ignoreActionId !== "termFind") {
-    return SHORTCUT_DEFINITIONS.find((def) => def.id === "termFind") ?? null;
+  if (targetKind === "keyboard" && chord === "Ctrl+F" && ignoreActionId !== "termFind") {
+    return SHORTCUT_DEFS_BY_ID.get("termFind") ?? null;
   }
   return null;
 }
@@ -226,41 +345,45 @@ export function findConflictingShortcut(
 export function sanitizeKeybindings(raw: unknown): KeybindingOverrides {
   if (!raw || typeof raw !== "object") return {};
   const obj = raw as Record<string, unknown>;
-  const defsById = new Map(SHORTCUT_DEFINITIONS.map((d) => [d.id, d]));
   const candidateEntries: Array<[ShortcutActionId, string]> = [];
   const candidateIds = new Set<ShortcutActionId>();
 
   for (const [key, val] of Object.entries(obj)) {
-    const def = defsById.get(key as ShortcutActionId);
+    const def = SHORTCUT_DEFS_BY_ID.get(key as ShortcutActionId);
     if (!def || typeof val !== "string") continue;
-    const normalized = normalizeShortcutChord(val);
-    if (!normalized || !isValidShortcutChord(normalized)) continue;
+    const normalized = normalizeShortcutForDef(def, val);
+    if (!normalized || !isValidShortcutForDef(def, normalized)) continue;
     if (normalized === def.defaultChord) continue;
     candidateEntries.push([def.id, normalized]);
     candidateIds.add(def.id);
   }
 
+  const usedKey = (def: ShortcutDefinition, chord: string) =>
+    `${def.inputKind ?? "keyboard"}:${chord}`;
+
   const used = new Set<string>();
   for (const def of SHORTCUT_DEFINITIONS) {
     if (!candidateIds.has(def.id)) {
-      used.add(def.defaultChord);
+      used.add(usedKey(def, def.defaultChord));
     }
   }
   const termFindUsesCtrlF = candidateEntries.some(
     ([id, ch]) => id === "termFind" && ch === "Ctrl+F"
   );
   if (!termFindUsesCtrlF) {
-    used.add("Ctrl+F");
+    used.add("keyboard:Ctrl+F");
   }
 
   const sanitized: KeybindingOverrides = {};
   for (const [id, custom] of candidateEntries) {
-    if (used.has(custom)) {
-      const def = defsById.get(id);
-      if (def) used.add(def.defaultChord);
+    const def = SHORTCUT_DEFS_BY_ID.get(id);
+    if (!def) continue;
+    const k = usedKey(def, custom);
+    if (used.has(k)) {
+      used.add(usedKey(def, def.defaultChord));
       continue;
     }
-    used.add(custom);
+    used.add(k);
     sanitized[id] = custom;
   }
   return sanitized;

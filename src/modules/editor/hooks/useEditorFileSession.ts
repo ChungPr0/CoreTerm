@@ -20,6 +20,7 @@ import {
   detectLineEnding,
   normalizeToLf,
 } from "../utils/editorLanguage";
+import { applyEditorJump } from "./useCodeMirrorView";
 import { useEditorRemoteConnection } from "./useEditorRemoteConnection";
 
 interface UseEditorFileSessionOpts {
@@ -92,6 +93,17 @@ export function useEditorFileSession({
   const hasLoadedRef = useRef(false);
   const loadErrorRef = useRef<string | null>(null);
   const loadSeqRef = useRef(0);
+  const lastHandledJumpSeqRef = useRef<number>(0);
+  const targetLocationRef = useRef({
+    targetLine: file.targetLine,
+    targetCol: file.targetCol,
+    jumpSeq: file.jumpSeq,
+  });
+  targetLocationRef.current = {
+    targetLine: file.targetLine,
+    targetCol: file.targetCol,
+    jumpSeq: file.jumpSeq,
+  };
   const loadFileRef = useRef<(isRetry?: boolean, forceSudo?: boolean) => Promise<void>>(
     async () => {}
   );
@@ -192,6 +204,11 @@ export function useEditorFileSession({
           if (!mountedRef.current || seq !== loadSeqRef.current) return;
           onMountEditor(lfDoc, dto.readonly || userReadonlyRef.current);
           onApplyLanguage(detectedLang.id);
+          const { targetLine, targetCol, jumpSeq } = targetLocationRef.current;
+          if (viewRef.current && targetLine) {
+            applyEditorJump(viewRef.current, targetLine, targetCol);
+            lastHandledJumpSeqRef.current = jumpSeq ?? 1;
+          }
         });
       } catch (err) {
         if (!mountedRef.current || seq !== loadSeqRef.current) return;
@@ -249,10 +266,25 @@ export function useEditorFileSession({
       window.clearTimeout(timer);
       remoteConn.bumpConnectSeq();
       loadSeqRef.current += 1;
+      lastHandledJumpSeqRef.current = 0;
       onDestroyEditor();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [file.kind, file.path]);
+
+  useEffect(() => {
+    if (!hasLoadedDoc || !file.targetLine) return;
+    const seq = file.jumpSeq ?? 1;
+    if (lastHandledJumpSeqRef.current === seq) return;
+    const raf = window.requestAnimationFrame(() => {
+      const view = viewRef.current;
+      if (!view) return;
+      if (applyEditorJump(view, file.targetLine, file.targetCol)) {
+        lastHandledJumpSeqRef.current = seq;
+      }
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [file.jumpSeq, file.targetCol, file.targetLine, hasLoadedDoc, viewRef]);
 
   const saveWithOptions = useCallback(
     async (opts?: { forceSudo?: boolean; closeAfter?: boolean }): Promise<boolean> => {

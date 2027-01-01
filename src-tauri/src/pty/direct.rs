@@ -21,7 +21,7 @@ use super::events::{
 use super::manager::{DirectLaunchSpec, PtySessionManager};
 use super::session::{PtySession, READ_BUF_SIZE};
 use super::shells::default_shell_profile;
-use super::spawn::{spawn_pty, PtySpawnConfig};
+use super::spawn::{resolve_wsl_cd_arg, spawn_pty, PtySpawnConfig};
 use super::ssh::{
     handle_expect_signal, spawn_ssh_askpass_server, AskpassSessionBridge, SshAskpassContext,
     SshExpectContext,
@@ -116,13 +116,23 @@ impl PtySessionManager {
             None,
         );
 
+        let wsl_cd = if spec.is_local {
+            resolve_wsl_cd_arg(&profile, spec.req.initial_cwd.as_deref())
+        } else {
+            None
+        };
+
         let cwd = if spec.is_local {
-            spec.req
-                .initial_cwd
-                .as_deref()
-                .map(clean_display_path_str)
-                .filter(|d| std::path::Path::new(d).is_dir())
-                .or_else(|| user_home_dir().map(|p| p.to_string_lossy().into_owned()))
+            if wsl_cd.is_some() {
+                user_home_dir().map(|p| p.to_string_lossy().into_owned())
+            } else {
+                spec.req
+                    .initial_cwd
+                    .as_deref()
+                    .map(clean_display_path_str)
+                    .filter(|d| std::path::Path::new(d).is_dir())
+                    .or_else(|| user_home_dir().map(|p| p.to_string_lossy().into_owned()))
+            }
         } else {
             None
         };
@@ -189,6 +199,7 @@ impl PtySessionManager {
                 cols: spec.req.cols,
                 rows: spec.req.rows,
                 cwd: cwd.as_deref(),
+                wsl_cd: wsl_cd.as_deref(),
                 extra_env: &extra_env,
                 askpass_bridge,
             },

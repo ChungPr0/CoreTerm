@@ -20,6 +20,7 @@ import {
   applyOpenEditorTab,
   applyOpenLaunchFiles,
   applyOpenLocalFileInTab,
+  applyOpenSftpSplitAtDir,
   applySetTabShell,
   applySyncHostConfig,
   applyToggleSftpSplit,
@@ -43,6 +44,7 @@ interface TabsStoreState {
   sftpModalByTab: Record<string, boolean>;
   editorCloseSeqByTab: Record<string, number>;
   sftpRefreshSeqByHost: Record<string, number>;
+  pendingRemoteNavByTab: Record<string, { path: string; seq: number }>;
   setActiveTabId: (tabId: string | null) => void;
   startRenamingTab: (tabId: string) => void;
   cancelRenamingTab: () => void;
@@ -53,6 +55,7 @@ interface TabsStoreState {
   openMcpTab: () => string;
   openExplorerTab: (initialCwd?: string) => string;
   setExplorerCwd: (tabId: string, cwd: string) => void;
+  setSftpTabCwd: (tabId: string, cwd: string) => void;
   setSettingsSection: (tabId: string, section: SettingsCategoryId) => void;
   setEditorDirty: (tabId: string, dirty: boolean) => void;
   requestEditorClose: (tabId: string) => void;
@@ -63,6 +66,8 @@ interface TabsStoreState {
   reorderTab: (tabId: string, toIndex: number) => void;
   bumpReconnectToken: (tabId: string, source?: "tab" | "auto" | "banner") => void;
   toggleSftpSplit: (tabId: string) => void;
+  openSftpSplitAtDir: (tabId: string, remoteDir: string) => void;
+  consumePendingRemoteNav: (tabId: string, seq: number) => void;
   resizeSftpSplit: (tabId: string, ratio: number) => void;
   setSftpModalOpen: (tabId: string, open: boolean) => void;
   setSftpState: (tabId: string, sftpState: SftpConnectionState) => void;
@@ -112,6 +117,7 @@ export const useTabsStore = create<TabsStoreState>((set, get) => ({
   sftpModalByTab: {},
   editorCloseSeqByTab: {},
   sftpRefreshSeqByHost: {},
+  pendingRemoteNavByTab: {},
 
   setActiveTabId: (tabId) => set({ activeTabId: tabId }),
 
@@ -223,6 +229,21 @@ export const useTabsStore = create<TabsStoreState>((set, get) => ({
       };
     }),
 
+  setSftpTabCwd: (tabId, cwd) =>
+    set((s) => {
+      const trimmed = cwd.trim();
+      if (!trimmed) return s;
+      const target = s.tabs.find((t) => t.tabId === tabId);
+      if (!target || target.tabKind !== "sftp" || target.initialCwd === trimmed) {
+        return s;
+      }
+      return {
+        tabs: s.tabs.map((t) =>
+          t.tabId === tabId ? { ...t, initialCwd: trimmed } : t
+        ),
+      };
+    }),
+
   setSettingsSection: (tabId, section) =>
     set((s) => ({
       tabs: s.tabs.map((t) =>
@@ -255,7 +276,12 @@ export const useTabsStore = create<TabsStoreState>((set, get) => ({
   closeTab: (tabId, onDispose, onEmpty) => {
     const res = applyCloseTab(get(), tabId, onDispose);
     if (!res) return;
-    set(res.next);
+    set((s) => {
+      if (!s.pendingRemoteNavByTab[tabId]) return res.next;
+      const nextNav = { ...s.pendingRemoteNavByTab };
+      delete nextNav[tabId];
+      return { ...res.next, pendingRemoteNavByTab: nextNav };
+    });
     if (res.emptied) onEmpty?.();
   },
 
@@ -271,12 +297,22 @@ export const useTabsStore = create<TabsStoreState>((set, get) => ({
       openedSftpTabs: {},
       sftpModalByTab: {},
       editorCloseSeqByTab: {},
+      pendingRemoteNavByTab: {},
     });
   },
 
   closeOtherTabs: (keepTabId, onDispose) => {
     const next = applyCloseOtherTabs(get(), keepTabId, onDispose);
-    if (next) set(next);
+    if (next) {
+      set((s) => {
+        const keptIds = new Set(next.tabs.map((t) => t.tabId));
+        const nextNav: Record<string, { path: string; seq: number }> = {};
+        for (const [id, entry] of Object.entries(s.pendingRemoteNavByTab)) {
+          if (keptIds.has(id)) nextNav[id] = entry;
+        }
+        return { ...next, pendingRemoteNavByTab: nextNav };
+      });
+    }
   },
 
   reorderTab: (tabId, toIndex) =>
@@ -312,6 +348,26 @@ export const useTabsStore = create<TabsStoreState>((set, get) => ({
 
   toggleSftpSplit: (tabId) =>
     set((s) => applyToggleSftpSplit(s.tabs, s.openedSftpTabs, tabId) ?? s),
+
+  openSftpSplitAtDir: (tabId, remoteDir) =>
+    set((s) =>
+      applyOpenSftpSplitAtDir(
+        s.tabs,
+        s.openedSftpTabs,
+        s.pendingRemoteNavByTab,
+        tabId,
+        remoteDir
+      ) ?? s
+    ),
+
+  consumePendingRemoteNav: (tabId, seq) =>
+    set((s) => {
+      const cur = s.pendingRemoteNavByTab[tabId];
+      if (!cur || cur.seq !== seq) return s;
+      const next = { ...s.pendingRemoteNavByTab };
+      delete next[tabId];
+      return { pendingRemoteNavByTab: next };
+    }),
 
   resizeSftpSplit: (tabId, ratio) =>
     set((s) => ({
@@ -466,6 +522,7 @@ export const useTabsStore = create<TabsStoreState>((set, get) => ({
       openedSftpTabs: hydrated.openedSftpTabs,
       sftpModalByTab: {},
       editorCloseSeqByTab: {},
+      pendingRemoteNavByTab: {},
       renamingTabId: null,
     });
     for (const oldId of prevIds) {

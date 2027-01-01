@@ -80,6 +80,14 @@ export interface SftpListDirResultDto {
   entries: SftpEntryDto[];
 }
 
+export interface SftpPathInfoDto {
+  exists: boolean;
+  is_dir: boolean;
+  is_file: boolean;
+  resolved_path: string;
+  parent_dir: string;
+}
+
 export interface SftpTransferJobDto {
   job_id: string;
   tab_id: string;

@@ -4,8 +4,8 @@ use std::path::{Component, Path, PathBuf};
 use crate::core::defaults::APP_NAME;
 use crate::core::error::{CoreError, CoreResult};
 use crate::core::path_utils::{
-    clean_display_path, path_components_equal, path_components_match_or_sub,
-    validate_windows_file_name,
+    clean_display_path, lexically_normalize_path, path_components_equal,
+    path_components_match_or_sub, validate_windows_file_name,
 };
 
 fn strip_extended_prefix(path: &Path) -> PathBuf {
@@ -20,22 +20,6 @@ fn is_root_or_drive_root(path: &Path) -> bool {
     !cleaned
         .components()
         .any(|c| matches!(c, Component::Normal(_)))
-}
-
-fn lexically_normalize(path: &Path) -> PathBuf {
-    let mut out = PathBuf::new();
-    for comp in path.components() {
-        match comp {
-            Component::Prefix(p) => out.push(p.as_os_str()),
-            Component::RootDir => out.push(comp.as_os_str()),
-            Component::CurDir => {}
-            Component::ParentDir => {
-                out.pop();
-            }
-            Component::Normal(seg) => out.push(seg),
-        }
-    }
-    out
 }
 
 fn canonicalize_deepest_existing(abs_input: &Path) -> PathBuf {
@@ -92,7 +76,7 @@ fn canonicalize_deepest_existing_inner(abs_input: &Path, depth: u8) -> PathBuf {
         }
     }
 
-    lexically_normalize(abs_input)
+    lexically_normalize_path(abs_input)
 }
 
 fn resolve_target_or_parent(path: &Path) -> PathBuf {

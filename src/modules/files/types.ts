@@ -22,6 +22,14 @@ export interface LocalListDirResultDto {
   entries: LocalFsEntryDto[];
 }
 
+export interface LocalPathInfoDto {
+  exists: boolean;
+  is_dir: boolean;
+  is_file: boolean;
+  resolved_path: string;
+  parent_dir: string;
+}
+
 export interface RemoteFsEntryLike {
   name: string;
   path: string;

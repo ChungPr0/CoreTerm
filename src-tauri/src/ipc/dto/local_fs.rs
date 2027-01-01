@@ -22,3 +22,12 @@ pub struct LocalListDirResultDto {
     pub path: String,
     pub entries: Vec<LocalFsEntryDto>,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LocalPathInfoDto {
+    pub exists: bool,
+    pub is_dir: bool,
+    pub is_file: bool,
+    pub resolved_path: String,
+    pub parent_dir: String,
+}

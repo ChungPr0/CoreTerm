@@ -132,4 +132,12 @@ export const windowApi = {
   windowOpenUrl(url: string): Promise<void> {
     return invoke<void>("window_open_url", { url });
   },
+
+  windowOpenWithDefaultApp(path: string): Promise<void> {
+    return invoke<void>("window_open_with_default_app", { path });
+  },
+
+  windowRevealInExplorer(path: string): Promise<void> {
+    return invoke<void>("window_reveal_in_explorer", { path });
+  },
 };

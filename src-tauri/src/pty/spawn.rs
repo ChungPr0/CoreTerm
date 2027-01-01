@@ -24,6 +24,7 @@ pub(super) struct PtySpawnConfig<'a> {
     pub cols: u16,
     pub rows: u16,
     pub cwd: Option<&'a str>,
+    pub wsl_cd: Option<&'a str>,
     pub extra_env: &'a [(String, Zeroizing<String>)],
     pub askpass_bridge: Option<Arc<AskpassSessionBridge>>,
 }
@@ -34,14 +35,57 @@ pub(super) struct SpawnedPty {
     pub pid: Option<u32>,
 }
 
+pub(super) fn resolve_wsl_cd_arg(
+    profile: &ShellProfile,
+    initial_cwd: Option<&str>,
+) -> Option<String> {
+    if profile.kind != "wsl" || profile.args.iter().any(|a| a == "--cd") {
+        return None;
+    }
+    let trimmed = initial_cwd?.trim();
+    if trimmed.is_empty()
+        || trimmed.bytes().any(|b| b < 0x20 || b == 0x7f)
+        || trimmed.starts_with("~/")
+    {
+        return None;
+    }
+    if trimmed == "~" {
+        return Some("~".to_string());
+    }
+    if trimmed.starts_with('/') && !trimmed.starts_with("//") {
+        return Some(trimmed.to_string());
+    }
+    None
+}
+
 pub(super) fn build_pty_command(
     profile: &ShellProfile,
     cwd: Option<&str>,
+    wsl_cd: Option<&str>,
     extra_env: &[(String, Zeroizing<String>)],
 ) -> CommandBuilder {
     let mut cmd = CommandBuilder::new(&profile.executable);
-    for arg in &profile.args {
-        cmd.arg(arg);
+    if let Some(linux_dir) = wsl_cd.filter(|d| !d.trim().is_empty()) {
+        if let Some(sep_idx) = profile.args.iter().position(|a| a == "--") {
+            for arg in &profile.args[..sep_idx] {
+                cmd.arg(arg);
+            }
+            cmd.arg("--cd");
+            cmd.arg(linux_dir);
+            for arg in &profile.args[sep_idx..] {
+                cmd.arg(arg);
+            }
+        } else {
+            for arg in &profile.args {
+                cmd.arg(arg);
+            }
+            cmd.arg("--cd");
+            cmd.arg(linux_dir);
+        }
+    } else {
+        for arg in &profile.args {
+            cmd.arg(arg);
+        }
     }
     if let Some(dir) = cwd.filter(|d| !d.trim().is_empty()) {
         cmd.cwd(dir);
@@ -68,7 +112,7 @@ pub(super) fn spawn_pty(
         })
         .map_err(|e| CoreError::Pty(format!("Failed to open Windows ConPTY: {e}")))?;
 
-    let cmd = build_pty_command(cfg.profile, cfg.cwd, cfg.extra_env);
+    let cmd = build_pty_command(cfg.profile, cfg.cwd, cfg.wsl_cd, cfg.extra_env);
     let mut child = pair
         .slave
         .spawn_command(cmd)
@@ -172,6 +216,7 @@ mod tests {
                 cols: 80,
                 rows: 24,
                 cwd: None,
+                wsl_cd: None,
                 extra_env: &[],
                 askpass_bridge: None,
             },
@@ -218,6 +263,7 @@ mod tests {
                 cols: 80,
                 rows: 24,
                 cwd: None,
+                wsl_cd: None,
                 extra_env: &[],
                 askpass_bridge: None,
             },
@@ -264,5 +310,54 @@ mod tests {
 
         spawned.session.terminate();
         let _ = std::io::stdout().flush();
+    }
+
+    #[test]
+    fn resolves_wsl_cd_arg_only_for_safe_linux_paths_and_tilde() {
+        let wsl_profile = ShellProfile {
+            id: "wsl:Ubuntu".to_string(),
+            kind: "wsl".to_string(),
+            name: "WSL (Ubuntu)".to_string(),
+            executable: "wsl.exe".to_string(),
+            args: vec!["-d".to_string(), "Ubuntu".to_string()],
+        };
+        let ps_profile = ShellProfile {
+            id: "powershell".to_string(),
+            kind: "powershell".to_string(),
+            name: "PowerShell".to_string(),
+            executable: "powershell.exe".to_string(),
+            args: vec!["-NoLogo".to_string()],
+        };
+        let wsl_with_cd = ShellProfile {
+            args: vec!["-d".into(), "Ubuntu".into(), "--cd".into(), "~".into()],
+            ..wsl_profile.clone()
+        };
+
+        assert_eq!(
+            resolve_wsl_cd_arg(&wsl_profile, Some("/home/user/project")).as_deref(),
+            Some("/home/user/project")
+        );
+        assert_eq!(
+            resolve_wsl_cd_arg(&wsl_profile, Some("~")).as_deref(),
+            Some("~")
+        );
+        assert_eq!(resolve_wsl_cd_arg(&wsl_profile, Some("~/project")), None);
+        assert_eq!(resolve_wsl_cd_arg(&wsl_profile, Some(r"D:\Workspace")), None);
+        assert_eq!(
+            resolve_wsl_cd_arg(&wsl_profile, Some("/home/user\nwhoami")),
+            None
+        );
+        assert_eq!(
+            resolve_wsl_cd_arg(&wsl_profile, Some("//attacker/share")),
+            None
+        );
+        assert_eq!(
+            resolve_wsl_cd_arg(&wsl_with_cd, Some("/home/user/project")),
+            None
+        );
+        assert_eq!(
+            resolve_wsl_cd_arg(&ps_profile, Some("/home/user/project")),
+            None
+        );
     }
 }

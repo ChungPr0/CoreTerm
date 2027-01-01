@@ -4,6 +4,7 @@ pub mod clipboard;
 pub mod context_menu;
 pub mod elevated_pty;
 pub mod elevation;
+pub mod external_apps;
 pub mod ime;
 pub mod install_kind;
 pub mod job_object;

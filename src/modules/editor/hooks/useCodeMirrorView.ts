@@ -37,6 +37,26 @@ export function shouldPreventRightClickSelectionCollapse(
   return button === 2 && !selectionEmpty;
 }
 
+export function applyEditorJump(
+  view: EditorView,
+  targetLine?: number,
+  targetCol?: number
+): boolean {
+  if (!targetLine || targetLine < 1) return false;
+  const lineCount = view.state.doc.lines;
+  const clampedLine = Math.max(1, Math.min(lineCount, Math.floor(targetLine)));
+  const line = view.state.doc.line(clampedLine);
+  const rawCol = targetCol && targetCol >= 1 ? Math.floor(targetCol) : 1;
+  const clampedCol = Math.max(1, Math.min(line.length + 1, rawCol));
+  const pos = line.from + (clampedCol - 1);
+  view.dispatch({
+    selection: { anchor: pos },
+    effects: EditorView.scrollIntoView(pos, { y: "center" }),
+  });
+  view.focus();
+  return true;
+}
+
 interface UseCodeMirrorViewOpts {
   wordWrap: boolean;
   effectiveReadonly: boolean;

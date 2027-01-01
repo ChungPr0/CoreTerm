@@ -46,6 +46,8 @@ import type {
   StartupBehavior,
   TabWidthMode,
   TerminalCursorStyle,
+  TerminalLinkClickMode,
+  TerminalLinkMiddleClickMode,
   UpdateMode,
   WarnPasteMultilineMode,
 } from "../types";
@@ -72,6 +74,8 @@ export const DEFAULT_SETTINGS: AppSettingsValues = {
   terminalTrimPasteWhitespace: true,
   terminalCtrlScrollZoom: true,
   terminalDetectUrls: true,
+  terminalLinkClickMode: "menu",
+  terminalLinkMiddleClickMode: "open",
   warnCloseMultiTabs: true,
   warnPasteLarge: true,
   warnPasteMultiline: "bracketed_disabled",
@@ -208,6 +212,18 @@ function parseWarnPasteMultiline(value: unknown): WarnPasteMultilineMode {
     : "bracketed_disabled";
 }
 
+function parseTerminalLinkClickMode(value: unknown): TerminalLinkClickMode {
+  return value === "open" || value === "ctrl_only" || value === "menu"
+    ? value
+    : "menu";
+}
+
+function parseTerminalLinkMiddleClickMode(value: unknown): TerminalLinkMiddleClickMode {
+  return value === "menu" || value === "default" || value === "open"
+    ? value
+    : "open";
+}
+
 function parseStrictHostKey(value: unknown): StrictHostKeyChecking {
   return value === "YES" || value === "NO" || value === "ACCEPT_NEW"
     ? value
@@ -271,6 +287,10 @@ export function sanitizeSettings(raw: unknown): AppSettingsValues {
     terminalTrimPasteWhitespace: parseBool(parsed.terminalTrimPasteWhitespace, true),
     terminalCtrlScrollZoom: parseBool(parsed.terminalCtrlScrollZoom, true),
     terminalDetectUrls: parseBool(parsed.terminalDetectUrls, true),
+    terminalLinkClickMode: parseTerminalLinkClickMode(parsed.terminalLinkClickMode),
+    terminalLinkMiddleClickMode: parseTerminalLinkMiddleClickMode(
+      parsed.terminalLinkMiddleClickMode
+    ),
     warnCloseMultiTabs: parseBool(parsed.warnCloseMultiTabs, true),
     warnPasteLarge: parseBool(parsed.warnPasteLarge, true),
     warnPasteMultiline: parseWarnPasteMultiline(parsed.warnPasteMultiline),

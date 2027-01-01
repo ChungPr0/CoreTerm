@@ -15,6 +15,7 @@ import type {
   SftpConnectAckDto,
   SftpHostKeyPromptEventDto,
   SftpListDirResultDto,
+  SftpPathInfoDto,
   SftpStatusEventDto,
   SftpTransferConflictEventDto,
   SftpTransferJobDto,
@@ -74,6 +75,13 @@ export const sftpApi = {
       tab_id: tabId,
       path,
       use_sudo: useSudo || undefined,
+    });
+  },
+
+  sftpStat(tabId: string, path: string): Promise<SftpPathInfoDto> {
+    return invoke<SftpPathInfoDto>("sftp_stat", {
+      tab_id: tabId,
+      path,
     });
   },
 

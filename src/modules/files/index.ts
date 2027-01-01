@@ -49,5 +49,6 @@ export type {
   LocalDriveDto,
   LocalFsEntryDto,
   LocalListDirResultDto,
+  LocalPathInfoDto,
   RemoteFsEntryLike,
 } from "./types";

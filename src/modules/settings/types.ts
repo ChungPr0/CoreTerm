@@ -18,6 +18,8 @@ export type LaunchMode = "default" | "maximized" | "fullscreen";
 export type NewTabPosition = "end" | "after_current";
 export type TabWidthMode = "equal" | "title_length" | "compact";
 export type TerminalCursorStyle = "block" | "bar" | "underline";
+export type TerminalLinkClickMode = "menu" | "open" | "ctrl_only";
+export type TerminalLinkMiddleClickMode = "menu" | "open" | "default";
 export type WarnPasteMultilineMode = "bracketed_disabled" | "always" | "never";
 export type SftpDoubleClickAction = "edit" | "transfer";
 export type EditorTabSize = 2 | 4 | 8;
@@ -44,6 +46,8 @@ export interface AppSettingsValues {
   terminalTrimPasteWhitespace: boolean;
   terminalCtrlScrollZoom: boolean;
   terminalDetectUrls: boolean;
+  terminalLinkClickMode: TerminalLinkClickMode;
+  terminalLinkMiddleClickMode: TerminalLinkMiddleClickMode;
   warnCloseMultiTabs: boolean;
   warnPasteLarge: boolean;
   warnPasteMultiline: WarnPasteMultilineMode;

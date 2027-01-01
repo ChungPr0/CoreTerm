@@ -86,6 +86,7 @@ export function useSftpRemoteBrowser({
 interface UseSftpConnectionOptions {
   tabId: string;
   hostId: string;
+  initialCwd?: string;
   reconnectToken: number;
   reconnectSource?: "tab" | "auto" | "banner";
   isSplit?: boolean;
@@ -104,6 +105,7 @@ interface UseSftpConnectionOptions {
 export function useSftpConnection({
   tabId,
   hostId,
+  initialCwd,
   reconnectToken,
   reconnectSource,
   isSplit = false,
@@ -139,12 +141,14 @@ export function useSftpConnection({
   const lastErrRef = useRef<string | null>(null);
 
   const remoteRef = useRef(remoteBrowser);
+  const initialCwdRef = useRef(initialCwd);
   const onSftpStateRef = useRef(onSftpState);
   const onHydrateJobsRef = useRef(onHydrateJobs);
   const onErrorRef = useRef(onError);
 
   connStateRef.current = connState;
   remoteRef.current = remoteBrowser;
+  initialCwdRef.current = initialCwd;
   onSftpStateRef.current = onSftpState;
   onHydrateJobsRef.current = onHydrateJobs;
   onErrorRef.current = onError;
@@ -187,7 +191,13 @@ export function useSftpConnection({
       setConnState("CONNECTED");
       onSftpStateRef.current?.(tabId, "CONNECTED");
 
-      const targetRemote = remoteRef.current.cwdRef.current || ack.cwd || safeHome;
+      const pendingNav = useTabsStore.getState().pendingRemoteNavByTab[tabId];
+      const targetRemote =
+        pendingNav?.path ||
+        initialCwdRef.current?.trim() ||
+        remoteRef.current.cwdRef.current ||
+        ack.cwd ||
+        safeHome;
       const existingJobs = await sftpApi
         .sftpListTransfers(tabId)
         .catch(() => [] as SftpTransferJobDto[]);
@@ -195,6 +205,9 @@ export function useSftpConnection({
 
       onHydrateJobsRef.current(existingJobs);
       if (targetRemote) {
+        if (pendingNav) {
+          useTabsStore.getState().consumePendingRemoteNav(tabId, pendingNav.seq);
+        }
         await remoteRef.current.loadDir(targetRemote, isStale);
       }
     } catch (err) {

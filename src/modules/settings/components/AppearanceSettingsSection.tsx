@@ -3,6 +3,7 @@ import { Monitor, Moon, Palette, Sun } from "lucide-react";
 import { useI18n } from "@/shared/i18n";
 import type { ThemeMode } from "@/shared/theme";
 import { SegmentedControl, Select, Switch } from "@/shared/ui";
+import { getShortcutChord } from "@/shared/utils/shortcuts";
 import type { AppSettingsValues, NewTabPosition, TabWidthMode } from "../types";
 import {
   matchesSettingsQuery,
@@ -26,6 +27,10 @@ export const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps>
   onResetSection,
 }) => {
   const { t } = useI18n();
+  const fullscreenShortcut = getShortcutChord("toggleFullscreen", settings.keybindings);
+  const showTabsFullscreenDesc = t("settings.show_tabs_fullscreen_desc", {
+    shortcut: fullscreenShortcut,
+  });
 
   const showThemeMode = matchesSettingsQuery(
     query,
@@ -88,8 +93,9 @@ export const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps>
     t("settings.cat_appearance"),
     t("settings.group_tabs"),
     t("settings.show_tabs_fullscreen"),
-    t("settings.show_tabs_fullscreen_desc"),
-    "fullscreen full screen tab bar f11"
+    showTabsFullscreenDesc,
+    fullscreenShortcut,
+    "fullscreen full screen tab bar"
   );
 
   const anyVisible =
@@ -223,7 +229,7 @@ export const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps>
         <SettingsRow
           visible={showFullscreenTabs}
           title={t("settings.show_tabs_fullscreen")}
-          description={t("settings.show_tabs_fullscreen_desc")}
+          description={showTabsFullscreenDesc}
         >
           <Switch
             checked={settings.showTabsInFullscreen}

@@ -30,6 +30,7 @@ import {
   Switch,
   type ActionButtonSize,
 } from "../index";
+import { shouldActionModalEnterSubmit } from "../ActionModal";
 import { shouldDismissOnBackdropClick } from "../ModalShell";
 import {
   createAsyncClickController,
@@ -674,6 +675,83 @@ describe("Shared UI Form Components", () => {
       expect(closeDangerModalHtml).toContain("bg-ct-danger");
       expect(closeDangerModalHtml).toContain("lucide-x");
       expect(closeDangerModalHtml).not.toContain("lucide-trash");
+    });
+
+    it("submits ActionModal on plain Enter from non-interactive dialog elements while skipping buttons, inputs, and blocked states", () => {
+      const makeTarget = (matchesInteractive: boolean) =>
+        ({
+          closest: () => (matchesInteractive ? {} : null),
+        }) as unknown as EventTarget;
+
+      const baseEvent = {
+        key: "Enter",
+        shiftKey: false,
+        ctrlKey: false,
+        altKey: false,
+        metaKey: false,
+        defaultPrevented: false,
+        nativeEvent: { isComposing: false },
+        target: makeTarget(false),
+      };
+
+      // Plain Enter on modal panel / <pre> preview confirms immediately
+      expect(shouldActionModalEnterSubmit(baseEvent, false)).toBe(true);
+
+      // Interactive targets (buttons like Cancel/Confirm, inputs, textareas, links) defer to native handling
+      expect(
+        shouldActionModalEnterSubmit({ ...baseEvent, target: makeTarget(true) }, false)
+      ).toBe(false);
+
+      // Blocked when busy or confirmDisabled
+      expect(shouldActionModalEnterSubmit(baseEvent, true)).toBe(false);
+
+      // Ignores non-Enter keys, modifier combos, IME composition, and already-handled events
+      expect(shouldActionModalEnterSubmit({ ...baseEvent, key: "Escape" }, false)).toBe(false);
+      expect(shouldActionModalEnterSubmit({ ...baseEvent, shiftKey: true }, false)).toBe(false);
+      expect(shouldActionModalEnterSubmit({ ...baseEvent, ctrlKey: true }, false)).toBe(false);
+      expect(shouldActionModalEnterSubmit({ ...baseEvent, altKey: true }, false)).toBe(false);
+      expect(shouldActionModalEnterSubmit({ ...baseEvent, metaKey: true }, false)).toBe(false);
+      expect(
+        shouldActionModalEnterSubmit(
+          { ...baseEvent, nativeEvent: { isComposing: true } },
+          false
+        )
+      ).toBe(false);
+      expect(
+        shouldActionModalEnterSubmit({ ...baseEvent, isComposing: true }, false)
+      ).toBe(false);
+      expect(
+        shouldActionModalEnterSubmit({ ...baseEvent, defaultPrevented: true }, false)
+      ).toBe(false);
+
+      // confirmAutoFocus / cancelAutoFocus mark the preferred button with data-autofocus="true" for ModalShell
+      const confirmFocusHtml = renderToStaticMarkup(
+        React.createElement(ActionModal, {
+          isOpen: true,
+          onClose: () => {},
+          title: "Confirm Paste",
+          confirmLabel: "Paste Anyway",
+          confirmAutoFocus: true,
+          onConfirm: () => {},
+          children: "Preview",
+        })
+      );
+      expect(confirmFocusHtml).toMatch(/type="submit"[^>]*data-autofocus="true"|data-autofocus="true"[^>]*type="submit"/);
+      expect(confirmFocusHtml).not.toMatch(/type="button"[^>]*data-autofocus="true"/);
+
+      const cancelFocusHtml = renderToStaticMarkup(
+        React.createElement(ActionModal, {
+          isOpen: true,
+          onClose: () => {},
+          title: "Confirm Delete",
+          confirmVariant: "danger",
+          cancelAutoFocus: true,
+          onConfirm: () => {},
+          children: "Are you sure?",
+        })
+      );
+      expect(cancelFocusHtml).toMatch(/type="button"[^>]*data-autofocus="true"|data-autofocus="true"[^>]*type="button"/);
+      expect(cancelFocusHtml).not.toMatch(/type="submit"[^>]*data-autofocus="true"/);
     });
   });
 });

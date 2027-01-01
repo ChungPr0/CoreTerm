@@ -8,6 +8,8 @@ import {
   localParent,
   middleTruncateSegment,
   normalizeEditorPathKey,
+  normalizeLocalPath,
+  normalizePosixPath,
   normPosix,
   pathBaseName,
   posixCdCmd,
@@ -31,6 +33,16 @@ describe("formatters & path utils", () => {
     expect(normPosix("//var///log/")).toBe("/var/log");
     expect(normPosix("/")).toBe("/");
     expect(normPosix("")).toBe("");
+    expect(normalizePosixPath("/var/www/../log/./nginx.conf")).toBe("/var/log/nginx.conf");
+    expect(normalizePosixPath("~/projects/app/../api/")).toBe("~/projects/api");
+    expect(normalizePosixPath("~/../..")).toBe("~");
+    expect(normalizePosixPath("/../../etc")).toBe("/etc");
+    expect(normalizePosixPath("a/b/../c")).toBe("a/c");
+    expect(normalizeLocalPath("d:/Workspace/core_term/src/../README.md")).toBe(
+      "D:\\Workspace\\core_term\\README.md"
+    );
+    expect(normalizeLocalPath("c:\\..\\..")).toBe("C:\\");
+    expect(normalizeLocalPath("/home/user/../dev/app/")).toBe("/home/dev/app");
     expect(posixParent("/var/log")).toBe("/var");
     expect(posixParent("/var")).toBe("/");
     expect(joinRemote("/", "etc")).toBe("/etc");

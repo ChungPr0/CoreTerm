@@ -4,6 +4,7 @@ import type {
   FileWriteResultDto,
   LocalDriveDto,
   LocalListDirResultDto,
+  LocalPathInfoDto,
 } from "../types";
 
 export const localFsApi = {
@@ -54,5 +55,12 @@ export const localFsApi = {
 
   localSetHidden(paths: string[], hidden: boolean): Promise<string[]> {
     return invoke<string[]>("local_set_hidden", { paths, hidden });
+  },
+
+  localInspectPath(path: string, cwd?: string | null): Promise<LocalPathInfoDto> {
+    return invoke<LocalPathInfoDto>("local_inspect_path", {
+      path,
+      cwd: cwd ?? null,
+    });
   },
 };

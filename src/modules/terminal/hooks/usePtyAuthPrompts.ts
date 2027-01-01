@@ -45,12 +45,18 @@ export function pruneQueueByTabs<T extends { tab_id: string }>(
 }
 
 export function usePtyAuthPrompts(
-  onSpawnHostTab: (host: HostProfileSummaryDto, strategy: ConflictStrategy) => void
+  onSpawnHostTab: (
+    host: HostProfileSummaryDto,
+    strategy: ConflictStrategy,
+    initialCwd?: string
+  ) => void
 ) {
   const [authQueue, setAuthQueue] = useState<QueuedPrompt<AuthPromptDto>[]>([]);
   const [hostKeyQueue, setHostKeyQueue] = useState<QueuedPrompt<HostKeyPromptDto>[]>([]);
-  const [pendingConflictHost, setPendingConflictHost] =
-    useState<HostProfileSummaryDto | null>(null);
+  const [pendingConflictHost, setPendingConflictHost] = useState<{
+    host: HostProfileSummaryDto;
+    initialCwd?: string;
+  } | null>(null);
   const [portConflicts, setPortConflicts] = useState<PortProbeResultDto[]>([]);
 
   useEffect(() => {
@@ -98,13 +104,13 @@ export function usePtyAuthPrompts(
   }, []);
 
   const connectWithConflictCheck = useCallback(
-    async (host: HostProfileSummaryDto) => {
+    async (host: HostProfileSummaryDto, initialCwd?: string) => {
       if (host.active_port_forwards_count > 0) {
         try {
           const probe = await hostsApi.portForwardProbe(host.id);
           const conflicts = probe.filter((p) => p.status === "CONFLICT_EXTERNAL");
           if (conflicts.length > 0) {
-            setPendingConflictHost(host);
+            setPendingConflictHost({ host, initialCwd });
             setPortConflicts(conflicts);
             return;
           }
@@ -112,16 +118,16 @@ export function usePtyAuthPrompts(
           // Proceed if probe fails
         }
       }
-      onSpawnHostTab(host, "AUTO_SHARE_OR_SKIP");
+      onSpawnHostTab(host, "AUTO_SHARE_OR_SKIP", initialCwd);
     },
     [onSpawnHostTab]
   );
 
   const skipPortConflictsAndConnect = useCallback(() => {
-    const host = pendingConflictHost;
+    const pending = pendingConflictHost;
     setPortConflicts([]);
     setPendingConflictHost(null);
-    if (host) onSpawnHostTab(host, "AUTO_SHARE_OR_SKIP");
+    if (pending) onSpawnHostTab(pending.host, "AUTO_SHARE_OR_SKIP", pending.initialCwd);
   }, [onSpawnHostTab, pendingConflictHost]);
 
   const abortPortConflicts = useCallback(() => {

@@ -10,16 +10,60 @@ use super::arg_builder::{
     push_base_target_args, push_key_identity_args, push_strict_host_key_arg, validate_host_target,
 };
 
+fn looks_like_windows_drive_path(s: &str) -> bool {
+    let bytes = s.as_bytes();
+    let drive_part = if bytes.first() == Some(&b'/') {
+        &bytes[1..]
+    } else {
+        bytes
+    };
+    drive_part.len() >= 2
+        && drive_part[0].is_ascii_alphabetic()
+        && drive_part[1] == b':'
+        && (drive_part.len() == 2 || matches!(drive_part[2], b'/' | b'\\'))
+}
+
+fn build_remote_posix_cd_prefix(raw_cwd: &str) -> Option<String> {
+    let trimmed = raw_cwd.trim();
+    if trimmed.is_empty()
+        || trimmed == "~"
+        || trimmed.bytes().any(|b| b < 0x20 || b == 0x7f)
+        || looks_like_windows_drive_path(trimmed)
+    {
+        return None;
+    }
+    if let Some(rest) = trimmed.strip_prefix("~/") {
+        if rest.is_empty() {
+            return None;
+        }
+        let escaped = rest.replace('\'', r"'\''");
+        return Some(format!("cd -- \"$HOME\"/'{escaped}' 2>/dev/null"));
+    }
+    if trimmed.starts_with('/') {
+        let escaped = trimmed.replace('\'', r"'\''");
+        return Some(format!("cd -- '{escaped}' 2>/dev/null"));
+    }
+    None
+}
+
 pub struct SshCommandCompiler;
 
 impl SshCommandCompiler {
     pub fn compile_args(config: &HostFullConfigDto) -> CoreResult<Vec<OsString>> {
-        Self::compile_args_with_skipped_rules(config, &HashSet::new())
+        Self::compile_args_with_options(config, &HashSet::new(), None)
     }
 
     pub fn compile_args_with_skipped_rules(
         config: &HostFullConfigDto,
         skipped_rule_ids: &HashSet<String>,
+    ) -> CoreResult<Vec<OsString>> {
+        Self::compile_args_with_options(config, skipped_rule_ids, None)
+    }
+
+    pub fn compile_args_with_options(
+        config: &HostFullConfigDto,
+        skipped_rule_ids: &HashSet<String>,
+        initial_cwd: Option<&str>,
     ) -> CoreResult<Vec<OsString>> {
         let (host, _) = validate_host_target(config)?;
 
@@ -125,6 +169,7 @@ impl SshCommandCompiler {
             }
         }
 
+        let cd_prefix = initial_cwd.and_then(build_remote_posix_cd_prefix);
         let startup_cmd = config
             .options
             .startup_command
@@ -132,16 +177,35 @@ impl SshCommandCompiler {
             .map(str::trim)
             .filter(|s| !s.is_empty());
 
-        if let Some(cmd) = startup_cmd {
-            args.push(OsString::from("-t"));
-            args.push(OsString::from("--"));
-            args.push(OsString::from(host));
-            args.push(OsString::from(format!(
-                "{cmd}; exec ${{SHELL:-/bin/sh}} -l"
-            )));
-        } else {
-            args.push(OsString::from("--"));
-            args.push(OsString::from(host));
+        match (cd_prefix, startup_cmd) {
+            (Some(cd), Some(cmd)) => {
+                args.push(OsString::from("-t"));
+                args.push(OsString::from("--"));
+                args.push(OsString::from(host));
+                args.push(OsString::from(format!(
+                    "{cd}; {cmd}; exec ${{SHELL:-/bin/sh}} -l"
+                )));
+            }
+            (Some(cd), None) => {
+                args.push(OsString::from("-t"));
+                args.push(OsString::from("--"));
+                args.push(OsString::from(host));
+                args.push(OsString::from(format!(
+                    "{cd}; exec ${{SHELL:-/bin/sh}} -l"
+                )));
+            }
+            (None, Some(cmd)) => {
+                args.push(OsString::from("-t"));
+                args.push(OsString::from("--"));
+                args.push(OsString::from(host));
+                args.push(OsString::from(format!(
+                    "{cmd}; exec ${{SHELL:-/bin/sh}} -l"
+                )));
+            }
+            (None, None) => {
+                args.push(OsString::from("--"));
+                args.push(OsString::from(host));
+            }
         }
 
         Ok(args)

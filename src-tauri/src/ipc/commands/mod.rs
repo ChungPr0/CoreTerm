@@ -81,6 +81,7 @@ pub fn invoke_handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Sen
         sftp_elevate,
         sftp_submit_host_key,
         sftp_list_dir,
+        sftp_stat,
         sftp_create_dir,
         sftp_create_file,
         sftp_read_file,
@@ -98,6 +99,7 @@ pub fn invoke_handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Sen
         local_rename,
         local_delete,
         local_set_hidden,
+        local_inspect_path,
         sftp_upload,
         sftp_download,
         sftp_pause_transfer,
@@ -158,5 +160,7 @@ pub fn invoke_handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Sen
         window_close,
         window_hide_to_tray,
         window_open_url,
+        window_open_with_default_app,
+        window_reveal_in_explorer,
     ]
 }

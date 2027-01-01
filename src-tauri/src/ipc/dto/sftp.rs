@@ -62,6 +62,15 @@ pub struct SftpListDirResultDto {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SftpPathInfoDto {
+    pub exists: bool,
+    pub is_dir: bool,
+    pub is_file: bool,
+    pub resolved_path: String,
+    pub parent_dir: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SftpTransferJobDto {
     pub job_id: String,
     pub tab_id: String,
