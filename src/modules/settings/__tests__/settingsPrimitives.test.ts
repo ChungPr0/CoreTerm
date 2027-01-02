@@ -1,4 +1,4 @@
-import React from "react";
+﻿import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import en from "@/shared/i18n/locales/en.json";
@@ -20,7 +20,7 @@ import {
   commitNumberDraft,
   liveCommitNumberDraft,
   matchesSettingsQuery,
-} from "../components/SettingsPrimitives";
+} from "@/shared/ui";
 import { getMatchingSettingsCategories } from "../utils/settingsSearch";
 import { DEFAULT_SETTINGS } from "../utils/settingsStorage";
 

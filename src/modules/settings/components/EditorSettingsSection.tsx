@@ -1,4 +1,4 @@
-import React from "react";
+﻿import React from "react";
 import { FileCode2 } from "lucide-react";
 import {
   clampEditorFontSize,
@@ -15,7 +15,7 @@ import {
   SettingsRow,
   SettingsSectionFooter,
   SettingsSectionHeader,
-} from "./SettingsPrimitives";
+} from "@/shared/ui";
 
 interface EditorSettingsSectionProps {
   settings: AppSettingsValues;

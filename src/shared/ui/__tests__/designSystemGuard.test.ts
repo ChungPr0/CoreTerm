@@ -7,6 +7,13 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SRC_ROOT = path.resolve(HERE, "../../..");
 
 const RAW_BUTTON_RE = /<button\b/;
+const RAW_INPUT_RE = /<input\b/;
+const RAW_SELECT_TEXTAREA_RE = /<(?:select|textarea)\b/;
+const RAW_KBD_RE = /<kbd\b/;
+const ARBITRARY_Z_INDEX_RE = /\bz-\[\d+\]/;
+const RAW_HTML_TAG_START_RE =
+  /<(div|span|p|label|a|li|ul|header|footer|section|h[1-6]|svg|img|td|th|tr)(?=[\s/>])/;
+const RAW_TITLE_ATTR_RE = /\btitle\s*=/;
 const BASE_BUTTON_USAGE_RE = /\bBaseButton\b/;
 const DEPRECATED_EDIT_ICON_RE = /\bEdit[23]\b/;
 const HARDCODED_COLOR_LITERAL_RE =
@@ -108,6 +115,21 @@ function scanSemanticActionButtonViolations(files: string[]): string[] {
       if (ACTION_MODAL_RAW_CONFIRM_ICON_RE.test(tag.text)) {
         violations.push(
           `${relPath(file)}:${tag.line} -> <ActionModal> uses raw semantic confirmIcon; use confirmAction="save" | "add" | "delete" | "reset" | "close"`
+        );
+      }
+    }
+  }
+  return violations;
+}
+
+function scanRawHtmlTitleViolations(files: string[]): string[] {
+  const violations: string[] = [];
+  for (const file of files) {
+    const source = fs.readFileSync(file, "utf8");
+    for (const tag of extractOpeningTags(source, RAW_HTML_TAG_START_RE)) {
+      if (RAW_TITLE_ATTR_RE.test(tag.text)) {
+        violations.push(
+          `${relPath(file)}:${tag.line} -> <${tag.tagName}> uses native HTML title=; use data-tooltip or <Tooltip /> from @/shared/ui`
         );
       }
     }
@@ -224,6 +246,21 @@ describe("Design System & Architecture Static Guard", () => {
         '<ActionModal isOpen title="Rename" confirmIcon={<Pencil className="h-3.5 w-3.5" />} />'
       )
     ).toBe(true);
+
+    expect(RAW_SELECT_TEXTAREA_RE.test("<select value={v}>")).toBe(true);
+    expect(RAW_SELECT_TEXTAREA_RE.test("<textarea rows={3} />")).toBe(true);
+    expect(RAW_SELECT_TEXTAREA_RE.test("<Select value={v} />")).toBe(false);
+
+    expect(RAW_KBD_RE.test("<kbd>Ctrl</kbd>")).toBe(true);
+    expect(RAW_KBD_RE.test("<Kbd>Ctrl</Kbd>")).toBe(false);
+
+    expect(ARBITRARY_Z_INDEX_RE.test('className="fixed z-[90]"')).toBe(true);
+    expect(ARBITRARY_Z_INDEX_RE.test("UI_Z_INDEX.popover")).toBe(false);
+
+    const rawDivTitle = '<div\n className="truncate"\n title={url}\n>';
+    const rawTags = extractOpeningTags(rawDivTitle, RAW_HTML_TAG_START_RE);
+    expect(rawTags).toHaveLength(1);
+    expect(RAW_TITLE_ATTR_RE.test(rawTags[0].text)).toBe(true);
   });
 
   it("forbids BaseButton usage outside src/shared/ui", () => {
@@ -297,6 +334,48 @@ describe("Design System & Architecture Static Guard", () => {
     const files = collectFiles(SRC_ROOT, new Set([".ts", ".tsx"]));
     expect(files.length).toBeGreaterThan(80);
     expect(scanViolations(files, RAW_TAILWIND_COLOR_CLASS_RE)).toEqual([]);
+  });
+
+  it("forbids raw <select> and <textarea> anywhere in src (must use @/shared/ui primitives)", () => {
+    const files = collectFiles(SRC_ROOT, new Set([".ts", ".tsx"]));
+    expect(files.length).toBeGreaterThan(80);
+    expect(scanViolations(files, RAW_SELECT_TEXTAREA_RE)).toEqual([]);
+  });
+
+  it("forbids raw <kbd> outside src/shared/ui/Kbd.tsx (must use Kbd or ShortcutKeycaps)", () => {
+    const files = collectFiles(SRC_ROOT, new Set([".ts", ".tsx"])).filter(
+      (f) => relPath(f) !== "shared/ui/Kbd.tsx"
+    );
+    expect(files.length).toBeGreaterThan(80);
+    expect(scanViolations(files, RAW_KBD_RE)).toEqual([]);
+  });
+
+  it("forbids raw <input> in src/app and src/modules except documented inline allowlist", () => {
+    const allowedRawInputFiles = new Set([
+      "modules/workspace/components/CommandPalette.tsx",
+      "modules/workspace/components/TabItem.tsx",
+    ]);
+    const files = [
+      ...collectFiles(path.join(SRC_ROOT, "app"), new Set([".ts", ".tsx"])),
+      ...collectFiles(path.join(SRC_ROOT, "modules"), new Set([".ts", ".tsx"])),
+    ].filter((f) => !allowedRawInputFiles.has(relPath(f)));
+
+    expect(files.length).toBeGreaterThan(50);
+    expect(scanViolations(files, RAW_INPUT_RE)).toEqual([]);
+  });
+
+  it("forbids hardcoded arbitrary z-[...] classes outside src/shared/defaults.ts (must use UI_Z_INDEX)", () => {
+    const files = collectFiles(SRC_ROOT, new Set([".ts", ".tsx"])).filter(
+      (f) => relPath(f) !== "shared/defaults.ts"
+    );
+    expect(files.length).toBeGreaterThan(80);
+    expect(scanViolations(files, ARBITRARY_Z_INDEX_RE)).toEqual([]);
+  });
+
+  it("forbids native HTML title= on raw HTML tags across src (must use data-tooltip or <Tooltip />)", () => {
+    const files = collectFiles(SRC_ROOT, new Set([".ts", ".tsx"]));
+    expect(files.length).toBeGreaterThan(80);
+    expect(scanRawHtmlTitleViolations(files)).toEqual([]);
   });
 
   it("enforces module boundary: src/shared must never import from src/modules or src/app", () => {

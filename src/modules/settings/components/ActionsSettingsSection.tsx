@@ -1,7 +1,17 @@
-import React, { useEffect, useState } from "react";
+﻿import React, { useEffect, useState } from "react";
 import { Keyboard } from "lucide-react";
 import { useI18n } from "@/shared/i18n";
-import { ActionModal, EditButton, ResetButton } from "@/shared/ui";
+import {
+  ActionModal,
+  EditButton,
+  Kbd,
+  matchesSettingsQuery,
+  ResetButton,
+  SettingsCard,
+  SettingsRow,
+  SettingsSectionFooter,
+  SettingsSectionHeader,
+} from "@/shared/ui";
 import {
   eventToMouseClickChord,
   eventToShortcutChord,
@@ -15,13 +25,6 @@ import {
   type ShortcutDefinition,
 } from "@/shared/utils/shortcuts";
 import type { AppSettingsValues } from "../types";
-import {
-  matchesSettingsQuery,
-  SettingsCard,
-  SettingsRow,
-  SettingsSectionFooter,
-  SettingsSectionHeader,
-} from "./SettingsPrimitives";
 
 const TAB_WINDOW_ACTION_IDS: readonly ShortcutActionId[] = [
   "newTab",
@@ -197,15 +200,9 @@ export const ActionsSettingsSection: React.FC<ActionsSettingsSectionProps> = ({
               title={t("settings.shortcut_reset_one", { shortcut: def.defaultChord })}
             />
           )}
-          <kbd
-            className={`inline-flex h-6 items-center rounded-ct-md border px-2 font-mono text-[11px] font-medium ${
-              isCustomized
-                ? "border-ct-accent-border bg-ct-accent-soft text-ct-accent-fg"
-                : "border-ct-border bg-ct-surface text-ct-fg"
-            }`}
-          >
+          <Kbd size="sm" tone={isCustomized ? "accent" : "default"}>
             {activeChord}
-          </kbd>
+          </Kbd>
           <EditButton
             iconOnly
             size="2xs"
@@ -298,9 +295,9 @@ export const ActionsSettingsSection: React.FC<ActionsSettingsSectionProps> = ({
             }`}
           >
             {draftChord ? (
-              <kbd className="font-mono text-sm font-semibold text-ct-accent-fg">
+              <Kbd size="md" tone="ghost">
                 {draftChord}
-              </kbd>
+              </Kbd>
             ) : (
               <span className="text-xs text-ct-fg-subtle">
                 {t(

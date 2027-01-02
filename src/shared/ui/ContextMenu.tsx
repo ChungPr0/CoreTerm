@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { UI_Z_INDEX } from "@/shared/defaults";
+import { Badge } from "./Badge";
 import { MenuItemButton, type MenuItemTone } from "./MenuItemButton";
 
 export type ContextMenuEntry =
@@ -198,20 +199,14 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
         {(entry.badge || entry.shortcut || hasChildren) && (
           <span className="flex items-center gap-1.5 shrink-0">
             {entry.badge && (
-              <span
-                className={`inline-flex items-center gap-1 rounded-ct-xs px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide leading-none border ${
-                  entry.badge.active
-                    ? "bg-ct-success-soft border-ct-success-border text-ct-success-fg"
-                    : "bg-ct-subtle border-ct-border text-ct-fg-muted"
-                }`}
+              <Badge
+                size="xs"
+                uppercase
+                dot
+                tone={entry.badge.active ? "success" : "neutral"}
               >
-                <span
-                  className={`w-1.5 h-1.5 rounded-full ${
-                    entry.badge.active ? "bg-ct-success" : "bg-ct-fg-subtle"
-                  }`}
-                />
                 {entry.badge.text}
-              </span>
+              </Badge>
             )}
             {entry.shortcut && (
               <span className="text-[10px] font-mono text-ct-fg-subtle">

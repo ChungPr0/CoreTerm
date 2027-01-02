@@ -11,11 +11,12 @@ import {
   SaveButton,
 } from "./ActionButtons";
 import { Button, type ButtonVariant } from "./Button";
+import { ModalHeader } from "./ModalHeader";
 import { isTopmostModalPanel, ModalShell } from "./ModalShell";
 import { isPromiseLike } from "./useLockedAsyncButton";
 
 export type ActionModalTone = "primary" | "danger" | "warning" | "success" | "neutral";
-export type ActionModalSize = "sm" | "md" | "lg";
+export type ActionModalSize = "sm" | "md" | "lg" | "xl";
 export type ActionModalConfirmAction =
   | "confirm"
   | "save"
@@ -36,6 +37,7 @@ export interface ActionModalProps {
   zIndexClass?: string;
   panelClassName?: string;
   contentClassName?: string;
+  scrollable?: boolean;
   closeOnBackdrop?: boolean;
   closeOnEscape?: boolean;
   showCloseButton?: boolean;
@@ -93,18 +95,11 @@ export function shouldActionModalEnterSubmit(
   return true;
 }
 
-const TONE_CLASSES: Record<ActionModalTone, string> = {
-  primary: "bg-ct-accent-soft text-ct-accent-fg border border-ct-accent-border",
-  danger: "bg-ct-danger-soft text-ct-danger-fg border border-ct-danger-border",
-  warning: "bg-ct-warning-soft text-ct-warning-fg border border-ct-warning-border",
-  success: "bg-ct-success-soft text-ct-success-fg border border-ct-success-border",
-  neutral: "bg-ct-subtle text-ct-fg-muted border border-ct-border",
-};
-
 const SIZE_CLASSES: Record<ActionModalSize, string> = {
   sm: "max-w-sm",
   md: "max-w-md",
   lg: "max-w-lg",
+  xl: "max-w-2xl",
 };
 
 export const ActionModal: React.FC<ActionModalProps> = ({
@@ -119,6 +114,7 @@ export const ActionModal: React.FC<ActionModalProps> = ({
   zIndexClass = UI_Z_INDEX.modal,
   panelClassName = "",
   contentClassName = "",
+  scrollable = false,
   closeOnBackdrop = true,
   closeOnEscape = true,
   showCloseButton = true,
@@ -308,34 +304,25 @@ export const ActionModal: React.FC<ActionModalProps> = ({
   };
 
   const headerContent = (
-    <div
-      data-tauri-drag-region="deep"
-      className="flex items-start justify-between gap-3 border-b border-ct-border-subtle px-4 py-3 shrink-0"
-    >
-      <div className="flex items-start gap-2.5 min-w-0">
-        {icon && (
-          <div className={`mt-0.5 rounded-ct-sm p-1.5 shrink-0 ${TONE_CLASSES[iconTone]}`}>
-            {icon}
-          </div>
-        )}
-        <div className="min-w-0">
-          <h3 className="text-sm font-semibold text-ct-fg leading-snug">{title}</h3>
-          {subtitle && (
-            <p className="mt-0.5 text-xs text-ct-fg-muted leading-normal break-words">
-              {subtitle}
-            </p>
-          )}
-        </div>
-      </div>
-
-      {showCloseButton && (
-        <CloseButton disabled={isBusy} onClick={onClose} />
-      )}
-    </div>
+    <ModalHeader
+      title={title}
+      subtitle={subtitle}
+      icon={icon}
+      iconTone={iconTone}
+      onClose={onClose}
+      showCloseButton={showCloseButton}
+      closeDisabled={isBusy}
+    />
   );
 
   const bodyContent = (
-    <div className={`space-y-3 p-4 text-xs ${contentClassName}`}>{children}</div>
+    <div
+      className={`space-y-3 p-4 text-xs ${
+        scrollable ? "overflow-y-auto min-h-0 flex-1" : ""
+      } ${contentClassName}`.trim()}
+    >
+      {children}
+    </div>
   );
 
   const footerContent = footer ? (
@@ -378,7 +365,7 @@ export const ActionModal: React.FC<ActionModalProps> = ({
       zIndexClass={zIndexClass}
       backdropClassName="bg-ct-backdrop backdrop-blur-sm"
       containerClassName="select-none items-center justify-center p-4"
-      panelClassName={`w-full ${SIZE_CLASSES[size]} rounded-ct-xl border border-ct-border bg-ct-surface text-ct-fg shadow-ct-modal overflow-hidden flex flex-col ${panelClassName}`}
+      panelClassName={`w-full ${SIZE_CLASSES[size]} ${scrollable ? "max-h-full" : ""} rounded-ct-xl border border-ct-border bg-ct-surface text-ct-fg shadow-ct-modal overflow-hidden flex flex-col ${panelClassName}`}
     >
       {hasForm ? (
         <form

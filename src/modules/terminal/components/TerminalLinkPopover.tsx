@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React from "react";
 import { ExternalLink, FolderSync, Settings } from "lucide-react";
 import { UI_Z_INDEX } from "@/shared/defaults";
 import { useI18n } from "@/shared/i18n";
@@ -7,7 +7,8 @@ import {
   IconButton,
   MenuItemButton,
   PathDisplay,
-  useIsomorphicLayoutEffect,
+  PopoverMenu,
+  ShortcutKeycaps,
 } from "@/shared/ui";
 
 export type TranslateFn = (key: string, params?: Record<string, string | number>) => string;
@@ -152,22 +153,6 @@ export function buildTerminalLinkPopoverActions(
   }
 }
 
-function clampPopoverPosition(
-  rawX: number,
-  rawY: number,
-  width: number,
-  height: number
-): { left: number; top: number } {
-  const pad = 8;
-  const offsetY = 8;
-  const fitsBelow = rawY + offsetY + height + pad <= window.innerHeight;
-  const preferredTop = fitsBelow ? rawY + offsetY : rawY - height - offsetY;
-  return {
-    left: Math.max(pad, Math.min(rawX, window.innerWidth - width - pad)),
-    top: Math.max(pad, Math.min(preferredTop, window.innerHeight - height - pad)),
-  };
-}
-
 interface TerminalLinkPopoverProps {
   popover: TerminalLinkPopoverState;
   onClose: () => void;
@@ -180,77 +165,20 @@ export const TerminalLinkPopover: React.FC<TerminalLinkPopoverProps> = ({
   onOpenSettings,
 }) => {
   const { t } = useI18n();
-  const cardRef = useRef<HTMLDivElement | null>(null);
-  const [coords, setCoords] = useState<{ left: number; top: number }>({
-    left: popover.x,
-    top: popover.y + 8,
-  });
-
-  useIsomorphicLayoutEffect(() => {
-    const el = cardRef.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    setCoords(clampPopoverPosition(popover.x, popover.y, rect.width, rect.height));
-  }, [popover.x, popover.y, popover.actions.length, popover.target, popover.locationSuffix]);
-
-  useEffect(() => {
-    const armClickSwallow = () => {
-      const swallowClick = (ev: MouseEvent) => {
-        ev.preventDefault();
-        ev.stopPropagation();
-      };
-      const disarm = () => {
-        window.setTimeout(() => {
-          window.removeEventListener("click", swallowClick, true);
-        }, 50);
-      };
-      window.addEventListener("click", swallowClick, true);
-      window.addEventListener("pointerup", disarm, { capture: true, once: true });
-      window.addEventListener("pointercancel", disarm, { capture: true, once: true });
-      window.addEventListener("blur", disarm, { once: true });
-    };
-
-    const onPointerDown = (e: PointerEvent) => {
-      const target = e.target as Node;
-      if (!cardRef.current?.contains(target)) {
-        if (e.button === 0) {
-          e.preventDefault();
-          e.stopPropagation();
-          armClickSwallow();
-        }
-        onClose();
-      }
-    };
-
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        e.stopPropagation();
-        onClose();
-      }
-    };
-
-    const onBlur = () => onClose();
-
-    window.addEventListener("pointerdown", onPointerDown, true);
-    window.addEventListener("keydown", onKeyDown, true);
-    window.addEventListener("blur", onBlur);
-    return () => {
-      window.removeEventListener("pointerdown", onPointerDown, true);
-      window.removeEventListener("keydown", onKeyDown, true);
-      window.removeEventListener("blur", onBlur);
-    };
-  }, [onClose]);
 
   return (
-    <div
-      ref={cardRef}
-      style={{ left: coords.left, top: coords.top }}
+    <PopoverMenu
+      isOpen
+      onClose={onClose}
+      anchorPoint={{ x: popover.x, y: popover.y }}
+      surface="glass"
+      swallowOutsideClick
+      closeOnBlur
       onContextMenu={(e) => {
         e.preventDefault();
         e.stopPropagation();
       }}
-      className={`fixed ${UI_Z_INDEX.contextMenu} w-[396px] max-w-[calc(100vw-16px)] rounded-ct-xl border border-ct-border bg-ct-elevated/95 backdrop-blur-md shadow-ct-popover text-xs select-none animate-menu-in overflow-hidden`}
+      className={`${UI_Z_INDEX.contextMenu} w-[396px] max-w-[calc(100vw-16px)] text-xs select-none overflow-hidden`}
     >
       <div className="flex items-start justify-between gap-2 border-b border-ct-border-subtle px-3 py-2.5">
         {popover.pathKind ? (
@@ -268,7 +196,7 @@ export const TerminalLinkPopover: React.FC<TerminalLinkPopoverProps> = ({
         ) : (
           <div
             className="min-w-0 flex-1 break-all font-mono text-[11px] leading-snug text-ct-fg-muted line-clamp-3"
-            title={popover.target}
+            data-tooltip={popover.target}
           >
             {popover.target}
           </div>
@@ -313,22 +241,11 @@ export const TerminalLinkPopover: React.FC<TerminalLinkPopoverProps> = ({
               <span className="truncate font-medium">{action.label}</span>
             </span>
             {action.keycaps && action.keycaps.length > 0 && (
-              <span className="flex shrink-0 items-center gap-1">
-                {action.keycaps.map((cap, idx) => (
-                  <React.Fragment key={cap}>
-                    {idx > 0 && (
-                      <span className="text-[10px] text-ct-fg-subtle">+</span>
-                    )}
-                    <kbd className="inline-flex items-center justify-center rounded-ct-xs border border-ct-border bg-ct-subtle px-1.5 py-0.5 font-mono text-[10px] leading-none text-ct-fg-muted">
-                      {cap}
-                    </kbd>
-                  </React.Fragment>
-                ))}
-              </span>
+              <ShortcutKeycaps shortcut={action.keycaps} size="xs" tone="muted" />
             )}
           </MenuItemButton>
         ))}
       </div>
-    </div>
+    </PopoverMenu>
   );
 };

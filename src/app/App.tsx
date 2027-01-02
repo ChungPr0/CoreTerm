@@ -1,4 +1,5 @@
 import React, { Suspense, lazy, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { UI_Z_INDEX } from "@/shared/defaults";
 import type { SettingsCategoryId } from "@/shared/types/ipc";
 import { useI18n } from "@/shared/i18n";
 import { useGlobalShortcuts } from "@/shared/hooks/useGlobalShortcuts";
@@ -334,7 +335,7 @@ export const App: React.FC = () => {
       {lifecycle.hideStaticTabBar && !lifecycle.fullscreenBarPeek && !hasModalOpen && (
         <div
           onMouseEnter={() => lifecycle.setFullscreenBarPeek(true)}
-          className="fixed top-0 left-0 right-0 z-[85] h-1.5"
+          className={`fixed top-0 left-0 right-0 ${UI_Z_INDEX.popover} h-1.5`}
         />
       )}
 
@@ -343,7 +344,7 @@ export const App: React.FC = () => {
           onMouseLeave={() => {
             if (!contextMenu && !sessions.renamingTabId) lifecycle.setFullscreenBarPeek(false);
           }}
-          className="fixed top-0 left-0 right-0 z-[88] shadow-ct-popover"
+          className={`fixed top-0 left-0 right-0 ${UI_Z_INDEX.fullscreenTabBar} shadow-ct-popover`}
         >
           {tabBarNode}
         </div>

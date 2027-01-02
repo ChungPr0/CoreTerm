@@ -1,4 +1,4 @@
-import React from "react";
+﻿import React from "react";
 import { TerminalSquare } from "lucide-react";
 import {
   clampTermFontSize,
@@ -24,7 +24,7 @@ import {
   SettingsRow,
   SettingsSectionFooter,
   SettingsSectionHeader,
-} from "./SettingsPrimitives";
+} from "@/shared/ui";
 
 interface TerminalSettingsSectionProps {
   settings: AppSettingsValues;

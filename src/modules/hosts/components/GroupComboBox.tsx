@@ -1,5 +1,6 @@
 import React, { useRef } from "react";
 import { Check, ChevronDown } from "lucide-react";
+import { UI_Z_INDEX } from "@/shared/defaults";
 import { useI18n } from "@/shared/i18n";
 import { IconButton, Input, MenuItemButton, PopoverMenu } from "@/shared/ui";
 
@@ -95,9 +96,10 @@ export const GroupComboBox: React.FC<GroupComboBoxProps> = ({
         onClose={() => onOpenChange(false)}
         anchorRef={comboRef}
         portal
+        surface="elevated"
         matchAnchorWidth
         maxHeightPx={192}
-        className="z-[90] rounded-ct-lg bg-ct-elevated border border-ct-border shadow-ct-popover p-1 overflow-y-auto select-none"
+        className={`${UI_Z_INDEX.modalPopover} p-1 overflow-y-auto select-none`}
       >
         {existingGroups.map((g, idx) => {
           const isSelected = g.trim().toLowerCase() === value.trim().toLowerCase();

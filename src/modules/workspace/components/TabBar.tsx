@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ArrowUpCircle, Loader2, Menu, Plug, PowerOff, Settings, Shield } from "lucide-react";
+import { UI_Z_INDEX } from "@/shared/defaults";
 import type {
   SettingsCategoryId,
   ShellProfile,
@@ -156,7 +157,7 @@ export const TabBar: React.FC<TabBarProps> = ({
         e.stopPropagation();
         onContextMenuTabBar(e);
       }}
-      className="h-9 bg-ct-titlebar border-b border-ct-border flex items-center select-none shrink-0 relative z-[80]"
+      className={`h-9 bg-ct-titlebar border-b border-ct-border flex items-center select-none shrink-0 relative ${UI_Z_INDEX.tabBar}`}
     >
       <IconButton
         size="md"

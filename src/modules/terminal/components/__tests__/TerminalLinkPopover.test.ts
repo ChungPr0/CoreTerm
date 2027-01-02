@@ -148,8 +148,8 @@ describe("buildTerminalLinkPopoverActions", () => {
         onOpenSettings: vi.fn(),
       })
     );
-    expect(urlHtml).toContain('title="https://example.com/docs"');
-    expect(urlHtml).not.toContain('data-tooltip="https://example.com/docs"');
+    expect(urlHtml).toContain('data-tooltip="https://example.com/docs"');
+    expect(urlHtml).not.toContain('title="https://example.com/docs"');
   });
 
   it("renders custom primaryKeycaps and externalKeycaps when provided", () => {

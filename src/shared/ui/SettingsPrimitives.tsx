@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/shared/i18n";
-import { Input, ResetButton } from "@/shared/ui";
+import { ResetButton } from "./ActionButtons";
+import { Input } from "./Input";
 
 function normalizeSearchText(value: string): string {
   return value
@@ -22,7 +23,7 @@ export function matchesSettingsQuery(
   return tokens.every((tok) => haystack.includes(tok));
 }
 
-interface SettingsSectionHeaderProps {
+export interface SettingsSectionHeaderProps {
   icon: React.ReactNode;
   title: string;
   description: string;
@@ -48,7 +49,7 @@ export const SettingsSectionHeader: React.FC<SettingsSectionHeaderProps> = ({
   );
 };
 
-interface SettingsCardProps {
+export interface SettingsCardProps {
   title?: string;
   headerAction?: React.ReactNode;
   children: React.ReactNode;
@@ -85,7 +86,7 @@ export const SettingsCard: React.FC<SettingsCardProps> = ({
   );
 };
 
-interface SettingsRowProps {
+export interface SettingsRowProps {
   title: string;
   description?: string;
   visible?: boolean;
@@ -126,7 +127,7 @@ export const SettingsRow: React.FC<SettingsRowProps> = ({
   );
 };
 
-interface SettingsSectionFooterProps {
+export interface SettingsSectionFooterProps {
   visible?: boolean;
   onResetSection?: () => void;
   onRequestResetAll?: () => void;
@@ -156,7 +157,7 @@ export const SettingsSectionFooter: React.FC<SettingsSectionFooterProps> = ({
   );
 };
 
-interface SettingsNumberInputProps {
+export interface SettingsNumberInputProps {
   value: number;
   min: number;
   max: number;

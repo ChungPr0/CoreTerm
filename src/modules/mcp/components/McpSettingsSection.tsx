@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+﻿import React, { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Check, Code2, Plug, ShieldOff } from "lucide-react";
 import { useI18n } from "@/shared/i18n";
 import {
@@ -16,7 +16,7 @@ import {
   SettingsCard,
   SettingsRow,
   SettingsSectionHeader,
-} from "@/modules/settings/components/SettingsPrimitives";
+} from "@/shared/ui";
 import { useMcpStore } from "../hooks/useMcpStore";
 
 interface McpSettingsSectionProps {

@@ -1,10 +1,10 @@
-import type { SettingsCategoryId, ShellProfile } from "@/shared/types/ipc";
+﻿import type { SettingsCategoryId, ShellProfile } from "@/shared/types/ipc";
 import {
   getShortcutChord,
   SHORTCUT_DEFINITIONS,
   type KeybindingOverrides,
 } from "@/shared/utils/shortcuts";
-import { matchesSettingsQuery } from "../components/SettingsPrimitives";
+import { matchesSettingsQuery } from "@/shared/ui";
 
 interface SettingsSearchOptions {
   activeCategory: SettingsCategoryId;

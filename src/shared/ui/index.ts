@@ -37,6 +37,12 @@ export {
   type AlertApi,
   type AlertKind,
 } from "./AlertProvider";
+export {
+  Badge,
+  type BadgeProps,
+  type BadgeSize,
+  type BadgeTone,
+} from "./Badge";
 export { BaseButton, type BaseButtonProps } from "./BaseButton";
 export { BreadcrumbItem, type BreadcrumbItemProps } from "./BreadcrumbItem";
 export { Button, type ButtonProps, type ButtonVariant, type ButtonSize } from "./Button";
@@ -59,13 +65,33 @@ export {
 } from "./IconButton";
 export { Input, type InputProps } from "./Input";
 export {
+  Kbd,
+  ShortcutKeycaps,
+  normalizeKeycapTokens,
+  type KbdProps,
+  type KbdSize,
+  type KbdTone,
+  type ShortcutKeycapsProps,
+} from "./Kbd";
+export {
   MenuItemButton,
   type MenuItemButtonProps,
   type MenuItemTone,
 } from "./MenuItemButton";
+export {
+  ModalHeader,
+  type ModalHeaderProps,
+  type ModalHeaderTone,
+} from "./ModalHeader";
 export { ModalShell } from "./ModalShell";
 export { PathDisplay, type PathDisplayProps } from "./PathDisplay";
-export { PopoverMenu } from "./PopoverMenu";
+export {
+  PopoverMenu,
+  type PopoverAnchorPoint,
+  type PopoverAnchorRect,
+  type PopoverMenuProps,
+  type PopoverSurface,
+} from "./PopoverMenu";
 export { ReconnectBanner, type ReconnectBannerProps } from "./ReconnectBanner";
 export {
   SegmentedControl,
@@ -73,6 +99,21 @@ export {
   type SegmentOption,
 } from "./SegmentedControl";
 export { Select, type SelectProps, type SelectOption } from "./Select";
+export {
+  SettingsCard,
+  SettingsNumberInput,
+  SettingsRow,
+  SettingsSectionFooter,
+  SettingsSectionHeader,
+  commitNumberDraft,
+  liveCommitNumberDraft,
+  matchesSettingsQuery,
+  type SettingsCardProps,
+  type SettingsNumberInputProps,
+  type SettingsRowProps,
+  type SettingsSectionFooterProps,
+  type SettingsSectionHeaderProps,
+} from "./SettingsPrimitives";
 export { ShellIcon, type ShellIconProps } from "./ShellIcon";
 export { SplitDivider, type SplitDividerProps } from "./SplitDivider";
 export { Switch, type SwitchProps, type SwitchTone } from "./Switch";

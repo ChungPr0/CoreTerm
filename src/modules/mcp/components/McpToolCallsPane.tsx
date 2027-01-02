@@ -262,13 +262,13 @@ export const McpToolCallsPane: React.FC<McpToolCallsPaneProps> = ({
                       {formatTime(item.timestamp_ms)}
                     </td>
                     <td
-                      title={shortTool}
+                      data-tooltip={shortTool}
                       className="border-b border-ct-border-subtle py-1 px-2.5 font-medium text-ct-fg truncate max-w-[240px]"
                     >
                       {shortTool}
                     </td>
                     <td
-                      title={clientLabel}
+                      data-tooltip={clientLabel}
                       className="border-b border-ct-border-subtle py-1 px-2.5 truncate max-w-[160px]"
                     >
                       {clientLabel}
@@ -284,7 +284,7 @@ export const McpToolCallsPane: React.FC<McpToolCallsPaneProps> = ({
                       {item.duration_ms} ms
                     </td>
                     <td
-                      title={item.target || undefined}
+                      data-tooltip={item.target || undefined}
                       className="border-b border-ct-border-subtle py-1 px-2.5 truncate max-w-[160px] text-ct-fg-muted"
                     >
                       {item.target || "—"}

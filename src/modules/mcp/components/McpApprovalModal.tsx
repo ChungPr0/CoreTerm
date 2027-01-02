@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { AlertTriangle, Clock, EyeOff, ShieldAlert, ShieldCheck } from "lucide-react";
+import { UI_Z_INDEX } from "@/shared/defaults";
 import { useI18n } from "@/shared/i18n";
 import { Button, CancelButton, CloseButton, CopyButton, ModalShell } from "@/shared/ui";
 import { mcpApi, type McpApprovalDecision, type McpApprovalRequestDto } from "../api/mcpApi";
@@ -301,7 +302,7 @@ export const McpApprovalModal: React.FC<McpApprovalModalProps> = ({
         void onResolve(request.request_id, "deny");
       }}
       closeOnBackdrop={false}
-      zIndexClass="z-[95]"
+      zIndexClass={UI_Z_INDEX.criticalModal}
       panelClassName="w-full max-w-lg bg-ct-panel border border-ct-border rounded-ct-xl shadow-ct-modal overflow-hidden"
     >
       <McpApprovalCard request={request} queueCount={queueCount} onResolve={onResolve} />

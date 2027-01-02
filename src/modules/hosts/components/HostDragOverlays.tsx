@@ -1,10 +1,10 @@
 import React from "react";
 import { ArrowRight, Folder, KeyRound, Lock } from "lucide-react";
+import { UI_Z_INDEX } from "@/shared/defaults";
 import type { HostDragPreview } from "../hooks/useHostDrag";
 import type { GroupDragPreview } from "../hooks/useGroupDrag";
 
-const DRAG_PREVIEW_PILL_CLASS =
-  "fixed z-[120] pointer-events-none flex items-center gap-2 px-2.5 py-1.5 rounded-ct-lg bg-ct-elevated border border-ct-accent-border shadow-ct-popover text-xs select-none";
+const DRAG_PREVIEW_PILL_CLASS = `fixed ${UI_Z_INDEX.dragOverlay} pointer-events-none flex items-center gap-2 px-2.5 py-1.5 rounded-ct-lg bg-ct-elevated border border-ct-accent-border shadow-ct-popover text-xs select-none`;
 
 interface HostDragOverlaysProps {
   dragPreview: HostDragPreview | null;

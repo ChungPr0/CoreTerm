@@ -5,6 +5,7 @@ import { BUTTON_MIN_SPIN_MS } from "@/shared/defaults";
 import {
   ActionModal,
   AddButton,
+  Badge,
   BaseButton,
   BreadcrumbItem,
   Button,
@@ -16,8 +17,12 @@ import {
   EditButton,
   IconButton,
   Input,
+  Kbd,
   MenuItemButton,
+  ModalHeader,
+  normalizeKeycapTokens,
   PathDisplay,
+  PopoverMenu,
   ReconnectButton,
   RefreshButton,
   ResetButton,
@@ -26,6 +31,10 @@ import {
   SaveButton,
   SegmentedControl,
   Select,
+  SettingsCard,
+  SettingsRow,
+  SettingsSectionHeader,
+  ShortcutKeycaps,
   SplitDivider,
   Switch,
   type ActionButtonSize,
@@ -752,6 +761,90 @@ describe("Shared UI Form Components", () => {
       );
       expect(cancelFocusHtml).toMatch(/type="button"[^>]*data-autofocus="true"|data-autofocus="true"[^>]*type="button"/);
       expect(cancelFocusHtml).not.toMatch(/type="submit"[^>]*data-autofocus="true"/);
+    });
+  });
+
+  describe("Kbd, ShortcutKeycaps, Badge, ModalHeader & PopoverMenu", () => {
+    it("normalizes shortcut keycaps with literal Shift (never ⇧) and Ctrl before Shift", () => {
+      expect(normalizeKeycapTokens("⇧+Ctrl+Click")).toEqual(["Ctrl", "Shift", "Click"]);
+      expect(normalizeKeycapTokens(["Shift", "Ctrl", "Click"])).toEqual([
+        "Ctrl",
+        "Shift",
+        "Click",
+      ]);
+      expect(normalizeKeycapTokens("Ctrl+Alt+Shift+K")).toEqual([
+        "Ctrl",
+        "Alt",
+        "Shift",
+        "K",
+      ]);
+
+      const capsHtml = renderToStaticMarkup(
+        React.createElement(ShortcutKeycaps, { shortcut: ["⇧", "Ctrl", "Click"] })
+      );
+      expect(capsHtml).toContain(">Ctrl</kbd>");
+      expect(capsHtml).toContain(">Shift</kbd>");
+      expect(capsHtml).toContain(">Click</kbd>");
+      expect(capsHtml).not.toContain("⇧");
+      expect(capsHtml.indexOf(">Ctrl</kbd>")).toBeLessThan(
+        capsHtml.indexOf(">Shift</kbd>")
+      );
+
+      const singleHtml = renderToStaticMarkup(
+        React.createElement(Kbd, { size: "sm", tone: "accent" }, "Ctrl+Shift+T")
+      );
+      expect(singleHtml).toContain(">Ctrl+Shift+T</kbd>");
+      expect(singleHtml).toContain("bg-ct-accent-soft");
+    });
+
+    it("renders Badge tones, uppercase, mono, and dot indicators", () => {
+      const badgeHtml = renderToStaticMarkup(
+        React.createElement(
+          Badge,
+          { tone: "success", size: "xs", uppercase: true, mono: true, dot: true },
+          "LOCAL"
+        )
+      );
+      expect(badgeHtml).toContain("bg-ct-success-soft");
+      expect(badgeHtml).toContain("border-ct-success-border");
+      expect(badgeHtml).toContain("font-mono");
+      expect(badgeHtml).toContain("uppercase");
+      expect(badgeHtml).toContain("rounded-full");
+      expect(badgeHtml).toContain("LOCAL");
+    });
+
+    it("renders ModalHeader with drag region, icon tone, and CloseButton", () => {
+      const headerHtml = renderToStaticMarkup(
+        React.createElement(ModalHeader, {
+          title: "Key Vault",
+          subtitle: "Manage keys",
+          iconTone: "success",
+          icon: React.createElement("span", null, "K"),
+          onClose: () => {},
+        })
+      );
+      expect(headerHtml).toContain('data-tauri-drag-region="deep"');
+      expect(headerHtml).toContain("Key Vault");
+      expect(headerHtml).toContain("Manage keys");
+      expect(headerHtml).toContain("bg-ct-success-soft");
+    });
+
+    it("renders PopoverMenu with anchorPoint and surface variants and exports SettingsPrimitives", () => {
+      const popHtml = renderToStaticMarkup(
+        React.createElement(PopoverMenu, {
+          isOpen: true,
+          onClose: () => {},
+          anchorPoint: { x: 40, y: 80 },
+          surface: "glass",
+          children: "Menu",
+        })
+      );
+      expect(popHtml).toContain('data-popover-menu="true"');
+      expect(popHtml).toContain("backdrop-blur-md");
+      expect(popHtml).toContain("left:40px");
+      expect(SettingsCard).toBeDefined();
+      expect(SettingsRow).toBeDefined();
+      expect(SettingsSectionHeader).toBeDefined();
     });
   });
 });

@@ -129,7 +129,7 @@ export const SftpOverlays: React.FC<SftpOverlaysProps> = ({
                   ? "bg-ct-accent-soft text-ct-accent-fg"
                   : "bg-ct-success-soft text-ct-success-fg"
               }`}
-              title={dragPreview.targetDirName || undefined}
+              data-tooltip={dragPreview.targetDirName || undefined}
             >
               {dragPreview.targetDirName
                 ? `→ ${dragPreview.targetDirName}`

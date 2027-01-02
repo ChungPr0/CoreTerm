@@ -1,4 +1,4 @@
-import React from "react";
+﻿import React from "react";
 import { Monitor, Moon, Palette, Sun } from "lucide-react";
 import { useI18n } from "@/shared/i18n";
 import type { ThemeMode } from "@/shared/theme";
@@ -11,7 +11,7 @@ import {
   SettingsRow,
   SettingsSectionFooter,
   SettingsSectionHeader,
-} from "./SettingsPrimitives";
+} from "@/shared/ui";
 
 interface AppearanceSettingsSectionProps {
   settings: AppSettingsValues;
