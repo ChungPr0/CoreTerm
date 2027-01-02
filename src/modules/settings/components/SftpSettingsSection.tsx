@@ -1,4 +1,4 @@
-import React from "react";
+﻿import React from "react";
 import { FolderSync } from "lucide-react";
 import { useI18n } from "@/shared/i18n";
 import type { SftpConflictPolicy } from "@/shared/types/ipc";
@@ -10,7 +10,7 @@ import {
   SettingsRow,
   SettingsSectionFooter,
   SettingsSectionHeader,
-} from "./SettingsPrimitives";
+} from "@/shared/ui";
 
 interface SftpSettingsSectionProps {
   settings: AppSettingsValues;

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+﻿import React, { useEffect, useState } from "react";
 import {
   FolderOpen,
   Terminal as TerminalIcon,
@@ -23,7 +23,7 @@ import {
   parseShellArgs,
   shellNameFromPath,
 } from "@/modules/terminal/hooks/useShellsStore";
-import { SettingsCard } from "./SettingsPrimitives";
+import { SettingsCard } from "@/shared/ui";
 
 interface CustomShellsSectionProps {
   customShells: ShellProfile[];

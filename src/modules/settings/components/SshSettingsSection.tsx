@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+﻿import React, { useEffect, useRef, useState } from "react";
 import { KeyRound, Shield } from "lucide-react";
 import {
   clampSshKeepAlive,
@@ -21,7 +21,7 @@ import {
   SettingsRow,
   SettingsSectionFooter,
   SettingsSectionHeader,
-} from "./SettingsPrimitives";
+} from "@/shared/ui";
 
 interface SshSettingsSectionProps {
   settings: AppSettingsValues;

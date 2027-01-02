@@ -1,4 +1,4 @@
-import React from "react";
+﻿import React from "react";
 import { MousePointerClick } from "lucide-react";
 import { useI18n } from "@/shared/i18n";
 import { Select, Switch } from "@/shared/ui";
@@ -15,7 +15,7 @@ import {
   SettingsRow,
   SettingsSectionFooter,
   SettingsSectionHeader,
-} from "./SettingsPrimitives";
+} from "@/shared/ui";
 
 interface InteractionSettingsSectionProps {
   settings: AppSettingsValues;

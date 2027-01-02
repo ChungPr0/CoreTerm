@@ -4,9 +4,9 @@ import type { HostFullConfigDto } from "../types";
 import { useI18n } from "@/shared/i18n";
 import {
   CancelButton,
-  CloseButton,
   ConfirmDeleteModal,
   Input,
+  ModalHeader,
   ModalShell,
   SaveButton,
 } from "@/shared/ui";
@@ -62,20 +62,12 @@ export const HostModal: React.FC<HostModalProps> = ({
         positionClassName="fixed inset-0"
         panelClassName="bg-ct-surface border border-ct-border text-ct-fg rounded-ct-xl shadow-ct-modal w-full max-w-2xl overflow-hidden flex flex-col max-h-full select-none"
       >
-        <div
-          data-tauri-drag-region="deep"
-          className="flex items-center justify-between gap-3 border-b border-ct-border-subtle px-4 py-3 shrink-0"
-        >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="rounded-ct-sm p-1.5 shrink-0 bg-ct-accent-soft text-ct-accent-fg border border-ct-accent-border">
-              <Server className="h-4 w-4" />
-            </div>
-            <h3 className="text-sm font-semibold text-ct-fg leading-snug">
-              {editingHost ? t("host.edit") : t("host.create")}
-            </h3>
-          </div>
-          <CloseButton onClick={onClose} />
-        </div>
+        <ModalHeader
+          title={editingHost ? t("host.edit") : t("host.create")}
+          icon={<Server className="h-4 w-4" />}
+          iconTone="primary"
+          onClose={onClose}
+        />
 
         <form noValidate onSubmit={form.handleSubmit} className="py-5 pl-5 pr-[15px] space-y-4 overflow-y-auto text-xs">
           <div className="grid grid-cols-3 gap-3">

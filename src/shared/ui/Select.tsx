@@ -203,9 +203,10 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(
           onClose={() => setIsOpen(false)}
           anchorRef={containerRef}
           portal
+          surface="elevated"
           matchAnchorWidth
           maxHeightPx={224}
-          className={`${UI_Z_INDEX.popover} rounded-ct-md bg-ct-elevated border border-ct-border shadow-ct-popover p-1 overflow-y-auto select-none`}
+          className={`${UI_Z_INDEX.popover} p-1 overflow-y-auto select-none`}
         >
           {parsedOptions.map((opt, idx) => {
             const isSelected = String(opt.value) === String(value);

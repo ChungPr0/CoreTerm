@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+﻿import React, { useEffect, useMemo, useState } from "react";
 import { Terminal as TerminalIcon } from "lucide-react";
 import { DEFAULT_SHELL_ID } from "@/shared/defaults";
 import { useI18n } from "@/shared/i18n";
@@ -23,7 +23,7 @@ import {
   SettingsCard,
   SettingsSectionFooter,
   SettingsSectionHeader,
-} from "./SettingsPrimitives";
+} from "@/shared/ui";
 
 interface ShellsSettingsSectionProps {
   settings: AppSettingsValues;

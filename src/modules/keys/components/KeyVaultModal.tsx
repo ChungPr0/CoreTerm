@@ -1,9 +1,10 @@
 import React from "react";
 import { KeyRound } from "lucide-react";
+import { UI_Z_INDEX } from "@/shared/defaults";
 import { useI18n } from "@/shared/i18n";
 import {
-  CloseButton,
   ConfirmDeleteModal,
+  ModalHeader,
   ModalShell,
   PathDisplay,
 } from "@/shared/ui";
@@ -34,23 +35,15 @@ export const KeyVaultModal: React.FC<KeyVaultModalProps> = ({
         onClose={onClose}
         closeDisabled={!!vault.pendingDeleteKey || vault.loading}
         positionClassName="fixed inset-0"
-        zIndexClass="z-[60]"
+        zIndexClass={UI_Z_INDEX.modalBase}
         panelClassName="bg-ct-surface border border-ct-border text-ct-fg rounded-ct-xl shadow-ct-modal w-full max-w-2xl overflow-hidden flex flex-col max-h-full select-none"
       >
-        <div
-          data-tauri-drag-region="deep"
-          className="flex items-center justify-between gap-3 border-b border-ct-border-subtle px-4 py-3 shrink-0"
-        >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="rounded-ct-sm p-1.5 shrink-0 bg-ct-success-soft text-ct-success-fg border border-ct-success-border">
-              <KeyRound className="h-4 w-4" />
-            </div>
-            <h3 className="text-sm font-semibold text-ct-fg leading-snug">
-              {t("vault.title")}
-            </h3>
-          </div>
-          <CloseButton onClick={onClose} />
-        </div>
+        <ModalHeader
+          title={t("vault.title")}
+          icon={<KeyRound className="h-4 w-4" />}
+          iconTone="success"
+          onClose={onClose}
+        />
 
         <div className="py-5 pl-5 pr-[15px] space-y-4 overflow-y-auto text-xs">
           <KeyGenerateImportForm

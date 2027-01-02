@@ -136,12 +136,17 @@ export const DEFAULT_THEME_MODE = "system" as const;
 
 export const UI_Z_INDEX = {
   overlay: "z-20",
+  modalBase: "z-[60]",
   modal: "z-[75]",
+  tabBar: "z-[80]",
   popover: "z-[85]",
   fullscreenTabBar: "z-[88]",
+  modalPopover: "z-[90]",
   contextMenu: "z-[95]",
+  criticalModal: "z-[95]",
   alert: "z-[100]",
   tooltip: "z-[110]",
+  dragOverlay: "z-[120]",
 } as const;
 
 export const SFTP_DISCONNECT_RE =

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+﻿import React, { useEffect, useState } from "react";
 import { Rocket } from "lucide-react";
 import {
   clampLaunchCols,
@@ -30,7 +30,7 @@ import {
   SettingsRow,
   SettingsSectionFooter,
   SettingsSectionHeader,
-} from "./SettingsPrimitives";
+} from "@/shared/ui";
 
 interface StartupSettingsSectionProps {
   settings: AppSettingsValues;

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+﻿import React, { useEffect, useState } from "react";
 import { ArrowUpCircle, Sliders } from "lucide-react";
 import { type LocalePreference, useI18n } from "@/shared/i18n";
 import { Button, RefreshButton, Select, Switch, useAlert } from "@/shared/ui";
@@ -16,7 +16,7 @@ import {
   SettingsRow,
   SettingsSectionFooter,
   SettingsSectionHeader,
-} from "./SettingsPrimitives";
+} from "@/shared/ui";
 
 interface GeneralSettingsSectionProps {
   settings: AppSettingsValues;

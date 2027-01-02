@@ -1,7 +1,14 @@
 import React, { useCallback, useMemo, useState } from "react";
 import { AlertTriangle, Network } from "lucide-react";
 import { useI18n } from "@/shared/i18n";
-import { AddButton, DeleteButton, EditButton, RefreshButton, Switch } from "@/shared/ui";
+import {
+  AddButton,
+  Badge,
+  DeleteButton,
+  EditButton,
+  RefreshButton,
+  Switch,
+} from "@/shared/ui";
 import { hostsApi } from "../api/hostsApi";
 import type { DraftPortForward, PortProbeResultDto } from "../types";
 import { buildForwardConflictMap } from "../utils/portForwardValidation";
@@ -103,17 +110,19 @@ export const HostPortForwardSection: React.FC<HostPortForwardSectionProps> = ({
                       aria-label={t("forward.enabled")}
                     />
 
-                    <span
-                      className={`px-1.5 py-0.5 rounded-ct-xs text-[10px] font-mono uppercase font-semibold border shrink-0 ${
+                    <Badge
+                      mono
+                      uppercase
+                      tone={
                         pf.forward_type === "LOCAL"
-                          ? "bg-ct-success-soft text-ct-success-fg border-ct-success-border"
+                          ? "success"
                           : pf.forward_type === "REMOTE"
-                          ? "bg-ct-purple-soft text-ct-purple-fg border-ct-purple-border"
-                          : "bg-ct-warning-soft text-ct-warning-fg border-ct-warning-border"
-                      }`}
+                            ? "purple"
+                            : "warning"
+                      }
                     >
                       {pf.forward_type}
-                    </span>
+                    </Badge>
 
                     <div className="flex items-center gap-2 truncate text-xs">
                       <span className="font-medium text-ct-fg truncate">{pf.label}</span>

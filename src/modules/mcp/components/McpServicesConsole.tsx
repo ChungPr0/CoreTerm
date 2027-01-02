@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Settings } from "lucide-react";
 import { useI18n } from "@/shared/i18n";
 import {
+  Badge,
   IconButton,
   SegmentedControl,
   SplitDivider,
@@ -310,17 +311,14 @@ export const McpServicesConsole: React.FC<McpServicesConsoleProps> = ({
           />
 
           <div className="flex items-center gap-1.5 shrink-0">
-            <span
-              className={`px-2 py-0.5 rounded-ct-xs text-[10px] font-medium border ${
-                status?.enabled
-                  ? "bg-ct-success-soft border-ct-success-border text-ct-success-fg"
-                  : "bg-ct-elevated border-ct-border text-ct-fg-muted"
-              }`}
+            <Badge
+              tone={status?.enabled ? "success" : "neutral"}
+              className="px-2"
             >
               {status?.enabled
                 ? t("mcp.status_enabled")
                 : t("mcp.status_stopped")}
-            </span>
+            </Badge>
             <IconButton
               size="xs"
               onClick={onOpenSettings}

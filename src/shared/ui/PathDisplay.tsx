@@ -370,10 +370,11 @@ export const PathDisplay: React.FC<PathDisplayProps> = ({
               </BreadcrumbItem>
               <PopoverMenu
                 portal
+                surface="elevated"
                 isOpen={menuOpen}
                 onClose={() => setMenuOpen(false)}
                 anchorRef={ellipsisRef}
-                className={`${UI_Z_INDEX.popover} min-w-[160px] max-w-[280px] overflow-y-auto rounded-ct-md border border-ct-border bg-ct-elevated p-1 shadow-ct-popover`}
+                className={`${UI_Z_INDEX.popover} min-w-[160px] max-w-[280px] overflow-y-auto p-1`}
               >
                 {crumbLayout.hidden.map((h) => (
                   <MenuItemButton
